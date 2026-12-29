@@ -162,6 +162,19 @@ pub fn parse_bass(text: &str) -> BassPattern {
     pattern
 }
 
+pub fn format_bass(pattern: &BassPattern) -> String {
+    let word = |s: &Step| match s.gate {
+        Gate::Rest => "-".into(),
+        Gate::Tie => "~".into(),
+        Gate::Note => {
+            let octave = ["_", "", "^"][(s.octave + 1) as usize];
+            let (accent, slide) = (if s.accent { "a" } else { "" }, if s.slide { "s" } else { "" });
+            format!("{}{octave}{accent}{slide}", s.note)
+        }
+    };
+    pattern.iter().map(word).collect::<Vec<_>>().join(" ")
+}
+
 pub fn parse_drums(text: &str) -> DrumPattern {
     let mut pattern = DrumPattern::default();
     let mut words = text.split_whitespace();
@@ -175,6 +188,10 @@ pub fn parse_drums(text: &str) -> DrumPattern {
 
 pub fn parse_hits(text: &str) -> u16 {
     text.bytes().take(STEPS).enumerate().fold(0, |bits, (i, c)| bits | ((c == b'x') as u16) << i)
+}
+
+pub fn format_hits(row: u16) -> String {
+    (0..STEPS).map(|i| if row >> i & 1 == 1 { 'x' } else { '.' }).collect()
 }
 
 #[cfg(test)]

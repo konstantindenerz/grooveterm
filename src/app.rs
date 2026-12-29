@@ -1027,7 +1027,7 @@ mod tests {
     fn no_key_panics_anywhere() {
         let keys = "hjklHLJK\n\x08aosxtrnypmecbvTDAMZz+-?.iq\x1b ";
         for focus in (1..10).chain(11..20) {
-            for (i, a) in keys.chars().enumerate() {
+            for (i, a) in keys.char_indices() {
                 let mut app = app();
                 app.focus = focus;
                 press(&mut app, &format!("{a}{}", &keys[i..]));
