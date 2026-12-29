@@ -2,6 +2,7 @@
 name = "rack"
 version = "0.1.0"
 edition.workspace = true
+license.workspace = true
 description = "The two machines, their sequencer and their front panels, without terminal or sound card"
 publish = false
 

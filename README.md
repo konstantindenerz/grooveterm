@@ -8,7 +8,19 @@ the front.
 
 A click on the picture opens the video, with sound.
 
-    cargo run --release
+## Install
+
+This is an alpha. Get the program for macOS or Linux from the
+[releases](https://github.com/konstantindenerz/grooveterm/releases), unpack it and run `./grooveterm`.
+It is not signed, so macOS may refuse a download from the browser. This allows it:
+
+    xattr -d com.apple.quarantine grooveterm
+
+Or build it with Rust. Linux needs the ALSA headers for that, `libasound2-dev` on Debian and Ubuntu.
+
+    cargo install --git https://github.com/konstantindenerz/grooveterm grooveterm
+
+From a checkout, `cargo run --release` starts it.
 
 Needs a terminal with true colour. The panels fill the screen: from 136x34 on with both machines,
 from 112x34 with one, and from 80x24 with lines in place of knobs. Blocks and emblems use the Unicode 13 sextants. If they show up as boxes,
@@ -75,3 +87,7 @@ The bassline is a saw or square into a diode ladder, the drums are ringing reson
 and noise. No samples. The model is checked by measurement against Open303 and published values of
 the TR-606, see [the record](docs/adr/0022-sound-checked-against-references.md). The mods follow
 Robin Whittle's Devil Fish. Notices are in `THIRD_PARTY.md`.
+
+## Licence
+
+MIT, see `LICENSE`.

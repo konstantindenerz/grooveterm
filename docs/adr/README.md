@@ -28,3 +28,4 @@ that day. Alternatives without a result were weighed on paper or added while wri
 21. [Keys for playing live that work whatever is in front](0021-live-controls.md)
 22. [Check the sound by measurement against references](0022-sound-checked-against-references.md)
 23. [The program is called grooveterm](0023-name.md)
+24. [MIT licence, releases built by GitHub](0024-licence-and-releases.md)

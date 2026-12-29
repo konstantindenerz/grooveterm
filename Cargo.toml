@@ -3,11 +3,13 @@ members = ["crates/panelkit", "crates/rack", "crates/web"]
 default-members = [".", "crates/panelkit", "crates/rack"]
 
 [workspace.package]
+license = "MIT"
 edition = "2024"
 
 [package]
 name = "grooveterm"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
+license.workspace = true
 edition.workspace = true
 description = "Acid bassline and drum machine for the terminal"
 publish = false
