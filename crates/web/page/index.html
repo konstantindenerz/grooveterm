@@ -50,7 +50,7 @@ dt{font:700 14px/1.75 "JetBrains Mono",monospace}dd{margin:0}
 <li>Own themes are small text files</li>
 </ul></section>
 <section><h2>First steps</h2><dl>
-<dt>Space</dt><dd>Run, stop</dd><dt>1–9</dt><dd>Section on the panel</dd><dt>f</dt><dd>Letters on all controls, type one to jump there</dd>
+<dt>Space</dt><dd>Run, stop. No sound on an iPhone? Turn silent mode off</dd><dt>1–9</dt><dd>Section on the panel</dd><dt>f</dt><dd>Letters on all controls, type one to jump there</dd>
 <dt>arrows</dt><dd>Pick and turn, with Shift by 10</dd><dt>0</dt><dd>Bring the other machine to the front</dd><dt>i</dt><dd>Play with the letter keys</dd></dl></section>
 <section><h2>Make it chirp</h2><p>RESO above 85, CUTOFF around 40, ENVELOPE high, NORM DEC near 50 and DRIVE below 60. Then turn CUTOFF slowly while it runs.</p></section>
 </div>
@@ -207,7 +207,8 @@ const bind = () => {
   canvas.oncontextmenu = e => { e.preventDefault(); point(5, e) }
   canvas.onpointerdown = e => { if (e.button) return; wake(); canvas.setPointerCapture(e.pointerId); point(0, e) }
   canvas.onpointermove = e => { if (e.buttons & 1) point(1, e) }
-  canvas.onpointerup = e => { if (!e.button) point(2, e) }
+  // For a finger only lifting it counts as a gesture that may start the sound
+  canvas.onpointerup = e => { if (e.button) return; wake(); point(2, e) }
   // Without the focus the wheel scrolls the page
   canvas.addEventListener('wheel', e => {
     if (document.activeElement != canvas) return
@@ -222,6 +223,8 @@ const bind = () => {
 const begin = async () => {
   const bytes = Uint8Array.from(atob(MODULE), c => c.charCodeAt(0))
   wasm = (await WebAssembly.instantiate(bytes, {})).instance.exports
+  // Otherwise the silent switch of an iPhone mutes the page
+  if (navigator.audioSession) navigator.audioSession.type = 'playback'
   audio = new AudioContext({ latencyHint: 'interactive' })
   wasm.start(audio.sampleRate, Date.now() >>> 0 || 1)
   load()
