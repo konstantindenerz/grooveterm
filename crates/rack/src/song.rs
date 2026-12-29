@@ -1,6 +1,6 @@
 //! Patterns, chains and knob positions. Plain data, copied whole to the audio thread.
 
-use crate::controls::{self, DRUM_MODE, Knobs, MODE, Machine};
+use crate::controls::*;
 
 pub const STEPS: usize = 16;
 pub const PATTERNS: usize = 8;
@@ -52,6 +52,64 @@ pub type BassPattern = [Step; STEPS];
 /// One bit per step for each voice
 pub type DrumPattern = [u16; VOICES.len()];
 
+/// Length and scale of a pattern.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Timing {
+    /// 1 to 16
+    pub steps: usize,
+    /// Three steps to the beat instead of four
+    pub triplets: bool,
+}
+
+impl Timing {
+    /// Length of a step
+    pub fn beats(&self) -> f64 {
+        if self.triplets { 1.0 / 3.0 } else { 0.25 }
+    }
+}
+
+impl Default for Timing {
+    fn default() -> Self {
+        Timing { steps: STEPS, triplets: false }
+    }
+}
+
+/// Bassline knobs a step can hold a value for
+pub const LOCKABLE: [usize; 8] = [CUTOFF, RESO, ENVELOPE, DECAY, ACCENT, NORMAL_DECAY, ACCENT_DECAY, DRIVE];
+
+/// Knob positions that count for one step only, in the order of [`LOCKABLE`].
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Locks([Option<i8>; LOCKABLE.len()]);
+
+impl Locks {
+    pub fn get(&self, control: usize) -> Option<i32> {
+        let i = LOCKABLE.iter().position(|c| *c == control)?;
+        self.0[i].map(i32::from)
+    }
+
+    /// Controls that cannot be locked are ignored.
+    pub fn set(&mut self, control: usize, value: i32) {
+        if let Some(i) = LOCKABLE.iter().position(|c| *c == control) {
+            self.0[i] = Some(value as i8);
+        }
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (usize, i32)> {
+        LOCKABLE.into_iter().zip(self.0).filter_map(|(control, v)| Some((control, v? as i32)))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        *self == Locks::default()
+    }
+
+    pub fn apply(&self, mut knobs: Knobs) -> Knobs {
+        for (control, value) in self.iter() {
+            knobs[control] = value;
+        }
+        knobs
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Chain {
     pub slots: [u8; MAX_CHAIN],
@@ -92,6 +150,9 @@ pub struct Song {
     pub knobs: Knobs,
     pub bass: [BassPattern; PATTERNS],
     pub drums: [DrumPattern; PATTERNS],
+    /// For each machine and pattern
+    pub timing: [[Timing; PATTERNS]; 2],
+    pub locks: [[Locks; STEPS]; PATTERNS],
     pub chains: [Chain; 2],
     pub accent_all: bool,
     pub voice_muted: [bool; VOICES.len()],
@@ -128,9 +189,11 @@ impl Default for Song {
             "",
         ];
         Song {
-            knobs: controls::start_values(),
+            knobs: start_values(),
             bass: bass.map(parse_bass),
             drums: drums.map(parse_drums),
+            timing: [[Timing::default(); PATTERNS]; 2],
+            locks: [[Locks::default(); STEPS]; PATTERNS],
             chains: [Chain::new(&[0, 0, 1, 0, 2, 2, 3, 1]); 2],
             accent_all: false,
             voice_muted: [false; VOICES.len()],

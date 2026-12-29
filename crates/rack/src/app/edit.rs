@@ -3,10 +3,12 @@ use crate::controls::*;
 use crate::engine::Msg;
 use crate::song::*;
 
+// There is only ever one
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Copy)]
 pub enum Clip {
-    Bass(BassPattern),
-    Drums(DrumPattern),
+    Bass(BassPattern, [Locks; STEPS], Timing),
+    Drums(DrumPattern, Timing),
 }
 
 impl App {
@@ -22,12 +24,16 @@ impl App {
     // Controls
 
     pub(super) fn set_control(&mut self, i: usize, value: i32) {
+        if self.records(i) {
+            self.set_lock(i, value);
+            return;
+        }
         self.save_turn(i);
         self.song.knobs[i] = value.clamp(CONTROLS[i].min, CONTROLS[i].max);
     }
 
     pub(super) fn turn(&mut self, i: usize, by: i32) {
-        self.set_control(i, self.song.knobs[i] + by);
+        self.set_control(i, self.turned_from(i) + by);
         // Stopped, a drum knob plays its voice
         let voice = match i {
             _ if self.playback.running => return,
@@ -52,7 +58,8 @@ impl App {
     // Steps
 
     pub(super) fn move_step(&mut self, by: i32) {
-        self.deck_mut().step = (self.deck().step as i32 + by).rem_euclid(STEPS as i32) as usize;
+        self.deck_mut().step =
+            (self.deck().step as i32 + by).rem_euclid(self.timing(self.machine).steps as i32) as usize;
     }
 
     pub(super) fn pick_step(&mut self, step: usize) {
@@ -132,7 +139,7 @@ impl App {
 
     // Patterns
 
-    /// Changes the pattern of a machine, at the end of the bar while it runs.
+    /// Changes the pattern of a machine, at the end of the current one while it runs.
     pub(super) fn load(&mut self, machine: Machine, slot: usize) {
         let track_mode = self.song.in_track_mode(machine);
         let deck = &mut self.decks[machine as usize];
@@ -146,7 +153,7 @@ impl App {
             let queued = (slot != deck.pattern).then_some(slot);
             deck.queued = queued;
             self.message = match queued {
-                Some(_) => format!("{}: pattern {} at the end of the bar.", machine.name(), slot + 1),
+                Some(_) => format!("{}: pattern {} when this one ends.", machine.name(), slot + 1),
                 None => format!("{}: stays on pattern {}.", machine.name(), slot + 1),
             };
             self.send(Msg::Queue(machine, queued));
@@ -156,8 +163,10 @@ impl App {
     pub(super) fn copy(&mut self) {
         let slot = self.deck().slot;
         self.clip = Some(match self.machine {
-            Machine::Bass => Clip::Bass(self.song.bass[slot]),
-            Machine::Drums => Clip::Drums(self.song.drums[slot]),
+            Machine::Bass => {
+                Clip::Bass(self.song.bass[slot], self.song.locks[slot], self.song.timing[0][slot])
+            }
+            Machine::Drums => Clip::Drums(self.song.drums[slot], self.song.timing[1][slot]),
         });
         self.message = format!("Pattern {} copied.", slot + 1);
     }
@@ -165,13 +174,16 @@ impl App {
     pub(super) fn paste(&mut self) {
         let slot = self.deck().slot;
         match (self.clip, self.machine) {
-            (Some(Clip::Bass(p)), Machine::Bass) => {
+            (Some(Clip::Bass(p, locks, timing)), Machine::Bass) => {
                 self.save();
                 self.song.bass[slot] = p;
+                self.song.locks[slot] = locks;
+                self.song.timing[0][slot] = timing;
             }
-            (Some(Clip::Drums(p)), Machine::Drums) => {
+            (Some(Clip::Drums(p, timing)), Machine::Drums) => {
                 self.save();
                 self.song.drums[slot] = p;
+                self.song.timing[1][slot] = timing;
             }
             (clip, _) => {
                 let why = if clip.is_some() {

@@ -1,0 +1,99 @@
+//! Length and scale of the patterns, and knob positions held by single steps.
+
+use super::{App, Mode};
+use crate::controls::*;
+use crate::song::*;
+
+impl App {
+    /// Length and scale of the pattern a machine is on.
+    pub fn timing(&self, machine: Machine) -> Timing {
+        self.song.timing[machine as usize][self.decks[machine as usize].pattern]
+    }
+
+    fn timing_mut(&mut self) -> &mut Timing {
+        let pattern = self.deck().pattern;
+        &mut self.song.timing[self.machine as usize][pattern]
+    }
+
+    pub(super) fn change_length(&mut self, by: i32) {
+        self.save();
+        let timing = self.timing_mut();
+        timing.steps = (timing.steps as i32 + by).clamp(1, STEPS as i32) as usize;
+        let steps = timing.steps;
+        self.message = format!("Last step is {steps}.");
+        let deck = self.deck_mut();
+        deck.step = deck.step.min(steps - 1);
+    }
+
+    pub(super) fn toggle_triplets(&mut self) {
+        self.save();
+        let timing = self.timing_mut();
+        timing.triplets = !timing.triplets;
+        let scale = if timing.triplets { "Three" } else { "Four" };
+        self.message = format!("{scale} steps to the beat.");
+    }
+
+    /// Step whose locks count at the moment: the one that sounds, or the one being edited.
+    fn locked_step(&self) -> Option<usize> {
+        let cursor = self.is_writing() || self.section() == Section::Steps;
+        let edited = (self.machine == Machine::Bass && cursor).then_some(self.decks[0].step);
+        if self.playback.running { self.playback.step[0] } else { edited }
+    }
+
+    pub fn locks(&self, step: usize) -> Locks {
+        self.song.locks[self.decks[0].pattern][step]
+    }
+
+    /// Where a knob stands, including the locks.
+    pub fn knob(&self, control: usize) -> i32 {
+        let lock = self.locked_step().and_then(|step| self.locks(step).get(control));
+        lock.unwrap_or(self.song.knobs[control])
+    }
+
+    /// In write mode the turns of these knobs belong to a step.
+    pub fn records(&self, control: usize) -> bool {
+        self.mode == Mode::Write && self.machine == Machine::Bass && LOCKABLE.contains(&control)
+    }
+
+    /// Value a turn starts from. While running, a sweep goes on over the steps it passes.
+    pub(super) fn turned_from(&self, control: usize) -> i32 {
+        match self.recorded {
+            Some((c, value)) if c == control && self.records(control) => value,
+            _ if self.records(control) => self.knob(control),
+            _ => self.song.knobs[control],
+        }
+    }
+
+    pub(super) fn set_lock(&mut self, control: usize, value: i32) {
+        let Some(step) = self.locked_step() else { return };
+        let k = &CONTROLS[control];
+        let value = value.clamp(k.min, k.max);
+        // One undo step for a sweep, apart from turning the knob itself
+        self.save_turn(CONTROLS.len() + control);
+        self.song.locks[self.decks[0].pattern][step].set(control, value);
+        self.recorded = self.playback.running.then_some((control, value));
+    }
+
+    pub(super) fn next_lock(&mut self, by: i32) {
+        let at = LOCKABLE.iter().position(|c| *c == self.lock_knob).unwrap_or(0) as i32;
+        self.lock_knob = LOCKABLE[(at + by).rem_euclid(LOCKABLE.len() as i32) as usize];
+        self.recorded = None;
+    }
+
+    pub(super) fn clear_locks(&mut self) {
+        let step = self.decks[0].step;
+        if self.locks(step).is_empty() {
+            self.message = "No locks on this step.".into();
+            return;
+        }
+        self.save();
+        self.song.locks[self.decks[0].pattern][step] = Locks::default();
+        self.message = format!("Locks of step {} cleared.", step + 1);
+    }
+
+    pub(super) fn clear_all_locks(&mut self) {
+        self.save();
+        self.song.locks[self.decks[0].pattern] = Default::default();
+        self.message = "All locks of the pattern cleared.".into();
+    }
+}

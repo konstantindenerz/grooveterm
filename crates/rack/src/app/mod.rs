@@ -5,6 +5,7 @@ mod edit;
 mod generate;
 mod history;
 mod live;
+mod locks;
 mod playback;
 mod pointer;
 
@@ -72,7 +73,13 @@ pub enum Command {
     PickStep(usize),
     ToggleAccent,
     Randomise,
+    ChangeLength(i32),
+    ToggleTriplets,
     // Bassline steps
+    TurnLock(i32),
+    NextLock(i32),
+    ClearLocks,
+    ClearAllLocks,
     Pitch(i32),
     ToggleNote,
     ToggleSlide,
@@ -155,6 +162,10 @@ pub struct App {
     history: History,
     clip: Option<Clip>,
     drag: Option<Drag>,
+    /// Knob the arrows turn in write mode
+    pub lock_knob: usize,
+    /// Position of a knob while its turns are recorded
+    recorded: Option<(usize, i32)>,
     random: u32,
 }
 
@@ -181,6 +192,8 @@ impl App {
             history: History::default(),
             clip: None,
             drag: None,
+            lock_knob: CUTOFF,
+            recorded: None,
             random: seed | 1,
         }
     }
@@ -285,7 +298,10 @@ impl App {
                 }
             }
             Close if matches!(self.mode, Mode::Mute { .. }) => self.end_mute(),
-            Close => self.mode = Mode::Normal,
+            Close => {
+                self.mode = Mode::Normal;
+                self.recorded = None;
+            }
             Stay => {}
             StepCase(by) => self.skin.step_case(by),
             PickCase(case) => self.skin.pick_case(case),
@@ -318,6 +334,13 @@ impl App {
             ToggleAccent => self.edit_note(|s| s.accent = !s.accent),
             Randomise => self.randomise(self.deck().pattern),
 
+            ChangeLength(by) => self.change_length(by),
+            ToggleTriplets => self.toggle_triplets(),
+
+            TurnLock(by) => self.turn(self.lock_knob, by),
+            NextLock(by) => self.next_lock(by),
+            ClearLocks => self.clear_locks(),
+            ClearAllLocks => self.clear_all_locks(),
             Pitch(by) => self.shift_pitch(by),
             ToggleNote => {
                 let gate = if self.bass_step().is_note() { Gate::Rest } else { Gate::Note };
@@ -402,6 +425,9 @@ impl App {
     }
 
     fn select(&mut self, control: usize) {
+        if LOCKABLE.contains(&control) {
+            self.lock_knob = control;
+        }
         let section = CONTROLS[control].section;
         self.focus(section);
         self.selected[self.machine as usize][section as usize] = control;
@@ -433,6 +459,7 @@ impl App {
         if self.machine != machine {
             self.machine = machine;
             self.mode = Mode::Normal;
+            self.recorded = None;
             self.message = format!("{} in front.", machine.name());
         }
     }

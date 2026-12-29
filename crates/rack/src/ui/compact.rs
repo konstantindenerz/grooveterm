@@ -27,8 +27,10 @@ impl Panel<'_> {
         self.led(run.x, run.y, self.app.playback.beat());
         self.buf.text(run.x + 2, run.y, "RUN", Ink::new(t.ink).bold());
         self.hits.add(run, Command::RunStop);
+        let last = row(below(rest, 1), 0);
+        self.timing_sign(Rect { width: last.width + 1, ..last });
         if machine == Machine::Bass {
-            self.accent_all(row(below(rest, 1), 0));
+            self.accent_all(last);
         }
         self.mute_sign(Rect { width: area.width + 1, ..top });
 

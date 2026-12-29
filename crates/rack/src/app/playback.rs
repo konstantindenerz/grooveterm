@@ -1,7 +1,7 @@
 use super::{App, Mode};
 use crate::controls::{Machine, TEMPO};
 use crate::engine::Msg;
-use crate::song::STEPS;
+use crate::song::*;
 use std::time::Duration;
 
 const SCOPE_LEN: usize = 2048;
@@ -18,7 +18,8 @@ pub trait Sound {
 
 #[derive(Clone)]
 pub struct Position {
-    pub step: usize,
+    pub step: [usize; 2],
+    pub half_beat: usize,
     pub pattern: [usize; 2],
     pub queued: [Option<usize>; 2],
     pub chain_pos: [usize; 2],
@@ -28,28 +29,30 @@ pub struct Position {
 #[derive(Default)]
 pub struct Playback {
     pub running: bool,
-    pub step: Option<usize>,
+    pub step: [Option<usize>; 2],
+    half_beat: usize,
     /// Latest output, for the display
     pub wave: Vec<f32>,
     sound: Option<Box<dyn Sound>>,
     /// The song changed and the engine does not know yet
     unsent: bool,
     now: Duration,
-    step_since: Duration,
+    step_since: [Duration; 2],
 }
 
 impl Playback {
     /// Blinks in quarters while running
     pub fn beat(&self) -> bool {
-        self.running && self.step.is_none_or(|s| s % 4 < 2)
+        self.running && self.half_beat.is_multiple_of(2)
     }
 
-    /// Step to write to when playing live. True if it is still to come
-    pub(super) fn nearest_step(&self, tempo: i32) -> Option<(usize, bool)> {
-        let step = self.step.filter(|_| self.running)?;
-        let half = Duration::from_secs_f64(7.5 / tempo as f64);
-        let ahead = self.now.saturating_sub(self.step_since) > half;
-        Some(((step + ahead as usize) % STEPS, ahead))
+    /// Drum step to write to when playing live. True if it is still to come
+    pub(super) fn nearest_step(&self, timing: Timing, tempo: i32) -> Option<(usize, bool)> {
+        let m = Machine::Drums as usize;
+        let step = self.step[m].filter(|_| self.running)?;
+        let half = Duration::from_secs_f64(timing.beats() * 30.0 / tempo as f64);
+        let ahead = self.now.saturating_sub(self.step_since[m]) > half;
+        Some(((step + ahead as usize) % timing.steps, ahead))
     }
 }
 
@@ -71,9 +74,12 @@ impl App {
             p.unsent = false;
         }
         let Some(at) = sound.position().filter(|_| p.running) else { return };
-        if p.step != Some(at.step) {
-            p.step = Some(at.step);
-            p.step_since = now;
+        p.half_beat = at.half_beat;
+        for (m, step) in at.step.into_iter().enumerate() {
+            if p.step[m] != Some(step) {
+                p.step[m] = Some(step);
+                p.step_since[m] = now;
+            }
         }
         for (m, deck) in self.decks.iter_mut().enumerate() {
             deck.pattern = at.pattern[m];
@@ -105,7 +111,7 @@ impl App {
             return;
         }
         self.send(Msg::Stop);
-        self.playback.step = None;
+        self.playback.step = [None; 2];
         for deck in &mut self.decks {
             deck.queued = None;
             deck.chain_pos = 0;
@@ -117,6 +123,8 @@ impl App {
         let step = *self.bass_step();
         if !self.playback.running && step.is_note() {
             let accent = step.accent || self.song.accent_all;
+            let deck = self.decks[Machine::Bass as usize];
+            self.send(Msg::Hold(self.song.locks[deck.pattern][deck.step]));
             self.send(Msg::Audition { semitone: step.semitone(), accent });
         }
     }
@@ -133,7 +141,9 @@ impl App {
     pub(super) fn tap(&mut self, voice: usize) {
         self.voice = voice;
         let mut skip = None;
-        if let Some((step, ahead)) = self.playback.nearest_step(self.song.knobs[TEMPO]) {
+        if let Some((step, ahead)) =
+            self.playback.nearest_step(self.timing(Machine::Drums), self.song.knobs[TEMPO])
+        {
             skip = ahead.then_some(step);
             self.save();
             self.drum_pattern()[voice] |= 1 << step;

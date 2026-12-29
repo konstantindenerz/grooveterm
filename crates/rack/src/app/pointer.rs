@@ -29,7 +29,7 @@ impl App {
                 self.message.clear();
                 self.run(command);
                 if let Command::Grab(control) = command {
-                    self.drag = Some(Drag { control, x, y, value: self.song.knobs[control], moved: false });
+                    self.drag = Some(Drag { control, x, y, value: self.turned_from(control), moved: false });
                 }
             }
             (

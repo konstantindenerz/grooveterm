@@ -50,7 +50,14 @@ impl Panel<'_> {
             self.buf.text(line.x + 13, line.y, &format!("›{}", next + 1), ink);
         }
         if muted {
-            self.buf.text(line.x + 15, line.y, " MUTE ", Ink::new(WHITE).on(t.accent).bold());
+            self.buf.text(line.x + 14, line.y, " MUTE ", Ink::new(WHITE).on(t.accent).bold());
+        }
+        let timing = self.app.timing(machine);
+        if timing != Default::default() {
+            let line = row(middle, 2);
+            let scale = if timing.triplets { "triplets" } else { "" };
+            let text = format!("last {}  {scale}", timing.steps);
+            self.buf.text(line.x + 2, line.y, &text, Ink::new(t.dim));
         }
         let [_, steps, _] = rows(middle, [(3, 0), (9, 1), (1, 0)]);
         match machine {
@@ -108,17 +115,21 @@ impl Panel<'_> {
         let t = self.theme;
         let width = area.width / STEPS as u16 * STEPS as u16;
         let area = Rect { x: area.x + (area.width - width) / 2, width, ..area };
-        let [roll, accents, slides] = rows(area, [(7, 1), (1, 0), (1, 0)]);
+        let [roll, accents, slides, locks] = rows(area, [(6, 1), (1, 0), (1, 0), (1, 0)]);
         let cells = |r| columns(r, [(width / STEPS as u16, 1); STEPS]);
         self.piano_roll(cells(roll));
         let pattern = self.app.song.bass[self.app.decks[Machine::Bass as usize].pattern];
-        for (i, step) in pattern.iter().enumerate() {
+        let steps = self.app.timing(Machine::Bass).steps;
+        for (i, step) in pattern.iter().enumerate().take(steps) {
             let (accent, slide) = (step.is_note() && step.accent, step.is_note() && step.slide);
             let (a, s) = (cells(accents)[i], cells(slides)[i]);
             let ink = Ink::new(if accent { t.emphasis() } else { t.dim });
             self.buf.text(a.x, a.y, if accent { "●" } else { "·" }, ink);
             let line = if slide { "━".repeat(s.width as usize) } else { "·".into() };
             self.buf.text(s.x, s.y, &line, Ink::new(if slide { t.ink } else { t.dim }));
+            let (l, locked) = (cells(locks)[i], !self.app.locks(i).is_empty());
+            let ink = Ink::new(if locked { t.emphasis() } else { t.dim });
+            self.buf.text(l.x, l.y, if locked { "◆" } else { "·" }, ink);
         }
     }
 
@@ -126,6 +137,7 @@ impl Panel<'_> {
         let t = self.theme;
         let app = self.app;
         let pattern = app.song.drums[app.decks[Machine::Drums as usize].pattern];
+        let steps = app.timing(Machine::Drums).steps;
         let grid = inset(area, 3, 0);
         for (v, line) in even_rows::<{ VOICES.len() }>(area).into_iter().enumerate() {
             let silent = machine_muted || app.song.voice_muted[v];
@@ -138,9 +150,9 @@ impl Panel<'_> {
                 self.hits.add(Rect { width: 3, ..line }, Command::Mute(v));
             }
             let line = Rect { x: grid.x, width: grid.width, ..row(line, 0) };
-            for (i, cell) in columns(line, [(1, 1); STEPS]).into_iter().enumerate() {
+            for (i, cell) in columns(line, [(1, 1); STEPS]).into_iter().enumerate().take(steps) {
                 let on = pattern[v] >> i & 1 == 1;
-                let playing = app.playback.step == Some(i);
+                let playing = app.playback.step[1] == Some(i);
                 let ink = if !on || silent {
                     t.dim
                 } else if playing && t.dark {

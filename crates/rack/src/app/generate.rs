@@ -6,7 +6,10 @@ impl App {
     pub(super) fn randomise(&mut self, slot: usize) {
         self.save();
         match self.machine {
-            Machine::Bass => self.song.bass[slot] = self.random_line(),
+            Machine::Bass => {
+                self.song.bass[slot] = self.random_line();
+                self.song.locks[slot] = Default::default();
+            }
             Machine::Drums => self.song.drums[slot] = self.random_beat(),
         }
         self.message = format!("Pattern {} randomised. z undoes it.", slot + 1);

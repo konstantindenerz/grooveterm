@@ -12,7 +12,8 @@ const NONE: usize = usize::MAX;
 /// Where the sequencer is, for the display.
 #[derive(Default)]
 struct Shared {
-    step: AtomicUsize,
+    step: [AtomicUsize; 2],
+    half_beat: AtomicUsize,
     pattern: [AtomicUsize; 2],
     queued: [AtomicUsize; 2],
     chain_pos: [AtomicUsize; 2],
@@ -33,7 +34,7 @@ impl Audio {
 
         let (messages, mut inbox) = RingBuffer::new(64);
         let (mut scope, samples) = RingBuffer::new(8192);
-        let shared = Arc::new(Shared { step: NONE.into(), ..Shared::default() });
+        let shared = Arc::new(Shared { step: [NONE.into(), NONE.into()], ..Shared::default() });
         let report = shared.clone();
         let mut engine = Engine::new(config.sample_rate as f64, song);
 
@@ -48,11 +49,12 @@ impl Audio {
                 let _ = scope.push(y);
             }
             for m in 0..2 {
+                report.step[m].store(engine.step[m].unwrap_or(NONE), Relaxed);
                 report.pattern[m].store(engine.pattern[m], Relaxed);
                 report.queued[m].store(engine.queued[m].unwrap_or(NONE), Relaxed);
                 report.chain_pos[m].store(engine.chain_pos[m], Relaxed);
             }
-            report.step.store(engine.step.unwrap_or(NONE), Relaxed);
+            report.half_beat.store((engine.beat * 2.0) as usize, Relaxed);
         };
         let stream = device.build_output_stream(config, fill, |_| {}, None)?;
         stream.play()?;
@@ -67,9 +69,10 @@ impl Sound for Audio {
 
     fn position(&self) -> Option<Position> {
         let s = &self.shared;
-        let step = s.step.load(Relaxed);
-        (step != NONE).then(|| Position {
+        let step = [s.step[0].load(Relaxed), s.step[1].load(Relaxed)];
+        (!step.contains(&NONE)).then(|| Position {
             step,
+            half_beat: s.half_beat.load(Relaxed),
             pattern: std::array::from_fn(|m| s.pattern[m].load(Relaxed)),
             queued: std::array::from_fn(|m| Some(s.queued[m].load(Relaxed)).filter(|q| *q != NONE)),
             chain_pos: std::array::from_fn(|m| s.chain_pos[m].load(Relaxed)),

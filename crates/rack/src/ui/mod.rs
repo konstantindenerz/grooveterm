@@ -64,9 +64,8 @@ impl Panel<'_> {
             }
             self.mute_sign(front);
             if front.width == panels.width {
-                // Only one machine fits, so the other one gets a line in a free spot
-                let (x, up) = if self.app.machine == Machine::Bass { (2, 2) } else { (front.width - 12, 1) };
-                self.background_line(Rect::new(x, front.bottom() - up, front.width - x - 1, 1));
+                // Only one machine fits, so the other one gets a line between two tags
+                self.background_line(Rect { x: front.x + 17, width: 36, height: 1, ..front });
             }
         } else {
             self.compact(panels);

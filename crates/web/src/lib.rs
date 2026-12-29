@@ -30,8 +30,10 @@ impl Player {
             self.unheard.extend(block.iter());
             self.rendered += block.len() as u64;
             let e = &self.engine;
-            let position = e.step.map(|step| Position {
-                step,
+            let steps = e.step[0].zip(e.step[1]);
+            let position = steps.map(|(bass, drums)| Position {
+                step: [bass, drums],
+                half_beat: (e.beat * 2.0) as usize,
                 pattern: e.pattern,
                 queued: e.queued,
                 chain_pos: e.chain_pos,

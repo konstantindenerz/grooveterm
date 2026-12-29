@@ -191,6 +191,9 @@ static BASS_STEPS: &[Binding] = &[
     bind("t", "tie", &[(Char('t'), SetGate(Gate::Tie))]),
     bind("x", "rest", &[(Char('x'), SetGate(Gate::Rest))]),
     bind("r", "random", &[(Char('r'), Randomise)]),
+    bind("( )", "last step", &[(Char('('), ChangeLength(-1)), (Char(')'), ChangeLength(1))]),
+    bind("%", "triplets", &[(Char('%'), ToggleTriplets)]),
+    bind("* &", "clear locks, all locks", &[(Char('*'), ClearLocks), (Char('&'), ClearAllLocks)]),
 ];
 
 static DRUM_STEPS: &[Binding] = &[
@@ -210,6 +213,8 @@ static DRUM_STEPS: &[Binding] = &[
     bind("e", "every 4/2/1", &[(Char('e'), FillVoice)]),
     bind("c", "clear", &[(Char('c'), ClearVoice), (Char('x'), ClearVoice)]),
     bind("r", "random", &[(Char('r'), Randomise)]),
+    bind("( )", "last step", &[(Char('('), ChangeLength(-1)), (Char(')'), ChangeLength(1))]),
+    bind("%", "triplets", &[(Char('%'), ToggleTriplets)]),
 ];
 
 static PATTERNS: &[Binding] = &[
@@ -248,6 +253,13 @@ static TRACK: &[Binding] = &[
 static PIANO_KEYS: &[Binding] = &[
     bind("a w s e d f t g y h u j k", "play and advance", &[]),
     bind(".", "rest", &[(Char('.'), WriteRest)]),
+    bind(
+        "↑↓",
+        "lock knob to step",
+        &[(Up, TurnLock(1)), (Down, TurnLock(-1)), (ShiftUp, TurnLock(10)), (ShiftDown, TurnLock(-10))],
+    ),
+    bind("Tab", "next knob", &[(Tab, NextLock(1)), (BackTab, NextLock(-1))]),
+    bind("*", "clear locks", &[(Char('*'), ClearLocks)]),
     bind("Backspace", "back", &[(Backspace, MoveStep(-1)), (Left, MoveStep(-1)), (Right, MoveStep(1))]),
     bind("", "", &[(Char(' '), RunStop), (Char('0'), Swap), (Char('i'), Close)]),
     bind("Esc", "done", &[(Esc, Close)]),

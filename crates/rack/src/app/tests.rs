@@ -120,7 +120,7 @@ fn a_popup_covers_the_panel() {
 
 #[test]
 fn no_key_panics_anywhere() {
-    let keys = "hjklHLJK\n\x08aosxtrnypmecbvTDAMZz+-?.iq\x1b ";
+    let keys = "()%*&hjklHLJK\n\x08aosxtrnypmecbvTDAMZz+-?.iq\x1b ";
     for machine in Machine::ALL {
         for section in Section::ALL {
             for (i, a) in keys.char_indices() {
@@ -247,7 +247,7 @@ impl Sound for Silent {
     }
 
     fn position(&self) -> Option<Position> {
-        Some(Position { step: 0, pattern: [0; 2], queued: self.queued, chain_pos: [0; 2] })
+        Some(Position { step: [0; 2], half_beat: 0, pattern: [0; 2], queued: self.queued, chain_pos: [0; 2] })
     }
 
     fn read(&mut self, _: &mut Vec<f32>) {}
@@ -346,6 +346,90 @@ fn the_pinned_value_is_always_on_screen() {
             let mut app = app();
             press(&mut app, keys);
             assert!(text(&draw(&mut app, width, height)).contains("[ ] RESO 92"), "{width}x{height}");
+        }
+    }
+}
+
+/// Reports whatever the test puts in.
+struct FakeSound(std::rc::Rc<std::cell::Cell<[usize; 2]>>);
+
+impl Sound for FakeSound {
+    fn send(&mut self, _: crate::engine::Msg) -> bool {
+        true
+    }
+
+    fn position(&self) -> Option<Position> {
+        let step = self.0.get();
+        Some(Position { step, half_beat: 0, pattern: [0; 2], queued: [None; 2], chain_pos: [0; 2] })
+    }
+
+    fn read(&mut self, _: &mut Vec<f32>) {}
+}
+
+#[test]
+fn a_running_sweep_is_recorded_step_by_step() {
+    let at = std::rc::Rc::new(std::cell::Cell::new([0, 0]));
+    let mut app = app();
+    app.connect(Box::new(FakeSound(at.clone())));
+    let start = app.song;
+    press(&mut app, "i ");
+    for step in 0..3 {
+        at.set([step, 9]);
+        app.sync(std::time::Duration::from_millis(step as u64 * 100));
+        app.key(Key::ShiftUp);
+    }
+    let cutoff = |app: &App, step: usize| app.locks(step).get(CUTOFF);
+    let base = start.knobs[CUTOFF];
+    assert_eq!(
+        [0, 1, 2, 3].map(|s| cutoff(&app, s)),
+        [Some(base + 10), Some(base + 20), Some(base + 30), None]
+    );
+    assert_eq!(app.song.knobs, start.knobs);
+    press(&mut app, "\x1bz");
+    assert_eq!(app.song, start);
+}
+
+#[test]
+fn stopped_write_mode_locks_the_step_under_the_cursor() {
+    let mut app = app();
+    press(&mut app, "is");
+    app.key(Key::Tab);
+    app.key(Key::Down);
+    let reso = app.song.knobs[RESO];
+    assert_eq!(app.locks(1).get(RESO), Some(reso - 1));
+    assert_eq!(app.knob(RESO), reso - 1);
+    press(&mut app, "\x1b*");
+    assert!(app.locks(1).is_empty());
+    press(&mut app, "z&");
+    assert!(app.locks(1).is_empty());
+}
+
+#[test]
+fn length_and_scale_belong_to_the_pattern() {
+    let mut app = app();
+    press(&mut app, "7((((%");
+    assert_eq!(app.song.timing[0][0], Timing { steps: 12, triplets: true });
+    assert_eq!(app.song.timing[1][0], Timing::default());
+    app.key(Key::Left);
+    assert_eq!(app.deck().step, 11);
+    app.key(Key::Right);
+    assert_eq!(app.deck().step, 0);
+    press(&mut app, "8yllp");
+    assert_eq!(app.song.timing[0][2], app.song.timing[0][0]);
+    press(&mut app, &"z".repeat(9));
+    assert_eq!(app.song, Song::default());
+}
+
+#[test]
+fn short_patterns_draw_in_every_size() {
+    let mut app = app();
+    app.song.timing = [[Timing { steps: 1, triplets: true }; PATTERNS]; 2];
+    app.song.locks[0][0].set(CUTOFF, 3);
+    app.song.locks[0][15].set(CUTOFF, 3);
+    for (width, height) in SIZES {
+        for _ in Machine::ALL {
+            app.run(Command::Swap);
+            assert!(text(&draw(&mut app, width, height)).contains("LAST 1 "));
         }
     }
 }

@@ -2,7 +2,7 @@ use super::Panel;
 use super::tracks::note_name;
 use crate::app::Command;
 use crate::controls::*;
-use crate::song::{Gate, STEPS, Step};
+use crate::song::{Gate, Step};
 use panelkit::layout::{below, center, columns, inset, row, rows};
 use panelkit::{BLACK, Ink, Paint, WHITE};
 use ratatui_core::layout::Rect;
@@ -50,7 +50,7 @@ impl Panel<'_> {
 
         self.keyboard_bay(keys);
 
-        let [steps, _, bank] = rows(bottom, [(4, 1), (1, 0), (1, 0)]);
+        let [steps, bank] = rows(bottom, [(5, 1), (1, 0)]);
         self.bass_steps(steps, 11);
         self.patterns_and_track(bank);
     }
@@ -81,14 +81,15 @@ impl Panel<'_> {
         self.hits.add(write, Command::StartWriting);
 
         let deck = app.decks[Machine::Bass as usize];
-        let sounding = app.playback.step.filter(|_| !app.is_writing());
+        let sounding = app.playback.step[0].filter(|_| !app.is_writing());
         let shown = app.song.bass[deck.pattern][sounding.unwrap_or(deck.step)];
         self.keys(keys, shown.is_note().then_some(shown.note));
         self.time_block(time, &shown);
 
         let transport = Rect { height: area.height, ..transport };
         self.buf.wash(transport, block);
-        let steps = [("BACK", (deck.step + STEPS - 1) % STEPS), ("NEXT", (deck.step + 1) % STEPS)];
+        let last = app.timing(Machine::Bass).steps;
+        let steps = [("BACK", (deck.step + last - 1) % last), ("NEXT", (deck.step + 1) % last)];
         for ((name, step), cell) in steps.into_iter().zip(rows(transport, [(3, 1), (6, 1)])) {
             self.buf.centered(row(cell, 0), name, Ink::new(block_ink).bold());
             let height = (cell.height - 1).min(cell.width / 2);

@@ -11,6 +11,7 @@ const SWITCH_WIDTH: u16 = 12;
 impl Panel<'_> {
     fn is_selected(&self, i: usize) -> bool {
         self.app.selected_control() == Some(i)
+            || self.app.is_writing() && self.app.records(i) && self.app.lock_knob == i
     }
 
     pub fn is_pinned(&self, i: usize) -> bool {
@@ -25,7 +26,7 @@ impl Panel<'_> {
 
     pub fn knob(&mut self, i: usize, area: Rect) {
         let k = &CONTROLS[i];
-        let value = self.app.song.knobs[i];
+        let value = self.app.knob(i);
         let (theme, text) = (self.theme, k.show(value));
         self.put(
             Knob::new(&theme, k.name, &text, k.turn(value))
@@ -66,7 +67,7 @@ impl Panel<'_> {
         for i in controls_of(self.app.machine, section) {
             line = row(Rect { y: line.y + 1, ..area }, 0);
             let k = &CONTROLS[*i];
-            let value = self.app.song.knobs[*i];
+            let value = self.app.knob(*i);
             let (theme, text) = (self.theme, k.show(value));
             let selected = self.is_selected(*i);
             self.put(

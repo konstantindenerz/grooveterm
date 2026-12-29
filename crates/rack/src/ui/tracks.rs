@@ -5,7 +5,7 @@ use crate::app::Command;
 use crate::controls::{Machine, Section};
 use crate::song::*;
 use panelkit::layout::{below, columns, even_rows, row, rows};
-use panelkit::{BLACK, Dot, Ink, Pad, Paint, RED, Tag, WHITE};
+use panelkit::{BLACK, Dot, Ink, Pad, Paint, RED, Rgb, Tag, WHITE};
 use ratatui_core::layout::Rect;
 
 const NAMES: [&str; 13] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", "C"];
@@ -52,22 +52,26 @@ impl Panel<'_> {
     pub fn piano_roll(&mut self, cells: [Rect; STEPS]) {
         let paper = self.theme.trace();
         let pattern = self.app.song.bass[self.app.decks[0].pattern];
+        let steps = self.app.timing(Machine::Bass).steps;
         for (i, (cell, note)) in cells.into_iter().zip(melody(&pattern)).enumerate() {
-            let playing = self.app.playback.step == Some(i);
+            let playing = self.app.playback.step[0] == Some(i);
             self.buf.wash(cell, if playing { BLACK.mix(paper, 0.35) } else { BLACK });
-            let Some((height, accent)) = note else { continue };
+            let Some((height, accent)) = note.filter(|_| i < steps) else { continue };
             let top = ((1.0 - height) * (cell.height as f32 * 4.0 - 2.0)).round() as i32;
             let dot = if accent { Dot::Color(RED) } else { Dot::On };
             self.buf.dots(cell, paper, |_, b| if b == top || b == top + 1 { dot } else { Dot::Off });
         }
     }
 
-    /// Numbers, notes, accents and slides. Extra height goes to a curve of the melody.
+    /// Numbers, notes, accents, slides and locks. Extra height goes to a curve of the melody.
     pub fn bass_steps(&mut self, area: Rect, label_width: u16) {
         let t = self.theme;
         let app = self.app;
-        let [numbers, roll, notes, accents, slides] = rows(area, [(1, 0), (0, 1), (1, 0), (1, 0), (1, 0)]);
-        for (line, name) in [(numbers, "STEP"), (notes, "NOTE"), (accents, "ACCENT"), (slides, "SLIDE")] {
+        let [numbers, roll, notes, accents, slides, locks] =
+            rows(area, [(1, 0), (0, 1), (1, 0), (1, 0), (1, 0), (1, 0)]);
+        for (line, name) in
+            [(numbers, "STEP"), (notes, "NOTE"), (accents, "ACCENT"), (slides, "SLIDE"), (locks, "LOCK")]
+        {
             self.buf.text(line.x + 2, line.y, name, Ink::new(t.dim).bold());
         }
         let cells = |line: Rect| {
@@ -82,14 +86,17 @@ impl Panel<'_> {
         let deck = app.decks[Machine::Bass as usize];
         let pattern = app.song.bass[deck.pattern];
         let focused = app.is_focused(Machine::Bass, Section::Steps);
+        let steps = app.timing(Machine::Bass).steps;
         for (i, step) in pattern.iter().enumerate() {
             let at = |line: Rect| cells(line)[i];
             let note = step.is_note();
-            let playing = app.playback.step == Some(i);
+            let playing = app.playback.step[0] == Some(i);
+            // Steps behind the last one stay readable but fade
+            let fade = |ink: Rgb| if i < steps { ink } else { ink.mix(t.lo, 0.65) };
 
             let c = at(numbers);
             self.led(c.x, c.y, playing);
-            self.buf.text(c.x + 1, c.y, &format!("{:>2}", i + 1), Ink::new(t.ink).bold_if(playing));
+            self.buf.text(c.x + 1, c.y, &format!("{:>2}", i + 1), Ink::new(fade(t.ink)).bold_if(playing));
             self.hits.add(c, Command::PickStep(i));
 
             let c = at(notes);
@@ -98,27 +105,36 @@ impl Panel<'_> {
                 Gate::Tie => " ━━ ".into(),
                 Gate::Rest => " ·  ".into(),
             };
-            let plain = Ink::new(if note { t.ink } else { t.dim }).bold_if(note);
+            let plain = Ink::new(fade(if note { t.ink } else { t.dim })).bold_if(note);
             self.buf.text(c.x, c.y, &text, self.cursor(deck.step == i, focused, plain));
             self.hits.add(c, Command::PickStep(i));
 
             let c = at(accents);
             let accent = note && step.accent;
-            let ink = Ink::new(if accent { t.emphasis() } else { t.dim }).bold();
+            let ink = Ink::new(fade(if accent { t.emphasis() } else { t.dim })).bold();
             self.buf.text(c.x + 1, c.y, if accent { "●" } else { "·" }, ink);
             self.hits.add(c, Command::AccentAt(i));
 
             let c = at(slides);
-            let before = pattern[(i + STEPS - 1) % STEPS];
+            let before = pattern[(i + steps - 1) % steps];
             if note && step.slide {
                 let next = if i + 1 < STEPS { cells(slides)[i + 1].x } else { c.right() };
-                self.buf.text(c.x + 1, c.y, &"━".repeat((next - c.x) as usize), Ink::new(t.ink));
+                self.buf.text(c.x + 1, c.y, &"━".repeat((next - c.x) as usize), Ink::new(fade(t.ink)));
             } else if before.is_note() && before.slide {
-                self.buf.text(c.x + 1, c.y, "╸", Ink::new(t.ink));
+                self.buf.text(c.x + 1, c.y, "╸", Ink::new(fade(t.ink)));
             } else {
-                self.buf.text(c.x + 1, c.y, "·", Ink::new(t.dim));
+                self.buf.text(c.x + 1, c.y, "·", Ink::new(fade(t.dim)));
             }
             self.hits.add(c, Command::SlideAt(i));
+
+            let c = at(locks);
+            let (text, ink) = match app.locks(i).iter().count() {
+                0 => ("·".into(), t.dim),
+                1 => ("◆".into(), t.emphasis()),
+                n => (format!("◆{n}"), t.emphasis()),
+            };
+            self.buf.text(c.x + 1, c.y, &text, Ink::new(fade(ink)));
+            self.hits.add(c, Command::PickStep(i));
         }
     }
 
@@ -129,6 +145,7 @@ impl Panel<'_> {
         let deck = app.decks[Machine::Drums as usize];
         let pattern = app.song.drums[deck.pattern];
         let focused = app.is_focused(Machine::Drums, Section::Steps);
+        let steps = app.timing(Machine::Drums).steps;
         for (v, line) in even_rows::<{ VOICES.len() }>(area).into_iter().enumerate() {
             let selected = app.voice == v;
             let muted = app.song.voice_muted[v];
@@ -140,7 +157,7 @@ impl Panel<'_> {
             if muted {
                 self.buf.text(status, middle, "M", Ink::new(t.emphasis()).bold());
             } else {
-                self.led(status, middle, app.playback.step.is_some_and(|s| pattern[v] >> s & 1 == 1));
+                self.led(status, middle, app.playback.step[1].is_some_and(|s| pattern[v] >> s & 1 == 1));
             }
             self.hits.add(Rect { width: label_width, ..line }, Command::PickVoice(v));
 
@@ -149,7 +166,7 @@ impl Panel<'_> {
                 columns(Rect { x: line.x + label_width, width, ..line }, [(width / STEPS as u16, 1); STEPS]);
             for (i, cell) in cells.into_iter().enumerate() {
                 let on = pattern[v] >> i & 1 == 1;
-                let playing = app.playback.step == Some(i);
+                let playing = app.playback.step[1] == Some(i);
                 let accented = v > 0 && pattern[0] >> i & 1 == 1;
 
                 // Beats and rows get slightly different shades
@@ -169,7 +186,11 @@ impl Panel<'_> {
                         _ if accented => t.emphasis(),
                         _ => t.ink,
                     };
-                    (if playing { lit } else { slot }, ink)
+                    if i < steps {
+                        (if playing { lit } else { slot }, ink)
+                    } else {
+                        (t.lo, ink.mix(t.lo, 0.65))
+                    }
                 };
                 let pad = Rect { width: cell.width.saturating_sub(1), ..cell };
                 self.put(Pad { paper, ink, on }, pad);
@@ -229,6 +250,22 @@ impl Panel<'_> {
         let [_, patterns, track, _] = columns(area, [(2, 0), (41, 1), (67, 1), (2, 0)]);
         self.pattern_row(patterns);
         self.track_row(track);
+        self.timing_sign(track);
+    }
+
+    /// Last step and scale, at the right end of the row.
+    pub fn timing_sign(&mut self, area: Rect) {
+        const WIDTH: u16 = 15;
+        let t = self.theme;
+        let timing = self.app.timing(self.app.machine);
+        let area = Rect { x: area.right().saturating_sub(WIDTH), width: WIDTH, ..row(area, 0) };
+        let short = timing.steps < STEPS;
+        let ink = Ink::new(if short { t.ink } else { t.dim }).bold_if(short);
+        self.buf.text(area.x, area.y, &format!("LAST {}", timing.steps), ink);
+        let sign = Rect { x: area.x + 8, width: 7, ..area };
+        let ink = self.cursor(timing.triplets, false, Ink::new(t.dim));
+        self.buf.text(sign.x, sign.y, "TRIPLET", ink);
+        self.hits.add(sign, Command::ToggleTriplets);
     }
 
     pub fn run_button(&mut self, area: Rect, ink: Ink) {

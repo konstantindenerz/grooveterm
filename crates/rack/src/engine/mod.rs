@@ -4,7 +4,7 @@ mod bass;
 mod drums;
 
 use crate::controls::{Machine, SHUFFLE, TEMPO, TUNE};
-use crate::song::{Gate, STEPS, Song};
+use crate::song::{Gate, Locks, Song, Timing};
 use bass::Bass;
 use drums::Drums;
 
@@ -15,12 +15,14 @@ pub enum Msg {
     /// Start with these patterns
     Run([usize; 2]),
     Stop,
-    /// Change the pattern of a machine at the end of the bar. `None` takes it back
+    /// Change the pattern of a machine when its current one ends. `None` takes it back
     Queue(Machine, Option<usize>),
     Audition {
         semitone: i32,
         accent: bool,
     },
+    /// Knob positions for the notes auditioned from now on
+    Hold(Locks),
     /// Play a drum by hand. `skip` is a step that was just recorded and is still to come
     Strike {
         voice: usize,
@@ -29,20 +31,26 @@ pub enum Msg {
     },
 }
 
+/// In beats, far less than a sample
+const ROUNDING: f64 = 1e-7;
+
 pub struct Engine {
     rate: f64,
     song: Song,
     bass: Bass,
     drums: Drums,
     running: bool,
+    /// Quarters since the start. Both machines follow it, so they stay together at any tempo
+    pub beat: f64,
     /// Step that sounds right now
-    pub step: Option<usize>,
+    pub step: [Option<usize>; 2],
     pub pattern: [usize; 2],
     pub queued: [Option<usize>; 2],
     pub chain_pos: [usize; 2],
-    next: usize,
-    /// Samples until the next step
-    wait: f64,
+    next: [usize; 2],
+    /// Beat of the next step before shuffle
+    due: [f64; 2],
+    locks: Locks,
     /// Samples until the bass note ends
     gate: Option<f64>,
     held: bool,
@@ -58,12 +66,14 @@ impl Engine {
             bass: Bass::new(rate),
             drums: Drums::new(rate),
             running: false,
-            step: None,
+            beat: 0.0,
+            step: [None; 2],
             pattern: [0; 2],
             queued: [None; 2],
             chain_pos: [0; 2],
-            next: 0,
-            wait: 0.0,
+            next: [0; 2],
+            due: [0.0; 2],
+            locks: Locks::default(),
             gate: None,
             held: false,
             skip: None,
@@ -75,8 +85,19 @@ impl Engine {
 
     fn set_song(&mut self, song: Song) {
         self.song = song;
-        self.bass.set(&self.song.knobs);
+        // A song that arrives in the middle of a step may have changed its locks
+        if let Some(step) = self.step[0] {
+            self.locks = song.locks[self.pattern[0]][step];
+        }
+        self.bass.set(&self.locks.apply(song.knobs));
         self.drums.set(&self.song.knobs);
+    }
+
+    fn lock(&mut self, locks: Locks) {
+        if locks != self.locks {
+            self.locks = locks;
+            self.bass.set(&locks.apply(self.song.knobs));
+        }
     }
 
     pub fn handle(&mut self, msg: Msg) {
@@ -85,22 +106,31 @@ impl Engine {
             Msg::Run(pattern) => {
                 self.pattern = pattern;
                 self.queued = [None; 2];
-                // The first bar moves both chains on to their first slot
+                // The first step moves both chains on to their first slot
                 self.chain_pos = [usize::MAX; 2];
-                self.next = 0;
-                self.wait = 0.0;
+                self.next = [0; 2];
+                self.due = [0.0; 2];
+                self.beat = 0.0;
+                self.step = [None; 2];
+                self.lock(Locks::default());
                 self.held = false;
                 self.skip = None;
                 self.running = true;
             }
             Msg::Stop => {
                 self.running = false;
-                self.step = None;
+                self.step = [None; 2];
                 self.queued = [None; 2];
+                self.lock(Locks::default());
                 self.gate = None;
                 self.bass.note_off();
             }
             Msg::Queue(machine, pattern) => self.queued[machine as usize] = pattern,
+            Msg::Hold(locks) => {
+                if !self.running {
+                    self.lock(locks);
+                }
+            }
             Msg::Audition { semitone, accent } => {
                 self.bass.note_on(self.pitch(semitone), semitone, accent, false);
                 self.gate = Some(0.16 * self.rate);
@@ -114,10 +144,12 @@ impl Engine {
 
     pub fn tick(&mut self) -> f32 {
         if self.running {
-            if self.wait <= 0.0 {
-                self.play_step();
+            for machine in Machine::ALL {
+                if self.beat + ROUNDING >= self.start_of_next(machine) {
+                    self.play_step(machine);
+                }
             }
-            self.wait -= 1.0;
+            self.beat += self.song.knobs[TEMPO] as f64 / 60.0 / self.rate;
         }
         if let Some(left) = &mut self.gate {
             *left -= 1.0;
@@ -135,38 +167,54 @@ impl Engine {
         soft_knee(y) as f32
     }
 
-    fn play_step(&mut self) {
-        let step = self.next;
+    fn timing(&self, machine: Machine) -> Timing {
+        self.song.timing[machine as usize][self.pattern[machine as usize]]
+    }
+
+    /// Shuffle delays every second sixteenth of the clock, whatever step falls on it.
+    fn start_of_next(&self, machine: Machine) -> f64 {
+        let due = self.due[machine as usize];
+        let sixteenth = (due * 4.0).round();
+        let off_beat = sixteenth % 2.0 == 1.0 && (due * 4.0 - sixteenth).abs() < 1e-6;
+        if off_beat && !self.timing(machine).triplets {
+            due + 0.25 * self.song.knobs[SHUFFLE] as f64 / 100.0
+        } else {
+            due
+        }
+    }
+
+    fn play_step(&mut self, machine: Machine) {
+        let m = machine as usize;
+        // The pattern may have become shorter in the meantime
+        let step = if self.next[m] < self.timing(machine).steps { self.next[m] } else { 0 };
         if step == 0 {
-            self.start_bar();
+            self.start_pattern(machine);
         }
-        self.step = Some(step);
-        self.next = (step + 1) % STEPS;
-
-        let length = 15.0 / self.song.knobs[TEMPO] as f64 * self.rate;
-        let shuffle = length * self.song.knobs[SHUFFLE] as f64 / 100.0;
-        self.wait += if step % 2 == 0 { length + shuffle } else { length - shuffle };
-
-        self.play_bass(step, length);
-        self.play_drums(step);
-    }
-
-    fn start_bar(&mut self) {
-        for machine in Machine::ALL {
-            let m = machine as usize;
-            if self.song.in_track_mode(machine) {
-                let chain = self.song.chains[m].as_slice();
-                self.chain_pos[m] = self.chain_pos[m].wrapping_add(1) % chain.len();
-                self.pattern[m] = chain[self.chain_pos[m]] as usize;
-            } else if let Some(p) = self.queued[m].take() {
-                self.pattern[m] = p;
-            }
+        self.step[m] = Some(step);
+        self.next[m] = step + 1;
+        self.due[m] += self.timing(machine).beats();
+        match machine {
+            Machine::Bass => self.play_bass(step),
+            Machine::Drums => self.play_drums(step),
         }
     }
 
-    fn play_bass(&mut self, step: usize, length: f64) {
+    fn start_pattern(&mut self, machine: Machine) {
+        let m = machine as usize;
+        if self.song.in_track_mode(machine) {
+            let chain = self.song.chains[m].as_slice();
+            self.chain_pos[m] = self.chain_pos[m].wrapping_add(1) % chain.len();
+            self.pattern[m] = chain[self.chain_pos[m]] as usize;
+        } else if let Some(p) = self.queued[m].take() {
+            self.pattern[m] = p;
+        }
+    }
+
+    fn play_bass(&mut self, step: usize) {
+        let timing = self.timing(Machine::Bass);
+        self.lock(self.song.locks[self.pattern[0]][step]);
         let pattern = &self.song.bass[self.pattern[0]];
-        let (now, next) = (pattern[step], pattern[(step + 1) % STEPS]);
+        let (now, next) = (pattern[step], pattern[(step + 1) % timing.steps]);
         if now.gate == Gate::Rest {
             self.held = false;
             self.gate = None;
@@ -179,7 +227,10 @@ impl Engine {
             self.bass.note_on(self.pitch(semitone), semitone, accent, self.held);
         }
         self.held = next.gate == Gate::Tie || (now.is_note() && now.slide && next.is_note());
-        self.gate = (!self.held).then_some(length * 0.55);
+        self.gate = (!self.held).then(|| {
+            let samples = timing.beats() * 60.0 / self.song.knobs[TEMPO] as f64 * self.rate;
+            samples * 0.55
+        });
     }
 
     fn play_drums(&mut self, step: usize) {
@@ -273,8 +324,8 @@ impl Noise {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::controls::{DRUM_MODE, MODE};
-    use crate::song::{Chain, parse_bass};
+    use crate::controls::{CUTOFF, DRUM_MODE, MODE};
+    use crate::song::{Chain, STEPS, parse_bass};
 
     const RATE: f64 = 48000.0;
 
@@ -319,9 +370,9 @@ mod tests {
         let mut found = vec![];
         for i in 0..samples {
             e.tick();
-            if e.step != last {
+            if e.step[0] != last {
                 found.push(i);
-                last = e.step;
+                last = e.step[0];
             }
         }
         found
@@ -357,7 +408,7 @@ mod tests {
         let mut e = running(song);
         let mut held = vec![];
         for step in 0..6 {
-            while e.step != Some(step) {
+            while e.step[0] != Some(step) {
                 e.tick();
             }
             held.push(e.held);
@@ -370,11 +421,11 @@ mod tests {
         let mut e = running(Song::default());
         e.tick();
         e.handle(Msg::Queue(Machine::Bass, Some(3)));
-        while e.step != Some(15) {
+        while e.step[0] != Some(15) {
             e.tick();
             assert_eq!(e.pattern[0], 0);
         }
-        while e.step != Some(0) {
+        while e.step[0] != Some(0) {
             e.tick();
         }
         assert_eq!(e.pattern, [3, 0]);
@@ -391,11 +442,11 @@ mod tests {
         let mut e = running(song);
         let mut bars = vec![];
         for _ in 0..4 {
-            while e.step != Some(0) {
+            while e.step[0] != Some(0) {
                 e.tick();
             }
             bars.push(e.pattern);
-            while e.step == Some(0) {
+            while e.step[0] == Some(0) {
                 e.tick();
             }
         }
@@ -415,5 +466,134 @@ mod tests {
                 assert!(y.is_finite() && y.abs() <= 1.0);
             }
         }
+    }
+
+    /// Steps of both machines, noted whenever one of them moves on.
+    fn moves(e: &mut Engine, machine: Machine, count: usize) -> Vec<(usize, usize)> {
+        let m = machine as usize;
+        let mut found = vec![];
+        let mut due = e.due[m];
+        while found.len() < count {
+            e.tick();
+            if e.due[m] != due || found.is_empty() {
+                due = e.due[m];
+                found.push((e.pattern[m], e.step[m].unwrap()));
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn triplets_are_on_time_and_do_not_drift() {
+        let mut song = Song::default();
+        song.knobs[TEMPO] = 133;
+        song.knobs[SHUFFLE] = 60;
+        song.timing[0][0] = Timing { steps: 12, triplets: true };
+        for (i, at) in onsets(&mut running(song), RATE as usize * 60).iter().enumerate() {
+            let ideal = i as f64 * 20.0 / 133.0 * RATE;
+            assert!((*at as f64 - ideal).abs() <= 1.0, "step {i} at {at}, not {ideal}");
+        }
+    }
+
+    #[test]
+    fn twelve_triplets_take_as_long_as_sixteen_steps() {
+        let mut song = Song::default();
+        song.knobs[TEMPO] = 97;
+        song.timing[0][0] = Timing { steps: 12, triplets: true };
+        let mut e = running(song);
+        for i in 0..RATE as usize * 30 {
+            if i == RATE as usize * 9 {
+                // Both have to follow a change of tempo in the middle of a step
+                song.knobs[TEMPO] = 171;
+                e.handle(Msg::Song(song));
+            }
+            let before = e.next;
+            e.tick();
+            let starts = |m: usize| e.step[m] == Some(0) && e.next[m] != before[m];
+            assert_eq!(starts(0), starts(1), "sample {i}");
+        }
+    }
+
+    #[test]
+    fn machines_of_different_length_run_apart() {
+        let mut song = Song::default();
+        song.timing[0][0].steps = 5;
+        let steps: Vec<_> = moves(&mut running(song), Machine::Bass, 12).iter().map(|m| m.1).collect();
+        assert_eq!(steps, [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1]);
+        let steps: Vec<_> = moves(&mut running(song), Machine::Drums, 17).iter().map(|m| m.1).collect();
+        assert_eq!(steps[14..], [14, 15, 0]);
+    }
+
+    #[test]
+    fn a_pattern_of_one_step_repeats() {
+        let mut song = Song::default();
+        song.timing[0][0].steps = 1;
+        song.knobs[MODE] = 1;
+        song.chains[0] = Chain::new(&[0, 0, 1]);
+        assert_eq!(moves(&mut running(song), Machine::Bass, 4), [(0, 0), (0, 0), (1, 0), (1, 1)]);
+    }
+
+    #[test]
+    fn chains_change_when_their_own_pattern_ends() {
+        let mut song = Song::default();
+        song.knobs[MODE] = 1;
+        song.chains[0] = Chain::new(&[2, 5]);
+        song.timing[0][2].steps = 3;
+        song.timing[0][5] = Timing { steps: 2, triplets: true };
+        let mut e = running(song);
+        assert_eq!(moves(&mut e, Machine::Bass, 6), [(2, 0), (2, 1), (2, 2), (5, 0), (5, 1), (2, 0)]);
+        assert_eq!(e.pattern[1], 0);
+    }
+
+    #[test]
+    fn shortening_a_running_pattern_starts_it_over() {
+        let mut song = Song::default();
+        let mut e = running(song);
+        moves(&mut e, Machine::Bass, 11);
+        song.timing[0][0].steps = 4;
+        e.handle(Msg::Song(song));
+        assert_eq!(moves(&mut e, Machine::Bass, 3)[1..], [(0, 0), (0, 1)]);
+    }
+
+    #[test]
+    fn locks_count_for_their_step_only() {
+        let mut song = Song::default();
+        song.locks[0][2].set(CUTOFF, 90);
+        let mut e = running(song);
+        let mut heard = vec![];
+        for step in 0..STEPS {
+            while e.step[0] != Some(step) {
+                e.tick();
+            }
+            // Turning another knob must not drop the lock
+            song.knobs[SHUFFLE] = step as i32;
+            e.handle(Msg::Song(song));
+            heard.push(e.locks.apply(e.song.knobs)[CUTOFF]);
+        }
+        let start = Song::default().knobs[CUTOFF];
+        assert_eq!(heard[..4], [start, start, 90, start]);
+        assert!(heard[4..].iter().all(|v| *v == start));
+
+        while e.step[0] != Some(2) {
+            e.tick();
+        }
+        e.handle(Msg::Stop);
+        assert!(e.locks.is_empty());
+    }
+
+    #[test]
+    fn a_lock_changes_the_sound_and_lets_go_again() {
+        let mut song = Song::default();
+        song.bass[0] = parse_bass("- - - - 0");
+        let plain: Vec<_> = {
+            let mut e = running(song);
+            (0..RATE as usize).map(|_| e.tick()).collect()
+        };
+        song.locks[0][4].set(CUTOFF, 99);
+        let mut e = running(song);
+        let locked: Vec<_> = (0..RATE as usize).map(|_| e.tick()).collect();
+        let first = plain.iter().zip(&locked).position(|(a, b)| a != b).unwrap();
+        let step = 15.0 / song.knobs[TEMPO] as f64 * RATE;
+        assert!((first as f64 - step * 4.0).abs() < 200.0, "{first}");
     }
 }

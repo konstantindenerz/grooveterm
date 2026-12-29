@@ -20,6 +20,8 @@ start with `--half-blocks`.
 | arrows or `hjkl` | move and turn, with Shift by 10 |
 | `Space` | run, stop |
 | `i` | play notes or drums with the letter keys |
+| `i`, then up and down | lock a knob to a step, or record it while running |
+| `(` `)` `%` | last step, triplets, among the steps |
 | `z` `Z` | undo, redo |
 | `M` | mute the other machine |
 | `F1`-`F8` | mute a drum, or `,` and a pad letter |
@@ -42,6 +44,9 @@ Saved on quit to `~/.config/303-clone/session.toml`. Patterns are plain text:
     0^as    semitone, ^ or _ for the octave, a accent, s slide
     -       rest
     ~       tie
+
+`lengths`, `triplets` and `[[bassline.locks]]` hold the last steps, the triplet patterns and the knobs
+of single steps.
 
 `--render out.wav --bars 8` writes the session to a file.
 

@@ -29,12 +29,35 @@ struct Tracks<P> {
     pattern: usize,
     /// Pattern numbers from 1
     track: Vec<u8>,
+    /// Last step of each pattern, 16 if missing
+    lengths: Vec<usize>,
+    /// Numbers of the patterns with three steps to the beat
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    triplets: Vec<usize>,
     patterns: Vec<P>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    locks: Vec<Lock>,
+}
+
+/// Knob positions of one step. Pattern and step count from 1
+#[derive(Serialize, Deserialize)]
+struct Lock {
+    pattern: usize,
+    step: usize,
+    #[serde(flatten)]
+    knobs: BTreeMap<String, i32>,
 }
 
 impl<P> Default for Tracks<P> {
     fn default() -> Self {
-        Tracks { pattern: 1, track: vec![], patterns: vec![] }
+        Tracks {
+            pattern: 1,
+            track: vec![],
+            lengths: vec![],
+            triplets: vec![],
+            patterns: vec![],
+            locks: vec![],
+        }
     }
 }
 
@@ -47,6 +70,18 @@ impl App {
             let used = VOICES.iter().zip(p).filter(|(_, row)| **row != 0);
             used.map(|((short, _), row)| (short.to_string(), format_hits(*row))).collect()
         };
+        let lengths = |m: Machine| song.timing[m as usize].iter().map(|t| t.steps).collect();
+        let triplets = |m: Machine| {
+            let timing = song.timing[m as usize].iter().enumerate();
+            timing.filter(|(_, t)| t.triplets).map(|(i, _)| i + 1).collect()
+        };
+        let mut locks = vec![];
+        for (p, steps) in song.locks.iter().enumerate() {
+            for (s, step) in steps.iter().enumerate().filter(|(_, l)| !l.is_empty()) {
+                let knobs = step.iter().map(|(i, v)| (CONTROLS[i].key.into(), v)).collect();
+                locks.push(Lock { pattern: p + 1, step: s + 1, knobs });
+            }
+        }
         let emblems = self.skin.cases().into_iter().zip(&self.skin.choice.emblems);
         let file = File {
             look: self.skin.choice.look.name().into(),
@@ -57,12 +92,18 @@ impl App {
             bassline: Tracks {
                 pattern: pattern(Machine::Bass),
                 track: track(Machine::Bass),
+                lengths: lengths(Machine::Bass),
+                triplets: triplets(Machine::Bass),
                 patterns: song.bass.iter().map(format_bass).collect(),
+                locks,
             },
             drums: Tracks {
                 pattern: pattern(Machine::Drums),
                 track: track(Machine::Drums),
+                lengths: lengths(Machine::Drums),
+                triplets: triplets(Machine::Drums),
                 patterns: song.drums.iter().map(rows).collect(),
+                locks: vec![],
             },
         };
         toml::to_string(&file).expect("a session is plain data")
@@ -94,6 +135,24 @@ impl App {
         }
         for (pattern, rows) in song.drums.iter_mut().zip(&file.drums.patterns) {
             *pattern = VOICES.map(|(short, _)| rows.get(short).map_or(0, |r| parse_hits(r)));
+        }
+        let timing =
+            [(&file.bassline.lengths, &file.bassline.triplets), (&file.drums.lengths, &file.drums.triplets)];
+        for (patterns, (lengths, triplets)) in song.timing.iter_mut().zip(timing) {
+            for (i, timing) in patterns.iter_mut().enumerate() {
+                timing.steps = lengths.get(i).map_or(STEPS, |n| (*n).clamp(1, STEPS));
+                timing.triplets = triplets.contains(&(i + 1));
+            }
+        }
+        for lock in &file.bassline.locks {
+            let steps = song.locks.get_mut(lock.pattern.wrapping_sub(1));
+            let Some(step) = steps.and_then(|s| s.get_mut(lock.step.wrapping_sub(1))) else { continue };
+            for i in LOCKABLE {
+                let k = &CONTROLS[i];
+                if let Some(v) = lock.knobs.get(k.key) {
+                    step.set(i, (*v).clamp(k.min, k.max));
+                }
+            }
         }
         for (chain, track) in song.chains.iter_mut().zip([&file.bassline.track, &file.drums.track]) {
             if !track.is_empty() {
@@ -134,6 +193,10 @@ mod tests {
         app.song.knobs[CUTOFF] = 7;
         app.song.bass[6] = parse_bass("5^as ~ 3_ -");
         app.song.drums[7][3] = 0b1001;
+        app.song.timing[0][6] = Timing { steps: 7, triplets: false };
+        app.song.timing[1][7] = Timing { steps: 12, triplets: true };
+        app.song.locks[6][2].set(CUTOFF, 88);
+        app.song.locks[6][2].set(crate::controls::RESO, 0);
         app.song.chains[1] = Chain::new(&[4, 5]);
         app.skin.pick_case_named("c64");
         app.skin.toggle_emblem();
@@ -150,6 +213,28 @@ mod tests {
         app.pinned = Some(CUTOFF);
         other.restore(&app.session()).unwrap();
         assert_eq!(other.pinned, Some(CUTOFF));
+    }
+
+    #[test]
+    fn a_session_without_lengths_and_locks_still_loads() {
+        let old = "[bassline]\npattern = 2\ntrack = [1, 2]\npatterns = [\"5 - 3a\"]\n\n\
+                   [drums]\npattern = 1\n\n[[drums.patterns]]\nBD = \"x...x...x...x...\"\n";
+        let mut app = App::new(Song::default(), 1);
+        app.restore(old).unwrap();
+        assert_eq!(app.song.bass[0], parse_bass("5 - 3a"));
+        assert_eq!(app.song.timing, Song::default().timing);
+        assert_eq!(app.song.locks, Song::default().locks);
+    }
+
+    #[test]
+    fn wrong_numbers_in_a_session_do_no_harm() {
+        let text = "[bassline]\nlengths = [0, 99]\ntriplets = [77]\n\n\
+                    [[bassline.locks]]\npattern = 0\nstep = 40\ncutoff = 5\n\n\
+                    [[bassline.locks]]\npattern = 1\nstep = 1\ncutoff = 500\nvolume = 3\n";
+        let mut app = App::new(Song::default(), 1);
+        app.restore(text).unwrap();
+        assert_eq!((app.song.timing[0][0].steps, app.song.timing[0][1].steps), (1, STEPS));
+        assert_eq!(app.song.locks[0][0].iter().collect::<Vec<_>>(), [(CUTOFF, 99)]);
     }
 
     #[test]

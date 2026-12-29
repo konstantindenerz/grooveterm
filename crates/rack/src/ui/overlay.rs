@@ -32,7 +32,7 @@ impl Panel<'_> {
                 self.buf.text(upper.x, upper.y, &title, Ink::new(self.theme.trace()).bold());
                 let x = upper.x + title.len() as u16 + 2;
                 self.buf.text(x, upper.y, &info, Ink::new(WHITE));
-                x + info.len() as u16 + 2
+                x + info.chars().count() as u16 + 2
             }
             None => upper.x,
         };
@@ -81,6 +81,22 @@ impl Panel<'_> {
             let muted = if app.song.voice_muted[app.voice] { ", voice muted" } else { "" };
             let state = format!("{}{muted}", if on { "on" } else { "off" });
             return Some((format!("{} {}", VOICES[app.voice].1, deck.step + 1), state));
+        }
+        if app.context() == Context::BassSteps {
+            let step = app.decks[Machine::Bass as usize].step;
+            let locks = app.locks(step);
+            let list: Vec<_> =
+                locks.iter().map(|(i, v)| format!("{} {}", CONTROLS[i].name, CONTROLS[i].show(v))).collect();
+            let info = if list.is_empty() { "no locks".into() } else { format!("locks {}", list.join(", ")) };
+            return Some((format!("STEP {}", step + 1), info));
+        }
+        if app.context() == Context::Piano {
+            let k = &CONTROLS[app.lock_knob];
+            let to = if app.playback.running { "the step that plays" } else { "this step" };
+            return Some((
+                format!("{} {}", k.name, k.show(app.knob(app.lock_knob))),
+                format!("↑↓ locks it to {to}"),
+            ));
         }
         let i = app.selected_control().filter(|_| app.mode == Mode::Normal)?;
         let k = &CONTROLS[i];
