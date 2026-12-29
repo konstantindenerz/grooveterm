@@ -125,18 +125,23 @@ impl Follower {
             self.restart(at, at - last);
             return;
         }
-        let error = at - self.expected;
+        let mut error = at - self.expected;
         if error.abs() > OUTLIER * self.period {
+            // One pulse alone may just be late. The next one tells
             self.outliers += 1;
-            if self.outliers > 1 {
-                self.restart(at, at - last);
-            } else {
-                // Most likely pulses got lost, so count them
-                self.pulses += (error / self.period).round().max(0.0) as u32;
-                self.expected = at + self.period;
-                self.seen = self.seen.min(SETTLED);
+            if self.outliers == 1 {
+                self.expected += self.period;
+                return;
             }
-            return;
+            let lost = (error / self.period).round();
+            let same_tempo = (at - last - self.period).abs() <= OUTLIER * self.period;
+            if !same_tempo || lost < 1.0 || (error - lost * self.period).abs() > OUTLIER * self.period {
+                self.restart(at, at - last);
+                return;
+            }
+            self.pulses += lost as u32;
+            self.expected += lost * self.period;
+            error = at - self.expected;
         }
         self.outliers = 0;
         // Weights of a least squares fit that grows until it spans the memory
@@ -298,6 +303,20 @@ mod tests {
         let steps = follow(&mut e, &pulses, 950_000);
         for (i, (_, at)) in steps.iter().enumerate().skip(16) {
             assert!((*at as f64 - i as f64 * 6000.0).abs() < 96.0, "step {i} at {at}");
+        }
+    }
+
+    #[test]
+    fn a_late_pulse_does_not_shift_the_pattern() {
+        for late in [288.0, 384.0, 480.0, 600.0, 900.0] {
+            let mut pulses: Vec<_> = (0..960).map(|i| i as f64 * 1000.0).collect();
+            pulses[400] += late;
+            let mut e = engine(120, 0);
+            e.handle(Msg::Arm { from_start: true });
+            let steps = follow(&mut e, &pulses, 950_000);
+            for (i, (_, at)) in steps.iter().enumerate().skip(100) {
+                assert!((*at as f64 - i as f64 * 6000.0).abs() < 96.0, "late by {late}: step {i} at {at}");
+            }
         }
     }
 

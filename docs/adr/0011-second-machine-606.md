@@ -1,6 +1,6 @@
 # 11. A 606 as the second machine
 
-Status: Accepted
+Status: Accepted. Level and voices were reworked in [22](0022-sound-checked-against-references.md)
 Date: 2026-12-29
 
 ## Context
@@ -29,5 +29,6 @@ its side.
 ## Consequences
 
 - Both machines together need 136 columns. Below that only the one in front is shown.
-- At the start values the bassline is about 7 dB quieter than the drums. To be corrected.
-- The drum voices are modelled freely, not from the component values of the hardware.
+- At the start values the bassline is about 7 dB quieter than the drums. Corrected later.
+- The drum voices are modelled freely, not from the component values of the hardware. This
+  changed later.

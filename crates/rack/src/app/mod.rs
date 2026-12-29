@@ -249,6 +249,11 @@ impl App {
     }
 
     pub fn run(&mut self, command: Command) {
+        self.carry_out(command);
+        self.settle();
+    }
+
+    fn carry_out(&mut self, command: Command) {
         use Command::*;
         match command {
             RunStop => self.run_stop(),
@@ -318,7 +323,10 @@ impl App {
 
             Walk(by) => self.walk(by),
             Turn(by) => self.with_selected(|app, i| app.turn(i, by)),
-            Reset => self.with_selected(|app, i| app.set_control(i, CONTROLS[i].start)),
+            Reset => {
+                self.end_turn();
+                self.with_selected(|app, i| app.set_control(i, CONTROLS[i].start));
+            }
             Cycle => self.with_selected(|app, i| {
                 app.set_control(i, (app.song.knobs[i] + 1) % (CONTROLS[i].max + 1));
             }),
@@ -420,6 +428,16 @@ impl App {
 
     // Moving around
 
+    /// Call when a pattern or chain may have become shorter.
+    fn keep_cursors_inside(&mut self) {
+        for machine in Machine::ALL {
+            let (last, links) = (self.timing(machine).steps - 1, self.song.chains[machine as usize].len);
+            let deck = &mut self.decks[machine as usize];
+            deck.step = deck.step.min(last);
+            deck.link = deck.link.min(links - 1);
+        }
+    }
+
     fn focus(&mut self, section: Section) {
         self.sections[self.machine as usize] = section;
     }
@@ -430,6 +448,9 @@ impl App {
         }
         let section = CONTROLS[control].section;
         self.focus(section);
+        if self.selected_control() != Some(control) {
+            self.end_turn();
+        }
         self.selected[self.machine as usize][section as usize] = control;
     }
 

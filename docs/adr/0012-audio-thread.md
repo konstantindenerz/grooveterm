@@ -26,5 +26,5 @@ the interface is doing.
 ## Consequences
 
 - Tests check that steps stay within one sample of the ideal time over 15 seconds.
-- Copying the song costs about a kilobyte per change, sent at most once per frame.
+- Copying the song costs about three kilobytes per change, sent at most once per frame or key.
 - The message type is large on purpose. Boxing it would free memory in the callback.

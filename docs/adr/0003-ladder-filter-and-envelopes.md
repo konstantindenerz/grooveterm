@@ -1,6 +1,6 @@
 # 3. Ladder filter and exponential envelopes
 
-Status: Accepted
+Status: Accepted. The gaps below were closed in [22](0022-sound-checked-against-references.md)
 Date: 2026-12-29
 
 ## Context
@@ -31,4 +31,4 @@ produced no such peak. Too much drive hid what was left of it.
   take that into account.
 - Known gaps from a later review: an accent on a slid note has no effect, the cutoff moves in
   audible steps, and RESO does not control the accent sweep as strongly as on the hardware. They
-  are planned.
+  were planned when this was written.

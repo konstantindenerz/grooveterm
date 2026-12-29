@@ -6,7 +6,7 @@ use rack::{Engine, Msg, Position, Remote, Song, Sound};
 use rtrb::{Consumer, Producer, RingBuffer};
 use std::error::Error;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 const NONE: usize = usize::MAX;
@@ -19,6 +19,7 @@ struct Shared {
     pattern: [AtomicUsize; 2],
     queued: [AtomicUsize; 2],
     chain_pos: [AtomicUsize; 2],
+    lost: AtomicBool,
 }
 
 pub struct Audio {
@@ -39,7 +40,7 @@ impl Audio {
         let (mut tell, remotes) = RingBuffer::new(64);
         let (mut scope, samples) = RingBuffer::new(8192);
         let shared = Arc::new(Shared { step: [NONE.into(), NONE.into()], ..Shared::default() });
-        let report = shared.clone();
+        let (report, failure) = (shared.clone(), shared.clone());
         let mut engine = Engine::new(config.sample_rate as f64, song);
 
         let rate = config.sample_rate as f64;
@@ -83,7 +84,13 @@ impl Audio {
             }
             report.half_beat.store((engine.beat * 2.0) as usize, Relaxed);
         };
-        let stream = device.build_output_stream(config, fill, |_| {}, None)?;
+        let failed = move |e: cpal::Error| {
+            // A dropout passes, anything else ends the sound
+            if e.kind() != cpal::ErrorKind::Xrun {
+                failure.lost.store(true, Relaxed);
+            }
+        };
+        let stream = device.build_output_stream(config, fill, failed, None)?;
         stream.play()?;
         Ok(Audio { messages, samples, remotes, shared, _stream: stream })
     }
@@ -165,7 +172,8 @@ impl Sound for Audio {
     }
 
     fn remote(&mut self) -> Option<Remote> {
-        self.remotes.pop().ok()
+        let lost = self.shared.lost.swap(false, Relaxed);
+        if lost { Some(Remote::SoundLost) } else { self.remotes.pop().ok() }
     }
 
     fn read(&mut self, into: &mut Vec<f32>) {

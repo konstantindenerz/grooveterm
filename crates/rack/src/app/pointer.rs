@@ -27,6 +27,7 @@ impl App {
         match (kind, hit) {
             (Pointer::Down, Some((_, command))) => {
                 self.message.clear();
+                self.end_turn();
                 self.run(command);
                 if let Command::Grab(control) = command {
                     self.drag = Some(Drag { control, x, y, value: self.turned_from(control), moved: false });
@@ -47,17 +48,20 @@ impl App {
                 d.moved |= coarse != 0 || fine != 0;
                 let (control, value) = (d.control, d.value + coarse + fine);
                 self.set_control(control, value);
+                self.settle();
             }
             (Pointer::Up, _) => {
                 let clicked = self.drag.take().filter(|d| !d.moved);
                 if let (Some(d), Some((area, _))) = (clicked, hit) {
                     let right = x >= area.x + area.width / 2;
                     self.turn(d.control, if right { 5 } else { -5 });
+                    self.settle();
                 }
             }
             (Pointer::Wheel(by), Some((_, Command::Grab(control)))) => {
                 self.select(control);
                 self.turn(control, by);
+                self.settle();
             }
             _ => {}
         }

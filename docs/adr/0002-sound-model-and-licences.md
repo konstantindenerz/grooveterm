@@ -1,6 +1,6 @@
 # 2. Own sound model first, Open303 as reference
 
-Status: Accepted. The comparison with Open303 is not built yet
+Status: Accepted. The comparison with Open303 followed in [22](0022-sound-checked-against-references.md)
 Date: 2026-12-29
 
 ## Context

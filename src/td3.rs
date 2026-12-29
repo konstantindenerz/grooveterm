@@ -117,7 +117,8 @@ impl Memory {
             let pitch = self.0[PITCHES + entry];
             let upper = pitch & UPPER_C != 0 || pitch & !UPPER_C == 48;
             let above = (pitch & !UPPER_C) as i8 - C as i8 + 12 - if upper { 12 } else { 0 };
-            if !(0..36).contains(&above) {
+            // The flag only makes sense on a C
+            if !(0..36).contains(&above) || upper && above % 12 != 0 {
                 return Err(format!("step {} has the unknown pitch {pitch:#x}", i + 1));
             }
             *step = Step {

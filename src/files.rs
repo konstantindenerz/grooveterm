@@ -3,6 +3,7 @@
 use rack::App;
 use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 use std::{env, fs};
 
 pub fn config_dir() -> Option<PathBuf> {
@@ -25,6 +26,17 @@ pub fn load_session(app: &mut App, path: &Path) -> Result<()> {
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
         Err(e) => Err(at(path, e)),
         Ok(text) => app.restore(&text).map_err(|e| at(path, e)),
+    }
+}
+
+/// Copies a file next to itself. `None` if there is nothing to copy.
+pub fn back_up(path: &Path) -> Result<Option<PathBuf>> {
+    let time = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |t| t.as_secs());
+    let copy = path.with_extension(format!("{time}.toml"));
+    match fs::copy(path, &copy) {
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(at(path, e)),
+        Ok(_) => Ok(Some(copy)),
     }
 }
 

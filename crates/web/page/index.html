@@ -172,10 +172,11 @@ const resize = size => {
 const STORE = 'rack-session'
 const load = () => {
   try {
-    const text = new TextEncoder().encode(localStorage.getItem(STORE) ?? '')
+    const stored = localStorage.getItem(STORE) ?? '', text = new TextEncoder().encode(stored)
     const at = wasm.text(text.length)
     new Uint8Array(wasm.memory.buffer, at, text.length).set(text)
-    wasm.restore()
+    // Leaving the page writes a new session, so keep one that can not be read
+    if (!wasm.restore()) localStorage.setItem(STORE + '-unreadable', stored)
   } catch {}
 }
 const save = () => {

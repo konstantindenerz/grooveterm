@@ -28,6 +28,8 @@ pub enum Remote {
     /// Beats per minute
     Tempo(i32),
     ClockLost,
+    /// The sound card is gone
+    SoundLost,
 }
 
 #[derive(Clone)]
@@ -52,6 +54,8 @@ pub struct Playback {
     unsent: bool,
     /// Patterns the engine would start with
     cued: Option<[usize; 2]>,
+    /// Queued patterns the engine has not confirmed yet
+    asked: [Option<Option<usize>>; 2],
     now: Duration,
     step_since: [Duration; 2],
 }
@@ -106,9 +110,15 @@ impl App {
         }
         for (m, deck) in self.decks.iter_mut().enumerate() {
             deck.pattern = at.pattern[m];
-            deck.queued = at.queued[m];
+            let queued = at.queued[m];
+            // What was asked for last counts until the engine had time to answer
+            if p.asked[m].is_none_or(|asked| asked == queued || asked == Some(at.pattern[m])) {
+                p.asked[m] = None;
+                deck.queued = queued;
+            }
             deck.chain_pos = at.chain_pos[m];
         }
+        self.keep_cursors_inside();
     }
 
     pub(super) fn changed(&mut self) {
@@ -126,6 +136,11 @@ impl App {
         }
     }
 
+    pub(super) fn queue(&mut self, machine: Machine, pattern: Option<usize>) {
+        self.playback.asked[machine as usize] = Some(pattern);
+        self.send(Msg::Queue(machine, pattern));
+    }
+
     pub(super) fn run_stop(&mut self) {
         self.playback.running = !self.playback.running;
         if self.playback.running {
@@ -141,6 +156,7 @@ impl App {
     fn show_stop(&mut self) {
         self.playback.step = [None; 2];
         self.playback.cued = None;
+        self.playback.asked = [None; 2];
         for deck in &mut self.decks {
             deck.queued = None;
             deck.chain_pos = 0;
@@ -163,6 +179,9 @@ impl App {
                 self.song.knobs[TEMPO] = bpm.clamp(k.min, k.max);
                 self.changed();
             }
+            Remote::SoundLost => {
+                self.message = "The sound device is gone. Start again to hear something.".into()
+            }
             Remote::ClockLost => self.message = "MIDI clock is gone, keeping the tempo.".into(),
         }
     }
@@ -177,27 +196,44 @@ impl App {
         }
     }
 
-    pub(super) fn strike(&mut self, voice: usize, skip: Option<usize>) {
+    pub(super) fn strike(&mut self, voice: usize) {
+        let deck = self.decks[Machine::Drums as usize];
+        self.strike_at(voice, deck.pattern, deck.step, None);
+    }
+
+    /// Accented if the step is.
+    fn strike_at(&mut self, voice: usize, pattern: usize, step: usize, skip: Option<usize>) {
         if voice > 0 {
-            let step = self.decks[Machine::Drums as usize].step;
-            let accent = self.drum_pattern()[0] >> step & 1 == 1;
+            let accent = self.song.drums[pattern][0] >> step & 1 == 1;
             self.send(Msg::Strike { voice, accent, skip });
         }
+    }
+
+    /// Drum pattern that plays when the current one ends.
+    fn next_drum_pattern(&self) -> usize {
+        let deck = self.decks[Machine::Drums as usize];
+        if self.song.in_track_mode(Machine::Drums) {
+            let chain = self.song.chains[Machine::Drums as usize].as_slice();
+            return chain[(deck.chain_pos + 1) % chain.len()] as usize;
+        }
+        deck.queued.unwrap_or(deck.pattern)
     }
 
     /// Plays a voice by hand. While running it is also written to the nearest step.
     pub(super) fn tap(&mut self, voice: usize) {
         self.voice = voice;
-        let mut skip = None;
-        if let Some((step, ahead)) =
-            self.playback.nearest_step(self.timing(Machine::Drums), self.song.knobs[TEMPO])
-        {
-            skip = ahead.then_some(step);
-            self.save();
-            self.drum_pattern()[voice] |= 1 << step;
-            self.decks[Machine::Drums as usize].step = step;
-        }
-        self.strike(voice, skip);
+        let timing = self.timing(Machine::Drums);
+        let Some((step, ahead)) = self.playback.nearest_step(timing, self.song.knobs[TEMPO]) else {
+            self.strike(voice);
+            return;
+        };
+        let deck = self.decks[Machine::Drums as usize];
+        // Just before the end it belongs to the first step of what comes next
+        let pattern = if ahead && step == 0 { self.next_drum_pattern() } else { deck.pattern };
+        self.save();
+        self.song.drums[pattern][voice] |= 1 << step;
+        self.decks[Machine::Drums as usize].step = step;
+        self.strike_at(voice, pattern, step, ahead.then_some(step));
     }
 
     /// Mutes the machine in the background. If the one in front is silent, it comes back first.

@@ -21,6 +21,7 @@ review of the first version also missed moving more than one knob over a pattern
   of different scale therefore stay together through changes of tempo.
 - Shuffle delays every second sixteenth of the clock, not every second step of the pattern. With an
   odd length the groove stays where the other machine has it. Triplets are not shuffled.
+- After a change of scale the next step goes back to the grid of the new one.
 
 **Locks**
 

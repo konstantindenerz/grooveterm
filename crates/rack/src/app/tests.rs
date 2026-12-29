@@ -433,3 +433,92 @@ fn short_patterns_draw_in_every_size() {
         }
     }
 }
+
+/// Plays along in the tests, one block behind like a sound card.
+struct Late(std::rc::Rc<std::cell::RefCell<Position>>);
+
+impl Sound for Late {
+    fn send(&mut self, _: crate::engine::Msg) -> bool {
+        true
+    }
+
+    fn position(&self) -> Option<Position> {
+        Some(self.0.borrow().clone())
+    }
+
+    fn read(&mut self, _: &mut Vec<f32>) {}
+}
+
+fn late(app: &mut App) -> std::rc::Rc<std::cell::RefCell<Position>> {
+    let start =
+        Position { step: [0; 2], half_beat: 0, pattern: [0; 2], queued: [None; 2], chain_pos: [0; 2] };
+    let at = std::rc::Rc::new(std::cell::RefCell::new(start));
+    app.connect(Box::new(Late(at.clone())));
+    at
+}
+
+#[test]
+fn two_quick_presses_count_before_the_engine_answers() {
+    let mut app = app();
+    let at = late(&mut app);
+    press(&mut app, " ");
+    for key in ">>".chars() {
+        app.sync(std::time::Duration::ZERO);
+        app.key(Key::Char(key));
+    }
+    app.sync(std::time::Duration::ZERO);
+    assert_eq!(app.decks[1].queued, Some(2));
+    at.borrow_mut().queued[1] = Some(2);
+    app.sync(std::time::Duration::ZERO);
+    at.borrow_mut().queued[1] = None;
+    at.borrow_mut().pattern[1] = 2;
+    app.sync(std::time::Duration::ZERO);
+    assert_eq!((app.decks[1].pattern, app.decks[1].queued), (2, None));
+}
+
+#[test]
+fn a_tap_before_the_end_lands_in_the_next_pattern() {
+    let mut app = app();
+    app.song.drums = Default::default();
+    let at = late(&mut app);
+    press(&mut app, " 0>");
+    app.run(Command::LoadSlot(4));
+    at.borrow_mut().queued[1] = Some(4);
+    at.borrow_mut().step[1] = 15;
+    app.sync(std::time::Duration::ZERO);
+    app.sync(std::time::Duration::from_millis(100));
+    app.run(Command::Tap(1));
+    assert_eq!((app.song.drums[0][1], app.song.drums[4][1]), (0, 1));
+}
+
+#[test]
+fn undo_keeps_separate_changes_apart() {
+    let mut app = app();
+    app.run(Command::Set(CUTOFF, 80));
+    app.run(Command::Reset);
+    press(&mut app, "z");
+    assert_eq!(app.song.knobs[CUTOFF], 80);
+    // Nothing changes at the longest length, so redo is still there
+    press(&mut app, "7)Z");
+    app.run(Command::Redo);
+    assert_eq!(app.song.knobs[CUTOFF], CONTROLS[CUTOFF].start);
+
+    let mut app = self::app();
+    press(&mut app, "i");
+    for _ in 0..3 {
+        app.key(Key::Up);
+        app.key(Key::Right);
+    }
+    app.run(Command::Undo);
+    assert_eq!([0, 1, 2].map(|s| app.locks(s).is_empty()), [false, false, true]);
+}
+
+#[test]
+fn the_cursor_stays_inside_a_shorter_pattern() {
+    let mut app = app();
+    app.song.timing[1][1].steps = 4;
+    press(&mut app, "0");
+    app.run(Command::PickStep(12));
+    app.run(Command::LoadSlot(1));
+    assert_eq!(app.deck().step, 3);
+}

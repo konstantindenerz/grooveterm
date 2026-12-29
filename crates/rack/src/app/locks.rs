@@ -21,8 +21,7 @@ impl App {
         timing.steps = (timing.steps as i32 + by).clamp(1, STEPS as i32) as usize;
         let steps = timing.steps;
         self.message = format!("Last step is {steps}.");
-        let deck = self.deck_mut();
-        deck.step = deck.step.min(steps - 1);
+        self.keep_cursors_inside();
     }
 
     pub(super) fn toggle_triplets(&mut self) {

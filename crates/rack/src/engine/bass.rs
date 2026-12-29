@@ -3,7 +3,7 @@
 //! Times and ranges follow the TB-303 and its Devil Fish modification. The shape of the square,
 //! the coupled ladder and the high pass in its feedback path come from Open303.
 
-use super::{HalfBand, Noise, one_pole};
+use super::{HalfBand, Noise, blep, one_pole, square};
 use crate::controls::*;
 use std::f64::consts::{PI, SQRT_2, TAU};
 
@@ -104,19 +104,6 @@ struct Coefs {
     muffler: Option<(f64, f64, f64)>,
 }
 
-/// Band limited step for the oscillator edges.
-fn blep(p: f64, d: f64) -> f64 {
-    if p < d {
-        let p = p / d;
-        p + p - p * p - 1.0
-    } else if p > 1.0 - d {
-        let p = (p - 1.0) / d;
-        p * p + p + p + 1.0
-    } else {
-        0.0
-    }
-}
-
 fn saw(p: f64, d: f64) -> f64 {
     2.0 * p - 1.0 - blep(p, d)
 }
@@ -124,11 +111,6 @@ fn saw(p: f64, d: f64) -> f64 {
 /// The square is an overdriven saw: one hard edge, one soft one, and not quite symmetrical.
 fn shaped_square(p: f64, d: f64) -> f64 {
     (69.98 * (2.0 * p - 1.0) + 4.37).tanh() - blep(p, d)
-}
-
-fn square(p: f64, d: f64) -> f64 {
-    let raw = if p < 0.5 { 1.0 } else { -1.0 };
-    raw + blep(p, d) - blep((p + 0.5).fract(), d)
 }
 
 impl Bass {
@@ -255,7 +237,7 @@ impl Bass {
         let wave = self.coupling[0].run(wave) * k.drive + self.noise.next() * 2e-6;
 
         let fm = 1.0 + (k.fm * self.out).max(-0.9);
-        let cutoff = (cutoff * fm).clamp(20.0, 18000.0);
+        let cutoff = (cutoff * fm).clamp(20.0, 18000_f64.min(0.45 * self.rate));
         let filtered = self.ladder.run(wave, cutoff, k.reso * FULL_FEEDBACK) * k.makeup * (1.0 + k.reso);
         let filtered = self.coupling[1].run(filtered);
 

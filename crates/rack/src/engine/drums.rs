@@ -4,18 +4,10 @@
 //! out in the 606 kit of Phosphor. Where the schematic leaves a time open it is chosen by hand.
 //! The clap is not part of a 606.
 
-use super::{Noise, one_pole};
+use super::{Noise, one_pole, square};
 use crate::controls::*;
+use crate::song::{BD, CH, CP, CY, HT, LT, OH, SD};
 use std::f64::consts::{PI, TAU};
-
-const BD: usize = 1;
-const SD: usize = 2;
-const LT: usize = 3;
-const HT: usize = 4;
-const CY: usize = 5;
-const CP: usize = 6;
-const OH: usize = 7;
-const CH: usize = 8;
 
 /// Six Schmitt triggers with 330k to 560k and 10 to 15 nF
 const METAL_HZ: [f64; 6] = [245.0, 306.0, 365.0, 415.0, 437.0, 619.0];
@@ -93,6 +85,7 @@ struct Filter {
 
 impl Filter {
     fn new(hz: f64, q: f64, rate: f64) -> Self {
+        let hz = hz.min(0.45 * rate);
         Filter { g: (PI * hz / rate).tan(), damp: 1.0 / q, s: [0.0; 2] }
     }
 
@@ -122,25 +115,15 @@ fn fall(t: f64, seconds: f64) -> f64 {
     (-t / seconds).exp()
 }
 
-/// Square without the edges that would fold back.
-fn square(phase: f64, step: f64) -> f64 {
-    let edge = |p: f64| {
-        if p < step {
-            let p = p / step;
-            p + p - p * p - 1.0
-        } else if p > 1.0 - step {
-            let p = (p - 1.0) / step;
-            p * p + p + p + 1.0
-        } else {
-            0.0
-        }
-    };
-    let raw = if phase < 0.5 { 1.0 } else { -1.0 };
-    raw + edge(phase) - edge((phase + 0.5).fract())
-}
-
 fn sine(phase: f64) -> f64 {
     (TAU * phase).sin()
+}
+
+/// Pitch in Hz and seconds until the bass drum has fallen to a third.
+pub fn kick_shape(knobs: &Knobs) -> (f64, f64) {
+    let k = |i: usize| knobs[i] as f64 / 99.0;
+    // Left alone the resonator rings for 38 ms, a seventh of the way up
+    (44.0 * (k(BD_TUNE) * 1.1).exp2(), 0.028 * (k(BD_DECAY) * 3.4).exp2())
 }
 
 impl Drums {
@@ -168,11 +151,11 @@ impl Drums {
 
     pub fn set(&mut self, knobs: &Knobs) {
         let k = |i: usize| knobs[i] as f64 / 99.0;
+        let (bd_hz, bd_decay) = kick_shape(knobs);
         self.c = Coefs {
             accent: 1.0 + k(DRUM_ACCENT) * 1.1,
-            bd_hz: 44.0 * (k(BD_TUNE) * 1.1).exp2(),
-            // Left alone the resonator rings for 38 ms, a seventh of the way up
-            bd_decay: 0.028 * (k(BD_DECAY) * 3.4).exp2(),
+            bd_hz,
+            bd_decay,
             snappy: 0.25 + k(SNAPPY) * 1.5,
             tom_ratio: ((k(TOM_TUNE) - 0.45) * 1.2).exp2(),
             hat_length: ((k(HAT_DECAY) - 0.38) * 2.4).exp2(),

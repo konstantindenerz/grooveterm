@@ -11,6 +11,8 @@ pub struct History {
     redo: VecDeque<Song>,
     /// Controls turned last, two if one is pinned. More turns belong to the same change
     turning: Vec<usize>,
+    /// A song was saved and it is not known yet if it will change
+    open: bool,
 }
 
 impl App {
@@ -21,9 +23,28 @@ impl App {
             h.undo.pop_front();
         }
         h.undo.push_back(self.song);
-        h.redo.clear();
+        h.open = true;
         h.turning.clear();
         self.changed();
+    }
+
+    /// Call after each command. A change that changed nothing leaves no trace.
+    pub(super) fn settle(&mut self) {
+        let h = &mut self.history;
+        if !std::mem::take(&mut h.open) {
+            return;
+        }
+        if h.undo.back() == Some(&self.song) {
+            h.undo.pop_back();
+            h.turning.clear();
+        } else {
+            h.redo.clear();
+        }
+    }
+
+    /// The next turn is a change of its own, even of the same knob.
+    pub(super) fn end_turn(&mut self) {
+        self.history.turning.clear();
     }
 
     pub(super) fn save_turn(&mut self, control: usize) {
@@ -53,9 +74,7 @@ impl App {
             accent_all: self.song.accent_all,
             ..song
         };
-        for (deck, chain) in self.decks.iter_mut().zip(&self.song.chains) {
-            deck.link = deck.link.min(chain.len - 1);
-        }
+        self.keep_cursors_inside();
         self.message = if forward { "Redone." } else { "Undone." }.into();
         self.changed();
     }

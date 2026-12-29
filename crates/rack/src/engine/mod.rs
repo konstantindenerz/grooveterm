@@ -8,6 +8,7 @@ use crate::controls::{Machine, SHUFFLE, TEMPO, TUNE};
 use crate::song::{Gate, Locks, Song, Timing};
 use bass::Bass;
 use drums::Drums;
+pub use drums::kick_shape;
 pub use sync::Event;
 use sync::{Follower, Outbox};
 
@@ -275,7 +276,9 @@ impl Engine {
         }
         self.step[m] = Some(step);
         self.next[m] = step + 1;
-        self.due[m] += self.timing(machine).beats();
+        // On to the grid of this scale, even if the last step was in the other one
+        let beats = self.timing(machine).beats();
+        self.due[m] = ((self.due[m] / beats + 1e-6).floor() + 1.0) * beats;
         match machine {
             Machine::Bass => self.play_bass(step),
             Machine::Drums => self.play_drums(step),
@@ -324,13 +327,14 @@ impl Engine {
 
     fn play_drums(&mut self, step: usize) {
         let pattern = self.song.drums[self.pattern[1]];
+        // A hit played by hand is only skipped if its step comes next
+        let skip = self.skip.take();
         let on = |v: usize| pattern[v] >> step & 1 == 1 && !self.song.voice_muted[v];
         for v in 1..pattern.len() {
             if !on(v) {
                 continue;
             }
-            if self.skip == Some((v, step)) {
-                self.skip = None;
+            if skip == Some((v, step)) {
                 continue;
             }
             self.drums.hit(v, on(0));
@@ -355,6 +359,24 @@ fn soft_knee(y: f64) -> f64 {
 /// Smoothing factor of a one pole low pass.
 fn one_pole(hz: f64, rate: f64) -> f64 {
     1.0 - (-std::f64::consts::TAU * hz / rate).exp()
+}
+
+/// Band limited step for the oscillator edges.
+fn blep(p: f64, d: f64) -> f64 {
+    if p < d {
+        let p = p / d;
+        p + p - p * p - 1.0
+    } else if p > 1.0 - d {
+        let p = (p - 1.0) / d;
+        p * p + p + p + 1.0
+    } else {
+        0.0
+    }
+}
+
+fn square(p: f64, d: f64) -> f64 {
+    let raw = if p < 0.5 { 1.0 } else { -1.0 };
+    raw + blep(p, d) - blep((p + 0.5).fract(), d)
 }
 
 /// Halves the sample rate and removes what would fold back.
@@ -416,7 +438,7 @@ impl Noise {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::controls::{CUTOFF, DRUM_MODE, MODE};
+    use crate::controls::{CUTOFF, DRUM_MODE, ENVELOPE, MODE};
     use crate::song::{Chain, STEPS, parse_bass};
 
     const RATE: f64 = 48000.0;
@@ -448,6 +470,44 @@ mod tests {
         };
         let apart = 20.0 * (only(Machine::Drums) / only(Machine::Bass)).log10();
         assert!((0.0..4.0).contains(&apart), "drums are {apart} dB louder");
+    }
+
+    #[test]
+    fn plays_at_any_sample_rate() {
+        for rate in [8000.0, 16000.0, 22050.0, 44100.0, 96000.0] {
+            let mut song = Song::default();
+            (song.knobs[CUTOFF], song.knobs[ENVELOPE]) = (99, 99);
+            let mut e = Engine::new(rate, song);
+            e.handle(Msg::Run([0, 0]));
+            assert!((0..rate as usize).all(|_| e.tick().is_finite()), "{rate} Hz");
+        }
+    }
+
+    #[test]
+    fn a_change_of_scale_ends_on_the_grid() {
+        let mut song = Song::default();
+        song.knobs[SHUFFLE] = 0;
+        let mut e = running(song);
+        onsets(&mut e, 10_000);
+        song.timing[0][0].triplets = true;
+        e.handle(Msg::Song(song));
+        onsets(&mut e, 10_000);
+        song.timing[0][0].triplets = false;
+        e.handle(Msg::Song(song));
+        onsets(&mut e, 20_000);
+        assert_eq!((e.due[0] * 4.0).fract(), 0.0);
+    }
+
+    #[test]
+    fn a_hit_played_by_hand_costs_no_later_one() {
+        let mut song = Song { drums: Default::default(), ..Song::default() };
+        song.drums[0][1] = 0b10;
+        song.voice_muted[1] = true;
+        let mut e = running(song);
+        e.tick();
+        e.handle(Msg::Strike { voice: 1, accent: false, skip: Some(1) });
+        onsets(&mut e, 20_000);
+        assert_eq!(e.skip, None);
     }
 
     fn running(song: Song) -> Engine {

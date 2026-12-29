@@ -7,7 +7,7 @@ program. The state is that of the start of the rework into a workspace.
 |---|---|---|---|
 | R1 | A 303 or a similar machine that runs in the terminal | done in the app | [1](adr/0001-rust-ratatui-cpal.md) |
 | R2 | Built like a Roland or the MSSIAH Bassline, sections directly reachable as in lazygit | done in the app | [4](adr/0004-lazygit-boxes.md), [5](adr/0005-analog-front-panel.md), [10](adr/0010-navigation.md) |
-| R3 | Check what open source and firmware already offers and build on it where possible | done: sources and licences checked, own model used so far, comparison with Open303 planned | [2](adr/0002-sound-model-and-licences.md) |
+| R3 | Check what open source and firmware already offers and build on it where possible | done: sources and licences checked, own model, compared with Open303 | [2](adr/0002-sound-model-and-licences.md) |
 | R4 | Plan first and a playable draft before the program | done in the draft | [16](adr/0016-preview-runs-the-same-code.md) |
 | R5 | Code, docs, repository and commits in English | done in the app | |
 | R6 | The code should read as if written by hand, not like generated boilerplate | ongoing | |
@@ -27,7 +27,7 @@ program. The state is that of the start of the rework into a workspace.
 | R20 | Both in one window: a key brings one to the front, the other shrinks to a small view at its side | done in the app | [11](adr/0011-second-machine-606.md) |
 | R21 | Correction: more space around the smiley | done in the app | [7](adr/0007-sextants-and-braille.md) |
 | R22 | See it live in the terminal | done in the app | [1](adr/0001-rust-ratatui-cpal.md), [12](adr/0012-audio-thread.md) |
-| R23 | Critical review from the view of an acid musician who knows 303, 606, TD-3 and RD-6 | done, the fixes are planned | [3](adr/0003-ladder-filter-and-envelopes.md), [11](adr/0011-second-machine-606.md) |
+| R23 | Critical review from the view of an acid musician who knows 303, 606, TD-3 and RD-6 | done, clear findings fixed, some wait for recordings of real machines | [3](adr/0003-ladder-filter-and-envelopes.md), [11](adr/0011-second-machine-606.md) |
 | R24 | Find out whether something like this exists already | done | [17](adr/0017-existing-projects.md) |
 | R25 | Switching themes should be easy | done, `T` opens a picker | [8](adr/0008-themes-as-data.md) |
 | R26 | Use the full screen | done | [14](adr/0014-fullscreen-and-compact-view.md) |

@@ -12,6 +12,8 @@ use std::time::Duration;
 
 /// Samples between two entries of the position log
 const BLOCK: usize = 256;
+/// Samples kept if nobody looks, as in a tab in the background
+const KEPT: usize = 1 << 16;
 const BOLD: u32 = 1 << 24;
 
 struct Player {
@@ -40,6 +42,10 @@ impl Player {
             });
             self.log.push_back((self.rendered, position));
         }
+        let extra = self.unheard.len().saturating_sub(KEPT);
+        self.unheard.drain(..extra);
+        let extra = self.log.len().saturating_sub(KEPT / BLOCK);
+        self.log.drain(..extra);
     }
 }
 
@@ -175,10 +181,10 @@ extern "C" fn is_running() -> bool {
 
 /// Room for a text of `len` bytes, for [`restore`].
 #[unsafe(no_mangle)]
-extern "C" fn text(len: usize) -> *const u8 {
+extern "C" fn text(len: usize) -> *mut u8 {
     with(|p| {
         p.text = vec![0; len];
-        p.text.as_ptr()
+        p.text.as_mut_ptr()
     })
 }
 

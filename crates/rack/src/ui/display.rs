@@ -19,8 +19,8 @@ impl Panel<'_> {
             let output = |x: f32| wave.get(start + (x * WINDOW) as usize).copied().unwrap_or(0.0) * 1.47;
             self.put(Plot::new(&theme, "OUTPUT", &output).line(theme.led), area);
         } else if self.app.machine == Machine::Drums {
-            let hz = 44.0 * (knob(BD_TUNE) * 1.1).exp2();
-            let decay = 0.045 * (knob(BD_DECAY) * 3.6).exp2();
+            let (hz, decay) = crate::engine::kick_shape(&self.app.song.knobs);
+            let (hz, decay) = (hz as f32, decay as f32);
             let kick = |x: f32| 0.9 * (TAU * x * 0.24 * hz).sin() * (-x * 0.24 / decay).exp();
             self.put(Plot::new(&theme, "BASS DRUM", &kick), area);
         } else {

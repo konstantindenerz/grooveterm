@@ -19,6 +19,16 @@ pub const VOICES: [(&str, &str); 9] = [
     ("CH", "CLOSED HAT"),
 ];
 
+// Rows of a drum pattern, in the order of [`VOICES`]. Row 0 holds the accents
+pub const BD: usize = 1;
+pub const SD: usize = 2;
+pub const LT: usize = 3;
+pub const HT: usize = 4;
+pub const CY: usize = 5;
+pub const CP: usize = 6;
+pub const OH: usize = 7;
+pub const CH: usize = 8;
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Gate {
     Note,
@@ -208,7 +218,7 @@ pub fn parse_bass(text: &str) -> BassPattern {
     for (step, word) in pattern.iter_mut().zip(text.split_whitespace()) {
         let digits = word.find(|c: char| !c.is_ascii_digit()).unwrap_or(word.len());
         *step = Step {
-            note: word[..digits].parse::<i8>().unwrap_or(0).clamp(0, 12),
+            note: word[..digits].parse::<u32>().unwrap_or(0).min(12) as i8,
             octave: word.contains('^') as i8 - word.contains('_') as i8,
             accent: word.contains('a'),
             slide: word.contains('s'),

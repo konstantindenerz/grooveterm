@@ -202,12 +202,13 @@ fn start() -> io::Result<()> {
     if let Some(job) = args.exchange {
         let folder = session.as_deref().and_then(Path::parent).unwrap_or(Path::new("."));
         println!("{}", exchange(&mut app, &job, &args.midi, folder).map_err(fail)?);
-        return match (&job, &session) {
-            (Exchange::ReadDevice(..) | Exchange::ReadFile(..), Some(path)) => {
-                files::save_session(&app, path)
+        if let (Exchange::ReadDevice(..) | Exchange::ReadFile(..), Some(path)) = (&job, &session) {
+            if let Some(copy) = files::back_up(path)? {
+                println!("The session as it was before is in {}.", copy.display());
             }
-            _ => Ok(()),
-        };
+            files::save_session(&app, path)?;
+        }
+        return Ok(());
     }
 
     let (_midi, links) = midi::open(&args.midi).map_err(fail)?;

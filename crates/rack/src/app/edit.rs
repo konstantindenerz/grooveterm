@@ -1,6 +1,5 @@
 use super::App;
 use crate::controls::*;
-use crate::engine::Msg;
 use crate::song::*;
 
 // There is only ever one
@@ -37,15 +36,15 @@ impl App {
         // Stopped, a drum knob plays its voice
         let voice = match i {
             _ if self.playback.running => return,
-            BD_LEVEL | BD_TUNE | BD_DECAY => 1,
-            SD_LEVEL | SNAPPY => 2,
-            TOM_LEVEL => 3,
-            TOM_TUNE => 4,
-            CYMBAL_LEVEL => 5,
-            HAT_LEVEL | HAT_DECAY => 7,
+            BD_LEVEL | BD_TUNE | BD_DECAY => BD,
+            SD_LEVEL | SNAPPY => SD,
+            TOM_LEVEL => LT,
+            TOM_TUNE => HT,
+            CYMBAL_LEVEL => CY,
+            HAT_LEVEL | HAT_DECAY => OH,
             _ => return,
         };
-        self.strike(voice, None);
+        self.strike(voice);
     }
 
     pub(super) fn accent_all(&mut self) {
@@ -58,11 +57,13 @@ impl App {
     // Steps
 
     pub(super) fn move_step(&mut self, by: i32) {
+        self.end_turn();
         self.deck_mut().step =
             (self.deck().step as i32 + by).rem_euclid(self.timing(self.machine).steps as i32) as usize;
     }
 
     pub(super) fn pick_step(&mut self, step: usize) {
+        self.end_turn();
         self.focus(Section::Steps);
         self.deck_mut().step = step;
     }
@@ -116,7 +117,7 @@ impl App {
         let row = &mut self.drum_pattern()[voice];
         *row ^= bit;
         if *row & bit != 0 && !self.playback.running {
-            self.strike(voice, None);
+            self.strike(voice);
         }
     }
 
@@ -141,11 +142,13 @@ impl App {
 
     /// Changes the pattern of a machine, at the end of the current one while it runs.
     pub(super) fn load(&mut self, machine: Machine, slot: usize) {
+        self.end_turn();
         let track_mode = self.song.in_track_mode(machine);
         let deck = &mut self.decks[machine as usize];
         deck.slot = slot;
         if !self.playback.running {
             deck.pattern = slot;
+            self.keep_cursors_inside();
             self.message = format!("{}: pattern {} loaded.", machine.name(), slot + 1);
         } else if track_mode {
             self.message = format!("{}: the track picks the patterns while it runs.", machine.name());
@@ -156,7 +159,7 @@ impl App {
                 Some(_) => format!("{}: pattern {} when this one ends.", machine.name(), slot + 1),
                 None => format!("{}: stays on pattern {}.", machine.name(), slot + 1),
             };
-            self.send(Msg::Queue(machine, queued));
+            self.queue(machine, queued);
         }
     }
 
@@ -195,6 +198,7 @@ impl App {
                 return;
             }
         }
+        self.keep_cursors_inside();
         self.message = format!("Pasted into pattern {}.", slot + 1);
     }
 
