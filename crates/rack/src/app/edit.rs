@@ -123,29 +123,33 @@ impl App {
         *row = FILLS[next];
     }
 
-    pub(super) fn mute_voice(&mut self) {
-        let muted = &mut self.song.voice_muted[self.voice];
+    pub(super) fn mute_voice(&mut self, voice: usize) {
+        let muted = &mut self.song.voice_muted[voice];
         *muted = !*muted;
-        self.message = format!("{} {}.", VOICES[self.voice].1, if *muted { "muted" } else { "back in" });
+        self.message = format!("{} {}.", VOICES[voice].1, if *muted { "muted" } else { "back in" });
         self.changed();
     }
 
     // Patterns
 
-    pub(super) fn load(&mut self, slot: usize) {
-        self.deck_mut().slot = slot;
+    /// Changes the pattern of a machine, at the end of the bar while it runs.
+    pub(super) fn load(&mut self, machine: Machine, slot: usize) {
+        let track_mode = self.song.in_track_mode(machine);
+        let deck = &mut self.decks[machine as usize];
+        deck.slot = slot;
         if !self.playback.running {
-            self.deck_mut().pattern = slot;
-            self.message = format!("Pattern {} loaded.", slot + 1);
-        } else if self.song.in_track_mode(self.machine) {
-            self.message = "The track picks the patterns while it runs.".into();
+            deck.pattern = slot;
+            self.message = format!("{}: pattern {} loaded.", machine.name(), slot + 1);
+        } else if track_mode {
+            self.message = format!("{}: the track picks the patterns while it runs.", machine.name());
         } else {
-            let queued = (slot != self.deck().pattern).then_some(slot);
-            self.deck_mut().queued = queued;
-            if queued.is_some() {
-                self.message = format!("Pattern {} starts at the end of the bar.", slot + 1);
-            }
-            self.send(Msg::Queue(self.machine, queued));
+            let queued = (slot != deck.pattern).then_some(slot);
+            deck.queued = queued;
+            self.message = match queued {
+                Some(_) => format!("{}: pattern {} at the end of the bar.", machine.name(), slot + 1),
+                None => format!("{}: stays on pattern {}.", machine.name(), slot + 1),
+            };
+            self.send(Msg::Queue(machine, queued));
         }
     }
 

@@ -1,4 +1,5 @@
 use super::Panel;
+use crate::app::Command;
 use crate::controls::*;
 use crate::song::{STEPS, VOICES};
 use panelkit::layout::{below, columns, even_rows, inset, row, rows};
@@ -44,6 +45,10 @@ impl Panel<'_> {
         self.buf.text(line.x + 2, line.y, title, Ink::new(t.dim).bold());
         let number = format!(" {} ", self.app.decks[machine as usize].pattern + 1);
         self.buf.text(line.x + 10, line.y, &number, Ink::new(t.hi).on(t.ink).bold());
+        if let Some(next) = self.app.decks[machine as usize].queued {
+            let ink = Ink::new(t.emphasis()).bold();
+            self.buf.text(line.x + 13, line.y, &format!("›{}", next + 1), ink);
+        }
         if muted {
             self.buf.text(line.x + 15, line.y, " MUTE ", Ink::new(WHITE).on(t.accent).bold());
         }
@@ -53,14 +58,50 @@ impl Panel<'_> {
             Machine::Drums => self.small_grid(inset(steps, 2, 2), muted),
         }
 
-        let [_, meters, _, keys, _] = rows(bottom, [(1, 0), (6, 1), (1, 0), (1, 0), (1, 0)]);
+        let [_, meters, _, keys, steps] = rows(bottom, [(1, 0), (6, 1), (1, 0), (1, 0), (1, 0)]);
         let table = [BASS_METERS, DRUM_METERS][machine as usize];
         for ((name, i), cell) in table.into_iter().zip(even_rows::<6>(inset(meters, 2, 2))) {
             let turn = CONTROLS[i].turn(song.knobs[i]);
-            self.put(Meter::new(&t, name, "", turn).faded(muted), cell);
+            self.put(Meter::new(&t, name, "", turn).faded(muted).pinned(self.is_pinned(i)), cell);
         }
         self.buf.text(keys.x + 2, keys.y, "0 open", Ink::new(t.ink).bold());
         self.buf.text(keys.x + 11, keys.y, if muted { "M unmute" } else { "M mute" }, Ink::new(t.ink));
+        self.buf.text(steps.x + 2, steps.y, "<   >  pattern", Ink::new(t.ink));
+        for (x, by) in [(1, -1), (5, 1)] {
+            self.hits.add(Rect { x: steps.x + x, width: 3, ..steps }, Command::QueueOther(by));
+        }
+    }
+
+    /// The machine in the background as one line, where there is no room for more.
+    pub fn background_line(&mut self, area: Rect) {
+        let t = self.theme;
+        let app = self.app;
+        let machine = app.machine.other();
+        let deck = app.decks[machine as usize];
+        let silent = app.song.machine_muted[machine as usize];
+        let name = if silent { "MUTE" } else { ["BASS", "DRUM"][machine as usize] };
+        let ink = if silent { Ink::new(WHITE).on(t.accent) } else { Ink::new(t.dim) };
+        self.buf.text(area.x, area.y, name, ink.bold());
+        self.hits.add(Rect { width: 4, ..area }, Command::Swap);
+        self.buf.text(
+            area.x + 5,
+            area.y,
+            &format!(" {} ", deck.pattern + 1),
+            Ink::new(t.hi).on(t.ink).bold(),
+        );
+        self.hits.add(Rect { x: area.x + 5, width: 5, ..area }, Command::QueueOther(1));
+        if let Some(next) = deck.queued {
+            self.buf.text(area.x + 8, area.y, &format!("›{}", next + 1), Ink::new(t.emphasis()).bold());
+        }
+        if machine == Machine::Drums {
+            for (v, (short, _)) in VOICES.iter().enumerate().skip(1) {
+                let cell = Rect { x: area.x + 8 + v as u16 * 3, width: 3, ..area };
+                let muted = app.song.voice_muted[v];
+                let ink = if muted { Ink::new(WHITE).on(t.accent) } else { Ink::new(t.ink) };
+                self.buf.text(cell.x, cell.y, short, ink.bold());
+                self.hits.add(cell, Command::Mute(v));
+            }
+        }
     }
 
     fn small_roll(&mut self, area: Rect) {
@@ -90,6 +131,12 @@ impl Panel<'_> {
             let silent = machine_muted || app.song.voice_muted[v];
             let name = Ink::new(if silent { t.dim } else { t.ink }).bold();
             self.buf.text(line.x, line.y, VOICES[v].0, name);
+            if app.song.voice_muted[v] {
+                self.buf.text(line.x + 2, line.y, "M", Ink::new(t.emphasis()).bold());
+            }
+            if v > 0 {
+                self.hits.add(Rect { width: 3, ..line }, Command::Mute(v));
+            }
             let line = Rect { x: grid.x, width: grid.width, ..row(line, 0) };
             for (i, cell) in columns(line, [(1, 1); STEPS]).into_iter().enumerate() {
                 let on = pattern[v] >> i & 1 == 1;

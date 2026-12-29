@@ -7,6 +7,8 @@ pub enum Pointer {
     Down,
     Drag,
     Up,
+    /// Second button
+    Pin,
     /// Up is positive
     Wheel(i32),
 }
@@ -29,6 +31,12 @@ impl App {
                 if let Command::Grab(control) = command {
                     self.drag = Some(Drag { control, x, y, value: self.song.knobs[control], moved: false });
                 }
+            }
+            (
+                Pointer::Pin,
+                Some((_, Command::Grab(control) | Command::Select(control) | Command::Set(control, _))),
+            ) => {
+                self.run(Command::PinControl(control));
             }
             (Pointer::Drag, _) => {
                 let Some(d) = &mut self.drag else { return };

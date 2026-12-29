@@ -14,6 +14,8 @@ use std::collections::BTreeMap;
 struct File {
     look: String,
     case: String,
+    /// Key of the pinned control, empty for none
+    pinned: Option<String>,
     /// `303` or `smiley` for each case
     badge: BTreeMap<String, String>,
     knobs: BTreeMap<String, i32>,
@@ -49,6 +51,7 @@ impl App {
         let file = File {
             look: self.skin.choice.look.name().into(),
             case: self.skin.case_name().into(),
+            pinned: Some(self.pinned.map_or("", |i| CONTROLS[i].key).into()),
             badge: emblems.map(|(case, e)| (case.into(), e.name().into())).collect(),
             knobs: CONTROLS.iter().zip(song.knobs).map(|(c, v)| (c.key.into(), v)).collect(),
             bassline: Tracks {
@@ -72,6 +75,9 @@ impl App {
         let look = Look::ALL.into_iter().find(|l| l.name() == file.look);
         self.skin.choice.look = look.unwrap_or(self.skin.choice.look);
         self.skin.pick_case_named(&file.case);
+        if let Some(key) = file.pinned {
+            self.pinned = CONTROLS.iter().position(|c| c.key == key);
+        }
         for (i, case) in self.skin.cases().into_iter().map(str::to_string).enumerate().collect::<Vec<_>>() {
             if let Some(emblem) = file.badge.get(&case).and_then(|name| Emblem::find(name)) {
                 self.skin.choice.emblems[i] = emblem;
@@ -133,12 +139,17 @@ mod tests {
         app.skin.toggle_emblem();
         app.skin.choice.look = Look::Blocks;
         app.decks[0].pattern = 6;
+        app.pinned = None;
 
         let mut other = App::new(Song::default(), 1);
         other.restore(&app.session()).unwrap();
         assert_eq!(other.song, app.song);
         assert_eq!(other.skin.choice, app.skin.choice);
         assert_eq!(other.decks[0].pattern, 6);
+        assert_eq!(other.pinned, None);
+        app.pinned = Some(CUTOFF);
+        other.restore(&app.session()).unwrap();
+        assert_eq!(other.pinned, Some(CUTOFF));
     }
 
     #[test]
@@ -146,5 +157,6 @@ mod tests {
         let mut app = App::new(Song::default(), 1);
         app.restore("").unwrap();
         assert_eq!(app.song, Song::default());
+        assert!(app.pinned.is_some());
     }
 }

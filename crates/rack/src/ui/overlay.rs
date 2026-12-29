@@ -3,10 +3,10 @@
 use super::Panel;
 use crate::app::{Command, Mode};
 use crate::controls::{CONTROLS, Machine};
-use crate::keymap::{Binding, Context, EVERYWHERE, bindings};
+use crate::keymap::{Binding, Context, EVERYWHERE, LIVE, bindings};
 use crate::skin::Emblem;
 use crate::song::VOICES;
-use panelkit::layout::{center, columns, inset, row};
+use panelkit::layout::{below, center, columns, inset, row};
 use panelkit::{Choices, GREY, Ink, Look, Paint, Popup, WHITE};
 use ratatui_core::layout::Rect;
 
@@ -47,15 +47,30 @@ impl Panel<'_> {
 
         let context = self.app.context();
         let hint = match context {
-            Context::Piano | Context::Pads | Context::Jump | Context::Themes | Context::Help => "",
+            Context::Mute
+            | Context::Piano
+            | Context::Pads
+            | Context::Jump
+            | Context::Themes
+            | Context::Help => "",
+            _ if area.width < super::PANEL.0 => "? help",
             _ => "f jump  T themes  ? help",
         };
+        let pinned = self.app.pinned.map(|i| {
+            let k = &CONTROLS[i];
+            format!("[ ] {} {}", k.name, k.show(self.app.song.knobs[i]))
+        });
         if matches!(context, Context::Themes | Context::Help) {
             return;
         }
-        let bar = key_bar(bindings(context), lower.width.saturating_sub(hint.len() as u16 + 2) as usize);
+        let mut end = lower.right() - hint.len() as u16;
+        self.buf.text(end, lower.y, hint, Ink::new(GREY));
+        if let Some(pinned) = pinned {
+            end -= pinned.len() as u16 + if hint.is_empty() { 0 } else { 2 };
+            self.buf.text(end, lower.y, &pinned, Ink::new(self.theme.trace()).bold());
+        }
+        let bar = key_bar(bindings(context), end.saturating_sub(lower.x + 2) as usize);
         self.buf.text(lower.x, lower.y, &bar, Ink::new(WHITE));
-        self.buf.text(lower.right() - hint.len() as u16, lower.y, hint, Ink::new(GREY));
     }
 
     fn selection(&self) -> Option<(String, String)> {
@@ -85,20 +100,29 @@ impl Panel<'_> {
         let inner = self.popup(center(area, 76, height), "HELP", "Any key closes this.");
         let [left, right] = columns(inner, [(36, 1), (34, 1)]);
         self.key_list(left, EVERYWHERE, 8);
-        self.key_list(right, bindings(here), 11);
+        let used = self.key_list(right, bindings(here), 11);
+        let rest = below(right, used + (right.height > 17) as u16);
+        let used = self.key_list(rest, LIVE, 9);
+        let right = below(rest, used);
         let notes =
-            ["h j k l work like the arrows.", "The mouse drags knobs, sets steps", "and loads patterns."];
+            ["h j k l work like the arrows.", "The mouse drags knobs, the right", "button pins them."];
+        if right.height < notes.len() as u16 {
+            return;
+        }
         for (i, line) in notes.into_iter().enumerate() {
             let y = right.bottom().saturating_sub((notes.len() - i) as u16);
             self.buf.text(right.x, y, line, Ink::new(GREY));
         }
     }
 
-    fn key_list(&mut self, area: Rect, bindings: &[Binding], width: u16) {
+    fn key_list(&mut self, area: Rect, bindings: &[Binding], width: u16) -> u16 {
+        let mut used = 0;
         for (b, line) in bindings.iter().filter(|b| !b.label.is_empty()).zip(area.rows()) {
             self.buf.text(line.x, line.y, b.label, Ink::new(self.theme.trace()).bold());
             self.buf.text(line.x + width, line.y, b.does, Ink::new(WHITE));
+            used += 1;
         }
+        used
     }
 
     /// Changes show at once on the panel behind it.

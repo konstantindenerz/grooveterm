@@ -19,6 +19,7 @@ pub fn handle(app: &mut App, event: Event) {
                 MouseEventKind::Down(MouseButton::Left) => Pointer::Down,
                 MouseEventKind::Drag(MouseButton::Left) => Pointer::Drag,
                 MouseEventKind::Up(MouseButton::Left) => Pointer::Up,
+                MouseEventKind::Down(MouseButton::Right) => Pointer::Pin,
                 MouseEventKind::ScrollUp => Pointer::Wheel(1),
                 MouseEventKind::ScrollDown => Pointer::Wheel(-1),
                 _ => return,
@@ -46,6 +47,7 @@ fn key(e: KeyEvent) -> Option<Key> {
         KeyCode::Tab => Key::Tab,
         KeyCode::BackTab => Key::BackTab,
         KeyCode::Esc => Key::Esc,
+        KeyCode::F(n) => Key::F(n),
         _ => return None,
     })
 }

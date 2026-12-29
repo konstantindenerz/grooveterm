@@ -9,8 +9,8 @@ const DEPTH: usize = 200;
 pub struct History {
     undo: VecDeque<Song>,
     redo: VecDeque<Song>,
-    /// Control turned last. More turns on it belong to the same change
-    turning: Option<usize>,
+    /// Controls turned last, two if one is pinned. More turns belong to the same change
+    turning: Vec<usize>,
 }
 
 impl App {
@@ -22,14 +22,17 @@ impl App {
         }
         h.undo.push_back(self.song);
         h.redo.clear();
-        h.turning = None;
+        h.turning.clear();
         self.changed();
     }
 
     pub(super) fn save_turn(&mut self, control: usize) {
-        if self.history.turning != Some(control) {
+        if !self.history.turning.contains(&control) {
+            let mut turning = std::mem::take(&mut self.history.turning);
+            turning.retain(|other| self.pinned == Some(*other) || self.pinned == Some(control));
             self.save();
-            self.history.turning = Some(control);
+            turning.push(control);
+            self.history.turning = turning;
         }
         self.changed();
     }
@@ -42,7 +45,7 @@ impl App {
             return;
         };
         to.push_back(self.song);
-        h.turning = None;
+        h.turning.clear();
         // Mutes are part of playing, not of editing
         self.song = Song {
             voice_muted: self.song.voice_muted,

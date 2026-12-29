@@ -4,6 +4,7 @@
 mod edit;
 mod generate;
 mod history;
+mod live;
 mod playback;
 mod pointer;
 
@@ -35,6 +36,14 @@ pub enum Command {
     Nudge(usize, i32),
     AccentAll,
     Quit,
+    // Live, whatever is in front
+    Mute(usize),
+    StartMute,
+    /// Gives the selected control its own keys, or takes them away
+    Pin,
+    PinControl(usize),
+    TurnPinned(i32),
+    QueueOther(i32),
     // Popups and modes
     OpenJump,
     JumpTo(usize),
@@ -103,6 +112,10 @@ pub enum Mode {
     Normal,
     /// Letters play: a keyboard on the bassline, pads on the drums
     Write,
+    /// The next letter mutes a drum. Returns to playing with letters if that was on
+    Mute {
+        writing: bool,
+    },
     Jump,
     Help,
     /// Keeps the choice to return to
@@ -129,6 +142,8 @@ pub struct App {
     pub machine: Machine,
     pub mode: Mode,
     pub voice: usize,
+    /// Control with keys of its own, on either machine
+    pub pinned: Option<usize>,
     pub message: String,
     pub quit: bool,
     pub hits: HitMap<Command>,
@@ -156,6 +171,7 @@ impl App {
             machine: Machine::Bass,
             mode: Mode::Normal,
             voice: 1,
+            pinned: Some(RESO),
             message: "Ready. Space runs the pattern.".into(),
             quit: false,
             hits: HitMap::default(),
@@ -193,6 +209,7 @@ impl App {
         match (&self.mode, self.machine) {
             (Mode::Write, Machine::Bass) => Context::Piano,
             (Mode::Write, Machine::Drums) => Context::Pads,
+            (Mode::Mute { .. }, _) => Context::Mute,
             (Mode::Jump, _) => Context::Jump,
             (Mode::Help, _) => Context::Help,
             (Mode::Themes(_), _) => Context::Themes,
@@ -237,6 +254,22 @@ impl App {
             AccentAll => self.accent_all(),
             Quit => self.quit = true,
 
+            Mute(voice) => {
+                self.end_mute();
+                self.mute_voice(voice);
+            }
+            StartMute => self.mode = Mode::Mute { writing: self.is_writing() },
+            Pin => match self.selected_control() {
+                Some(control) => self.pin(control),
+                None => self.message = "Select a knob first.".into(),
+            },
+            PinControl(control) => {
+                self.select(control);
+                self.pin(control);
+            }
+            TurnPinned(by) => self.turn_pinned(by),
+            QueueOther(by) => self.queue_other(by),
+
             OpenJump => self.mode = Mode::Jump,
             JumpTo(n) => {
                 self.mode = Mode::Normal;
@@ -251,6 +284,7 @@ impl App {
                     self.skin.choice = before;
                 }
             }
+            Close if matches!(self.mode, Mode::Mute { .. }) => self.end_mute(),
             Close => self.mode = Mode::Normal,
             Stay => {}
             StepCase(by) => self.skin.step_case(by),
@@ -312,7 +346,7 @@ impl App {
                 self.focus(crate::controls::Section::Steps);
                 // The second click on a voice mutes it
                 if self.voice == voice {
-                    self.mute_voice();
+                    self.mute_voice(voice);
                 }
                 self.voice = voice;
             }
@@ -322,7 +356,7 @@ impl App {
                 self.voice = voice;
                 self.flip(voice);
             }
-            MuteVoice => self.mute_voice(),
+            MuteVoice => self.mute_voice(self.voice),
             FillVoice => self.fill_voice(),
             ClearVoice => {
                 self.save();
@@ -335,10 +369,10 @@ impl App {
                 let slot = self.deck().slot as i32 + by;
                 self.deck_mut().slot = slot.clamp(0, PATTERNS as i32 - 1) as usize;
             }
-            Load => self.load(self.deck().slot),
+            Load => self.load(self.machine, self.deck().slot),
             LoadSlot(slot) => {
                 self.focus(crate::controls::Section::Patterns);
-                self.load(slot);
+                self.load(self.machine, slot);
             }
             Copy => self.copy(),
             Paste => self.paste(),

@@ -21,6 +21,7 @@ pub enum Key {
     Tab,
     BackTab,
     Esc,
+    F(u8),
 }
 
 /// What the keys apply to.
@@ -36,6 +37,8 @@ pub enum Context {
     Piano,
     /// Letters play drums
     Pads,
+    /// The next letter mutes a drum
+    Mute,
     Jump,
     Themes,
     Help,
@@ -102,6 +105,54 @@ pub static EVERYWHERE: &[Binding] = &[
     bind("b", "303 or smiley", &[(Char('b'), ToggleEmblem)]),
     bind("?", "help", &[(Char('?'), OpenHelp)]),
     bind("q", "quit and save", &[(Char('q'), Quit)]),
+];
+
+/// Also work while the letters play, so a hand on them never has to leave a mode first.
+pub static LIVE: &[Binding] = &[
+    bind(
+        "F1-F8",
+        "mute drum, BD to CH",
+        &[
+            (F(1), Mute(1)),
+            (F(2), Mute(2)),
+            (F(3), Mute(3)),
+            (F(4), Mute(4)),
+            (F(5), Mute(5)),
+            (F(6), Mute(6)),
+            (F(7), Mute(7)),
+            (F(8), Mute(8)),
+        ],
+    ),
+    bind(", a-k", "the same with pad letters", &[(Char(','), StartMute)]),
+    // On German keyboards the brackets need three fingers
+    bind(
+        "[ ] ö ä",
+        "turn the pinned knob",
+        &[
+            (Char('['), TurnPinned(-1)),
+            (Char(']'), TurnPinned(1)),
+            (Char('ö'), TurnPinned(-1)),
+            (Char('ä'), TurnPinned(1)),
+        ],
+    ),
+    bind(
+        "{ } Ö Ä",
+        "by 10",
+        &[
+            (Char('{'), TurnPinned(-10)),
+            (Char('}'), TurnPinned(10)),
+            (Char('Ö'), TurnPinned(-10)),
+            (Char('Ä'), TurnPinned(10)),
+        ],
+    ),
+    bind("P", "pin or unpin this knob", &[(Char('P'), Pin)]),
+    bind("< >", "pattern of other machine", &[(Char('<'), QueueOther(-1)), (Char('>'), QueueOther(1))]),
+];
+
+static MUTE_KEYS: &[Binding] = &[
+    bind("a s d f", "BD SD LT HT", &[]),
+    bind("g h j k", "CY CP OH CH mute or back in", &[]),
+    bind("Esc", "cancel", &[(Esc, Close)]),
 ];
 
 static KNOBS: &[Binding] = &[
@@ -240,6 +291,7 @@ pub fn bindings(context: Context) -> &'static [Binding] {
         Context::Track => TRACK,
         Context::Piano => PIANO_KEYS,
         Context::Pads => PAD_KEYS,
+        Context::Mute => MUTE_KEYS,
         Context::Jump => JUMP_KEYS,
         Context::Themes => THEMES,
         Context::Help => &[],
@@ -253,6 +305,10 @@ pub fn find(context: Context, key: Key) -> Option<Command> {
     if let Some(command) = look_in(bindings(context)) {
         return Some(command);
     }
+    let playing = !matches!(context, Context::Mute | Context::Jump | Context::Themes | Context::Help);
+    if let Some(command) = look_in(LIVE).filter(|_| playing) {
+        return Some(command);
+    }
     let letter = |keys: &str| match key {
         Char(c) => keys.find(c.to_ascii_lowercase()),
         _ => None,
@@ -262,6 +318,7 @@ pub fn find(context: Context, key: Key) -> Option<Command> {
         Context::Piano if key == Char('z') => find(context, Char('y')),
         Context::Piano => letter(PIANO).map(|n| PlayNote(n as i8)),
         Context::Pads => letter(PADS).map(|n| Tap(n + 1)),
+        Context::Mute => Some(letter(PADS).map_or(Close, |n| Mute(n + 1))),
         Context::Jump => Some(letter(JUMP).map_or(Close, JumpTo)),
         Context::Help => Some(Close),
         Context::Themes => None,
@@ -276,9 +333,10 @@ mod tests {
     #[test]
     fn sections_do_not_hide_keys_that_work_everywhere() {
         use Context::*;
-        for context in [Knobs, Switches, BassSteps, DrumSteps, Patterns, Track] {
+        for context in [Knobs, Switches, BassSteps, DrumSteps, Patterns, Track, Piano, Pads] {
             for (key, _) in bindings(context).iter().flat_map(|b| b.keys) {
-                let taken = EVERYWHERE.iter().flat_map(|b| b.keys).any(|(k, _)| k == key);
+                let everywhere: &[Binding] = if matches!(context, Piano | Pads) { &[] } else { EVERYWHERE };
+                let taken = everywhere.iter().chain(LIVE).flat_map(|b| b.keys).any(|(k, _)| k == key);
                 assert!(!taken, "{key:?} in {context:?}");
             }
         }

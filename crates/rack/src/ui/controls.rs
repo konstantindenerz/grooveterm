@@ -13,6 +13,10 @@ impl Panel<'_> {
         self.app.selected_control() == Some(i)
     }
 
+    pub fn is_pinned(&self, i: usize) -> bool {
+        self.app.pinned == Some(i)
+    }
+
     pub fn knobs<const N: usize>(&mut self, area: Rect, knobs: [usize; N]) {
         for (i, cell) in knobs.into_iter().zip(even_columns::<N>(area)) {
             self.knob(i, cell);
@@ -23,7 +27,12 @@ impl Panel<'_> {
         let k = &CONTROLS[i];
         let value = self.app.song.knobs[i];
         let (theme, text) = (self.theme, k.show(value));
-        self.put(Knob::new(&theme, k.name, &text, k.turn(value)).selected(self.is_selected(i)), area);
+        self.put(
+            Knob::new(&theme, k.name, &text, k.turn(value))
+                .selected(self.is_selected(i))
+                .pinned(self.is_pinned(i)),
+            area,
+        );
         self.hits.add(area, Command::Grab(i));
         self.controls.push((i, Rect { y: area.y + area.height / 2, ..area }));
     }
@@ -34,7 +43,12 @@ impl Panel<'_> {
         for (i, cell) in switches.into_iter().zip(rows(area, [(2, 1); N])) {
             let k = &CONTROLS[i];
             let (theme, at) = (self.theme, self.app.song.knobs[i] as usize);
-            self.put(Switch::new(&theme, k.name, k.options, at).selected(self.is_selected(i)), cell);
+            self.put(
+                Switch::new(&theme, k.name, k.options, at)
+                    .selected(self.is_selected(i))
+                    .pinned(self.is_pinned(i)),
+                cell,
+            );
             self.hits.add(row(cell, 0), Command::Select(i));
             for j in 0..k.options.len() {
                 let slot = Switch::position_area(cell, j, k.options.len());
@@ -55,7 +69,12 @@ impl Panel<'_> {
             let value = self.app.song.knobs[*i];
             let (theme, text) = (self.theme, k.show(value));
             let selected = self.is_selected(*i);
-            self.put(Meter::new(&theme, k.name, &text, k.turn(value)).selected(selected), line);
+            self.put(
+                Meter::new(&theme, k.name, &text, k.turn(value))
+                    .selected(selected)
+                    .pinned(self.is_pinned(*i)),
+                line,
+            );
             let next = Command::Set(*i, (value + 1) % (k.max + 1));
             self.hits.add(line, if k.is_switch() { next } else { Command::Grab(*i) });
             self.controls.push((*i, Rect { width: 3, ..line }));

@@ -38,6 +38,7 @@ impl Panel<'_> {
             Machine::Drums => self.drum_grid(steps, 15),
         }
         self.pattern_row(inset(patterns, 1, 0));
+        self.background_line(Rect { x: area.right() - 36, width: 35, ..patterns });
         self.track_row(inset(track, 1, 0));
     }
 }

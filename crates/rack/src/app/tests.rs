@@ -227,3 +227,125 @@ fn dragging_a_knob_is_one_change() {
     press(&mut app, "z");
     assert_eq!(app.song.knobs[CUTOFF], start);
 }
+
+fn click(app: &mut App, kind: Pointer, target: Command) {
+    let (area, _) = *app.hits.iter().find(|(_, c)| *c == target).unwrap();
+    app.pointer(kind, area.x, area.y);
+}
+
+/// Takes every message and stays on the first step.
+struct Silent {
+    queued: [Option<usize>; 2],
+}
+
+impl Sound for Silent {
+    fn send(&mut self, msg: crate::engine::Msg) -> bool {
+        if let crate::engine::Msg::Queue(machine, pattern) = msg {
+            self.queued[machine as usize] = pattern;
+        }
+        true
+    }
+
+    fn position(&self) -> Option<Position> {
+        Some(Position { step: 0, pattern: [0; 2], queued: self.queued, chain_pos: [0; 2] })
+    }
+
+    fn read(&mut self, _: &mut Vec<f32>) {}
+}
+
+#[test]
+fn drums_can_be_muted_from_anywhere() {
+    for keys in ["", "0", "2", "i", "0i", "8"] {
+        let mut app = app();
+        press(&mut app, keys);
+        let (machine, mode) = (app.machine, app.mode.clone());
+        app.key(Key::F(1));
+        press(&mut app, ",k");
+        assert!(app.song.voice_muted[1] && app.song.voice_muted[8], "after {keys:?}");
+        assert_eq!(app.song.voice_muted.iter().filter(|m| **m).count(), 2);
+        assert_eq!((app.machine, &app.mode), (machine, &mode));
+        press(&mut app, ",\x1b,q");
+        assert_eq!((app.mode, app.quit), (mode, false));
+        assert_eq!(app.song.bass, Song::default().bass);
+        assert_eq!(app.song.drums, Song::default().drums);
+    }
+}
+
+#[test]
+fn the_pinned_knob_turns_whatever_is_in_front() {
+    let mut app = app();
+    let start = app.song.knobs;
+    press(&mut app, "k[k[");
+    assert_eq!(app.song.knobs[CUTOFF], start[CUTOFF] + 2);
+    assert_eq!(app.song.knobs[RESO], start[RESO] - 2);
+    press(&mut app, "0{");
+    assert_eq!(app.song.knobs[RESO], start[RESO] - 12);
+    assert_eq!((app.machine, app.section()), (Machine::Drums, Section::Steps));
+    press(&mut app, "iö\x1b");
+    assert_eq!(app.song.knobs[RESO], start[RESO] - 13);
+    // Both hands at once do not flood the undo history
+    press(&mut app, "zz");
+    assert_eq!(app.song.knobs, start);
+}
+
+#[test]
+fn pinning_follows_the_selection_and_the_right_button() {
+    let mut app = app();
+    press(&mut app, "P");
+    assert_eq!(app.pinned, Some(CUTOFF));
+    press(&mut app, "P[");
+    assert_eq!(app.pinned, None);
+    assert_eq!(app.song, Song::default());
+    press(&mut app, "7P");
+    assert_eq!(app.pinned, None);
+    draw(&mut app, 112, 34);
+    click(&mut app, Pointer::Pin, Command::Grab(DRIVE));
+    assert_eq!((app.pinned, app.selected_control()), (Some(DRIVE), Some(DRIVE)));
+    click(&mut app, Pointer::Pin, Command::Set(WAVEFORM, 1));
+    assert_eq!((app.pinned, app.song.knobs[WAVEFORM]), (Some(WAVEFORM), 0));
+}
+
+#[test]
+fn the_other_machine_changes_its_pattern_in_the_background() {
+    let mut app = app();
+    press(&mut app, "<");
+    assert_eq!((app.decks[0].pattern, app.decks[1].pattern), (0, PATTERNS - 1));
+    press(&mut app, ">");
+    app.connect(Box::new(Silent { queued: [None; 2] }));
+    press(&mut app, " >>");
+    app.sync(std::time::Duration::ZERO);
+    assert_eq!((app.decks[1].pattern, app.decks[1].queued), (0, Some(2)));
+    assert_eq!(app.decks[0].queued, None);
+    for (width, height) in SIZES {
+        assert!(text(&draw(&mut app, width, height)).contains("›3"), "{width}x{height}");
+    }
+    press(&mut app, "<<");
+    app.sync(std::time::Duration::ZERO);
+    assert_eq!(app.decks[1].queued, None);
+    assert_eq!(app.machine, Machine::Bass);
+}
+
+#[test]
+fn the_mouse_plays_the_machine_in_the_background() {
+    for (width, height) in SIZES {
+        let mut app = app();
+        draw(&mut app, width, height);
+        click(&mut app, Pointer::Down, Command::Mute(2));
+        click(&mut app, Pointer::Down, Command::QueueOther(1));
+        assert!(app.song.voice_muted[2], "{width}x{height}");
+        assert_eq!((app.machine, app.decks[1].pattern), (Machine::Bass, 1));
+        click(&mut app, Pointer::Down, Command::Swap);
+        assert_eq!(app.machine, Machine::Drums);
+    }
+}
+
+#[test]
+fn the_pinned_value_is_always_on_screen() {
+    for (width, height) in SIZES {
+        for keys in ["", "0", "7", "i"] {
+            let mut app = app();
+            press(&mut app, keys);
+            assert!(text(&draw(&mut app, width, height)).contains("[ ] RESO 92"), "{width}x{height}");
+        }
+    }
+}

@@ -63,6 +63,11 @@ impl Panel<'_> {
                 Machine::Drums => self.drumkit(front),
             }
             self.mute_sign(front);
+            if front.width == panels.width {
+                // Only one machine fits, so the other one gets a line in a free spot
+                let (x, up) = if self.app.machine == Machine::Bass { (2, 2) } else { (front.width - 12, 1) };
+                self.background_line(Rect::new(x, front.bottom() - up, front.width - x - 1, 1));
+            }
         } else {
             self.compact(panels);
         }
@@ -90,8 +95,9 @@ impl Panel<'_> {
             back.x = area.x;
             front.x = back.right() + 1;
         }
-        self.background_machine(back, self.app.machine.other());
+        // First, so the parts of the view that do more win
         self.hits.add(back, Command::Swap);
+        self.background_machine(back, self.app.machine.other());
         front
     }
 
