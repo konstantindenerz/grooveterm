@@ -34,7 +34,7 @@ program. The state is that of the start of the rework into a workspace.
 | R27 | Use a UI framework or build one, so the parts can be reused. Clean structure, known patterns | done | [15](adr/0015-workspace-and-ports.md) |
 | R28 | Plan and build the remaining steps: sound fixes, pattern length, MIDI, live controls | done, MIDI not tested with real devices | [2](adr/0002-sound-model-and-licences.md), [3](adr/0003-ladder-filter-and-envelopes.md), [19](adr/0019-pattern-length-triplets-and-locks.md), [20](adr/0020-midi.md), [21](adr/0021-live-controls.md) |
 | R29 | Always see new features in the web preview | done | [16](adr/0016-preview-runs-the-same-code.md) |
-| R30 | Suggestions for a name | five suggested, not chosen yet | |
+| R30 | Suggestions for a name | done after several rounds: grooveterm | [23](adr/0023-name.md) |
 | R31 | Run on a uConsole | done, runs on the built-in display | [18](adr/0018-uconsole-optional.md) |
 | R32 | Leave the uConsole out if it does not work | rule for R31 | [18](adr/0018-uconsole-optional.md) |
 | R33 | Describe all requirements and decisions in records | done with this file | [index](adr/README.md) |

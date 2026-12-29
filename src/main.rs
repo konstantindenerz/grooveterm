@@ -19,10 +19,10 @@ use td3::{Device, Memory, Slot};
 const USAGE: &str = "\
 Acid bassline and drum machine for the terminal
 
-usage: 303-clone [options]
+usage: grooveterm [options]
 
   --session FILE    session to open and to save on quit,
-                    ~/.config/303-clone/session.toml if not given
+                    ~/.config/grooveterm/session.toml if not given
   --half-blocks     for terminals without the Unicode 13 block glyphs
   --render FILE     write the session to a WAV file instead of playing
   --bars N          length of the WAV file, 4 if not given
@@ -44,7 +44,7 @@ usage: 303-clone [options]
 
   --help
 
-Own themes go to ~/.config/303-clone/themes/*.toml";
+Own themes go to ~/.config/grooveterm/themes/*.toml";
 
 #[derive(Default)]
 struct Args {

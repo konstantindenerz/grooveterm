@@ -6,15 +6,11 @@ default-members = [".", "crates/panelkit", "crates/rack"]
 edition = "2024"
 
 [package]
-name = "clone303"
+name = "grooveterm"
 version = "0.1.0"
 edition.workspace = true
 description = "Acid bassline and drum machine for the terminal"
 publish = false
-
-[[bin]]
-name = "303-clone"
-path = "src/main.rs"
 
 [dependencies]
 cpal = "0.18"

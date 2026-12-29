@@ -9,7 +9,7 @@ use std::{env, fs};
 pub fn config_dir() -> Option<PathBuf> {
     let config = env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
     let base = config.or_else(|| Some(PathBuf::from(env::var_os("HOME")?).join(".config")))?;
-    Some(base.join("303-clone"))
+    Some(base.join("grooveterm"))
 }
 
 pub fn at(path: &Path, e: impl std::fmt::Display) -> Error {

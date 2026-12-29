@@ -1,6 +1,6 @@
-# 303-clone
+# grooveterm
 
-An acid bassline and a drum machine in the terminal. The bassline has the controls of a modded
+A 303 and a 606 in your terminal: a bassline and a drum machine. The bassline has the controls of a modded
 303, the drums those of a 606 with a few mods. Both run on one clock, `0` brings the other one to
 the front.
 
@@ -35,11 +35,11 @@ The mouse works too.
 ## Themes
 
 A case is a TOML file, see `crates/rack/themes` for the built in ones. Copy one to
-`~/.config/303-clone/themes/`, change its name and colours, and it shows up in the picker.
+`~/.config/grooveterm/themes/`, change its name and colours, and it shows up in the picker.
 
 ## Session
 
-Saved on quit to `~/.config/303-clone/session.toml`. Patterns are plain text:
+Saved on quit to `~/.config/grooveterm/session.toml`. Patterns are plain text:
 
     0^as    semitone, ^ or _ for the octave, a accent, s slide
     -       rest

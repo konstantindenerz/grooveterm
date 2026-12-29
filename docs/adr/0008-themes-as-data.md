@@ -18,7 +18,7 @@ configurable. Switching had to become easier than remembering a key for each opt
 - `T` opens a picker for case, look and emblem with live preview. Enter keeps the choice, Esc goes
   back.
 
-Own palettes go to `~/.config/303-clone/themes/`. One with the name of a built in palette replaces it.
+Own palettes go to `~/.config/grooveterm/themes/`. One with the name of a built in palette replaces it.
 
 ## Alternatives considered
 

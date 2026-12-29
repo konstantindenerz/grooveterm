@@ -11,7 +11,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-const CLIENT: &str = "303-clone";
+const CLIENT: &str = "grooveterm";
 
 /// Note of the lowest C without octave. The TD-3 uses the same one.
 const LOW_C: i32 = 36;
