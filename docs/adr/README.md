@@ -1,0 +1,25 @@
+# Decision records
+
+Requirements are listed in [requirements.md](../requirements.md).
+
+The records were written on 2026-12-29, after the first version ran, and cover the decisions of
+that day. Alternatives without a result were weighed on paper or added while writing, not tried.
+
+1. [Rust with ratatui and cpal](0001-rust-ratatui-cpal.md)
+2. [Own sound model first, Open303 as reference](0002-sound-model-and-licences.md)
+3. [Ladder filter and exponential envelopes](0003-ladder-filter-and-envelopes.md)
+4. [Bordered boxes in the style of lazygit](0004-lazygit-boxes.md), superseded by 5
+5. [Analog front panel](0005-analog-front-panel.md)
+6. [Controls and layout of the TD-3-MO](0006-td3-mo-controls-and-layout.md)
+7. [Sextants and braille, four looks](0007-sextants-and-braille.md)
+8. [Themes as data, emblem as an option](0008-themes-as-data.md)
+9. [Six sections, left and right walk, up and down turn](0009-navigation-first-version.md), superseded by 10
+10. [A number per visible block, arrows that follow the screen, jump letters](0010-navigation.md)
+11. [A 606 as the second machine](0011-second-machine-606.md)
+12. [Sequencer in the audio callback, ring buffers to the interface](0012-audio-thread.md)
+13. [The session is a readable TOML file](0013-session-as-toml.md)
+14. [Fill the terminal, compact view below 112x34](0014-fullscreen-and-compact-view.md)
+15. [Workspace with a widget library, a core and two shells](0015-workspace-and-ports.md)
+16. [The preview runs the same code as WebAssembly](0016-preview-runs-the-same-code.md)
+17. [Continue although similar projects exist](0017-existing-projects.md)
+18. [The uConsole is an optional target](0018-uconsole-optional.md)
