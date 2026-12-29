@@ -143,6 +143,7 @@ extern "C" fn key(code: u32) {
         11 => Key::Tab,
         12 => Key::BackTab,
         13 => Key::Esc,
+        14..=21 => Key::F(code as u8 - 13),
         // There is nothing to quit to
         code => match char::from_u32(code) {
             Some('q') | None => return,
@@ -159,6 +160,7 @@ extern "C" fn pointer(kind: u32, x: u16, y: u16) {
         1 => Pointer::Drag,
         2 => Pointer::Up,
         3 => Pointer::Wheel(1),
+        5 => Pointer::Pin,
         _ => Pointer::Wheel(-1),
     };
     with(|p| p.app.pointer(kind, x, y));

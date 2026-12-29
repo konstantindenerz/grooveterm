@@ -37,6 +37,7 @@ dt{font:700 14px/1.75 "JetBrains Mono",monospace}dd{margin:0}
 <main class="screen"><canvas id="screen" tabindex="0" role="application" aria-label="Front panels of a bassline synth and a drum machine. Press question mark for the keys."></canvas><p id="problem" hidden></p></main>
 <div class="notes">
 <section><h2>New</h2><ul id="news">
+<li>Playing live: F1 to F8 mute single drums, [ and ] turn a second knob that P pins, &lt; and &gt; change the pattern of the other machine</li>
 <li>New sound: a diode ladder filter that keeps the bass at high RESO, accents that climb and work on slides, 606 drums tuned to the original parts</li>
 <li>The panels fill the whole terminal and adapt from 80x24 upwards. Try the sizes above</li>
 <li><b>T</b> opens the themes: case, look and emblem with live preview, Esc takes it back</li>
@@ -57,6 +58,7 @@ const BRAILLE = [[1, 8], [2, 16], [4, 32], [64, 128]]
 let wasm, cols = 186, rows = 50, cw = 9, ch = 18, font = 15, audio, next = 0, first = 0, sent = 0, shown = []
 
 const code = e => {
+  if (/^F[1-8]$/.test(e.key)) return 13 + +e.key[1]
   const c = NAMED[e.key] ?? (e.key.length == 1 ? e.key.codePointAt(0) : 0)
   return e.shiftKey && c >= 1 && c <= 4 ? c + 4 : e.shiftKey && c == 11 ? 12 : c
 }
@@ -196,9 +198,10 @@ const bind = () => {
     const r = canvas.getBoundingClientRect(), at = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v)))
     wasm.pointer(kind, at((e.clientX - r.left) / cw, cols), at((e.clientY - r.top) / ch, rows))
   }
-  canvas.onpointerdown = e => { wake(); canvas.setPointerCapture(e.pointerId); point(0, e) }
-  canvas.onpointermove = e => { if (e.buttons) point(1, e) }
-  canvas.onpointerup = e => point(2, e)
+  canvas.oncontextmenu = e => { e.preventDefault(); point(5, e) }
+  canvas.onpointerdown = e => { if (e.button) return; wake(); canvas.setPointerCapture(e.pointerId); point(0, e) }
+  canvas.onpointermove = e => { if (e.buttons & 1) point(1, e) }
+  canvas.onpointerup = e => { if (!e.button) point(2, e) }
   // Without the focus the wheel scrolls the page
   canvas.addEventListener('wheel', e => {
     if (document.activeElement != canvas) return

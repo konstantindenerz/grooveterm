@@ -22,6 +22,9 @@ start with `--half-blocks`.
 | `i` | play notes or drums with the letter keys |
 | `z` `Z` | undo, redo |
 | `M` | mute the other machine |
+| `F1`-`F8` | mute a drum, or `,` and a pad letter |
+| `[` `]` | turn the pinned knob, `P` pins another one |
+| `<` `>` | pattern of the other machine |
 | `T` | themes, with `v` `D` `b` as short cuts for look, dark mode and emblem |
 | `?` | everything else |
 

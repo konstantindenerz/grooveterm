@@ -32,7 +32,7 @@ program. The state is that of the start of the rework into a workspace.
 | R25 | Switching themes should be easy | done, `T` opens a picker | [8](adr/0008-themes-as-data.md) |
 | R26 | Use the full screen | done | [14](adr/0014-fullscreen-and-compact-view.md) |
 | R27 | Use a UI framework or build one, so the parts can be reused. Clean structure, known patterns | done | [15](adr/0015-workspace-and-ports.md) |
-| R28 | Plan and build the remaining steps: sound fixes, pattern length, MIDI, live controls | planned | [2](adr/0002-sound-model-and-licences.md), [3](adr/0003-ladder-filter-and-envelopes.md) |
+| R28 | Plan and build the remaining steps: sound fixes, pattern length, MIDI, live controls | sound and live controls done, the rest in work | [2](adr/0002-sound-model-and-licences.md), [3](adr/0003-ladder-filter-and-envelopes.md), [21](adr/0021-live-controls.md) |
 | R29 | Always see new features in the web preview | done | [16](adr/0016-preview-runs-the-same-code.md) |
 | R30 | Suggestions for a name | five suggested, not chosen yet | |
 | R31 | Run on a uConsole | planned as a test at the end | [18](adr/0018-uconsole-optional.md) |
