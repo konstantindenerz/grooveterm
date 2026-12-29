@@ -1,93 +1,116 @@
 # grooveterm
 
-A 303 and a 606 in your terminal: a bassline and a drum machine. The bassline has the controls of a modded
-303, the drums those of a 606 with a few mods. Both run on one clock, `0` brings the other one to
-the front.
+A 303 and a 606 in your terminal.
 
-[![The panels while a pattern plays](docs/demo/demo.jpg)](docs/demo/demo.mp4)
+[![grooveterm playing a pattern](docs/demo/demo.jpg)](docs/demo/demo.mp4)
 
-A click on the picture opens the video, with sound.
+*Click the picture for a 30-second demo with sound.*
+
+- **Bassline**: saw or square into a diode ladder filter, with accents, slides and Devil Fish style
+  mods such as filter drive, separate accent decay and a sub oscillator
+- **Drums**: the seven voices of a 606, plus a clap and distortion
+- **Sequencer**: 16 steps, 8 patterns per machine, pattern chains, triplets and odd pattern lengths
+- **Parameter locks**: turn a knob while the pattern runs and every step remembers it
+- **MIDI**: clock and notes in and out, and pattern transfer to and from a Behringer TD-3
+- **Made for the keyboard**: every section and every knob is a key or two away. The mouse works too
+
+No samples, no plugins, no config needed. Written in Rust.
+
+> **This is an alpha.** Keys, sound and the session format may still change. MIDI hasn't been tested
+> with real hardware yet. If you own a TD-3 or an RD-6, I'd love to hear how it goes.
 
 ## Install
 
-This is an alpha. Get the program for macOS or Linux from the
-[releases](https://github.com/konstantindenerz/grooveterm/releases), unpack it and run `./grooveterm`.
-It is not signed, so macOS may refuse a download from the browser. This allows it:
+Grab a build for macOS or Linux from the
+[releases page](https://github.com/konstantindenerz/grooveterm/releases), unpack it and run:
+
+    ./grooveterm
+
+The macOS builds aren't signed. If your Mac refuses to open it, run this once:
 
     xattr -d com.apple.quarantine grooveterm
 
-Or build it with Rust. Linux needs the ALSA headers for that, `libasound2-dev` on Debian and Ubuntu.
+Got Rust? Then this works as well. On Debian and Ubuntu, install `libasound2-dev` first.
 
     cargo install --git https://github.com/konstantindenerz/grooveterm grooveterm
 
-From a checkout, `cargo run --release` starts it.
+You need a terminal with true colour and at least 80x24 characters. From 136x34 up you see both
+machines at once. If the knobs show up as empty boxes, start it with `--half-blocks`.
 
-Needs a terminal with true colour. The panels fill the screen: from 136x34 on with both machines,
-from 112x34 with one, and from 80x24 with lines in place of knobs. Blocks and emblems use the Unicode 13 sextants. If they show up as boxes,
-start with `--half-blocks`.
+## Your first acid line
+
+1. Press `Space`. The pattern starts.
+2. Turn CUTOFF with `↑` and `↓`, and RESO with `[` and `]`.
+3. For the chirp, keep RESO above 85 and ENVELOPE high, then sweep CUTOFF slowly.
+4. Press `0` to bring the drums to the front, and `F1` to `F8` to mute single voices.
+5. Press `i` and play notes on the letter keys. `Esc` gets you out.
 
 ## Keys
 
-| | |
+| Key | What it does |
 |---|---|
-| `0` | other machine |
-| `1`-`9` | section |
-| `f` | jump to any control |
-| arrows or `hjkl` | move and turn, with Shift by 10 |
 | `Space` | run, stop |
-| `i` | play notes or drums with the letter keys |
-| `i`, then up and down | lock a knob to a step, or record it while running |
-| `(` `)` `%` | last step, triplets, among the steps |
+| `0` | switch between bassline and drums |
+| `1`–`9` | jump to a section |
+| `f` | jump to any knob |
+| arrows or `hjkl` | select and turn, hold Shift for steps of 10 |
+| `[` `]` | turn the pinned knob, `P` pins the selected one |
+| `i` | write mode: play notes or drums, `↑` `↓` lock a knob to a step |
+| `(` `)` `%` | pattern length and triplets, in the steps section |
+| `<` `>` | previous or next pattern on the other machine |
+| `F1`–`F8`, `M` | mute a drum, mute the other machine |
 | `z` `Z` | undo, redo |
-| `M` | mute the other machine |
-| `F1`-`F8` | mute a drum, or `,` and a pad letter |
-| `[` `]` | turn the pinned knob, `P` pins another one |
-| `<` `>` | pattern of the other machine |
-| `T` | themes, with `v` `D` `b` as short cuts for look, dark mode and emblem |
-| `?` | everything else |
-
-The mouse works too.
-
-## Themes
-
-A case is a TOML file, see `crates/rack/themes` for the built in ones. Copy one to
-`~/.config/grooveterm/themes/`, change its name and colours, and it shows up in the picker.
-
-## Session
-
-Saved on quit to `~/.config/grooveterm/session.toml`. Patterns are plain text:
-
-    0^as    semitone, ^ or _ for the octave, a accent, s slide
-    -       rest
-    ~       tie
-
-`lengths`, `triplets` and `[[bassline.locks]]` hold the last steps, the triplet patterns and the knobs
-of single steps.
-
-`--render out.wav --bars 8` writes the session to a file.
+| `T` | themes |
+| `?` | all keys |
+| `q` | save and quit, press it twice while running |
 
 ## MIDI
 
-`--midi-list` shows the ports. `--midi-out td-3` sends notes and clock, `--midi-in PORT` plays notes
-and follows a clock. `--td3-read 1A1 3` copies a pattern from a TD-3, `--td3-write 3 1A1` replaces one
-there and keeps a copy of the old one. None of this has been tried with real devices yet. See `--help`.
+    grooveterm --midi-list                 # show the ports
+    grooveterm --midi-out td-3             # send notes and clock
+    grooveterm --midi-in PORT              # play notes and follow a clock
+    grooveterm --td3-read 1A1 3            # copy TD-3 pattern 1A1 to pattern 3
+    grooveterm --td3-write 3 1A1           # and back, after backing up the old one
 
-## Code
+See `--help` for channels and clock settings.
 
-- `crates/panelkit`: knobs, switches, keys and displays as ratatui widgets, knows nothing of music
-- `crates/rack`: both machines, sequencer, sound and panels, without terminal or sound card
-- `src`: the terminal program
-- `crates/web`: the same machines in a browser page. `crates/web/build.sh` writes it to `target/web`,
-  it needs the `wasm32-unknown-unknown` target
-- `docs`: requirements and decision records
+## Sessions and themes
 
-## Sound
+Your session is saved on quit to `~/.config/grooveterm/session.toml`. It's plain text, and so are the
+patterns: `0^as` is a C, one octave up, with accent and slide. `-` is a rest, `~` a tie.
 
-The bassline is a saw or square into a diode ladder, the drums are ringing resonators, square waves
-and noise. No samples. The model is checked by measurement against Open303 and published values of
-the TR-606, see [the record](docs/adr/0022-sound-checked-against-references.md). The mods follow
-Robin Whittle's Devil Fish. Notices are in `THIRD_PARTY.md`.
+To export audio, run `grooveterm --render out.wav --bars 8`.
 
-## Licence
+For a theme of your own, copy one from [`crates/rack/themes`](crates/rack/themes) to
+`~/.config/grooveterm/themes/` and change the name and colours. It shows up under `T`.
 
-MIT, see `LICENSE`.
+## How close is it to the real thing?
+
+The filter, accents and slides were measured against
+[Open303](https://github.com/RobinSchmidt/Open303), the drums against published values of the TR-606.
+They haven't been compared with real machines yet.
+[This record](docs/adr/0022-sound-checked-against-references.md) has the numbers and what's still open.
+
+## For developers
+
+| | |
+|---|---|
+| [`crates/panelkit`](crates/panelkit) | knobs, switches, keys and displays as [ratatui](https://ratatui.rs) widgets, no music inside |
+| [`crates/rack`](crates/rack) | both machines, sequencer, sound engine and panels, no terminal or sound card |
+| [`src`](src) | the terminal app: audio, MIDI, files, input |
+| [`crates/web`](crates/web) | the same machines in the browser, as WebAssembly |
+| [`docs/adr`](docs/adr) | why things are the way they are |
+
+    cargo run --release
+    cargo test
+
+## Credits
+
+The sound engine builds on work from Open303 by Robin Schmidt and from Phosphor, both under the MIT
+License. The mods follow Robin Whittle's Devil Fish. See [THIRD_PARTY.md](THIRD_PARTY.md).
+
+grooveterm is a hobby project and not affiliated with Roland or Behringer.
+
+## License
+
+[MIT](LICENSE)
