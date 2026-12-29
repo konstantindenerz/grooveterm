@@ -144,6 +144,8 @@ try {
     '-c:v', 'libx264', '-crf', '20', '-preset', 'medium', '-pix_fmt', 'yuv420p', video], { stdio: ['pipe', 'inherit', 'inherit'] })
   const encoded = new Promise(done => encoder.once('close', done))
   script.sort((a, b) => a.time - b.time)
+  // The panel only shows once the clock moves, and players take the first frame as the preview
+  await run(`film.frame(${1 / FPS})`)
   for (let n = 0; n < END * FPS; n++) {
     const now = n / FPS
     while (script[0]?.time <= now) {

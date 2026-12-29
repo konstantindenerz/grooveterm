@@ -2,7 +2,7 @@
 
 A 303 and a 606 in your terminal.
 
-https://github.com/user-attachments/assets/b8a23412-8768-4a53-9b25-8a9feb218f32
+https://github.com/user-attachments/assets/0d119f30-5937-4a45-8956-f23ec02eed06
 
 - **Bassline**: saw or square into a diode ladder filter, with accents, slides and Devil Fish style
   mods such as filter drive, separate accent decay and a sub oscillator
@@ -109,8 +109,6 @@ They haven't been compared with real machines yet.
 
 The sound engine builds on work from Open303 by Robin Schmidt and from Phosphor, both under the MIT
 License. The mods follow Robin Whittle's Devil Fish. See [THIRD_PARTY.md](THIRD_PARTY.md).
-
-grooveterm is a hobby project and not affiliated with Roland or Behringer.
 
 ## License
 
