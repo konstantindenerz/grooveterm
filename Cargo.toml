@@ -1,0 +1,18 @@
+[package]
+name = "clone303"
+version = "0.1.0"
+edition = "2024"
+description = "Acid bassline and drum machine for the terminal"
+publish = false
+
+[[bin]]
+name = "303-clone"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
