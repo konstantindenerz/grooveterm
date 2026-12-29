@@ -4,6 +4,10 @@ A 303 and a 606 in your terminal: a bassline and a drum machine. The bassline ha
 303, the drums those of a 606 with a few mods. Both run on one clock, `0` brings the other one to
 the front.
 
+[![The panels while a pattern plays](docs/demo/demo.jpg)](docs/demo/demo.mp4)
+
+A click on the picture opens the video, with sound.
+
     cargo run --release
 
 Needs a terminal with true colour. The panels fill the screen: from 136x34 on with both machines,
