@@ -1,9 +1,10 @@
-// Records docs/demo/demo.mp4 and its still demo.jpg from the browser page, without a microphone or a screen.
+// Records docs/demo/demo.mp4 from the browser page, without a microphone or a screen.
 // The page runs on a clock of its own, one frame at a time, so picture and sound match exactly.
 //
 //   crates/web/build.sh && node docs/demo/record.mjs
 //
 // Needs ffmpeg and Chrome. CHROME sets the path of the browser.
+// GitHub only plays uploaded videos: drop the file into the README editor there and use the link it gives.
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -42,7 +43,7 @@ sweep(12.5, 2, times(4, 'ArrowDown'))
 at(14.5, ['ArrowRight'], '← →', 'picks a look')
 at(15, ['Escape'], '', 'grooveterm, a 303 and a 606 in your terminal')
 at(16, [' '], '', 'grooveterm, a 303 and a 606 in your terminal')
-const END = START + 16 * BAR + 1, POSTER = START + 2.77 * BAR
+const END = START + 16 * BAR + 1
 
 /* Runs in the page before its own script and takes over time and sound */
 const takeOver = rate => {
@@ -159,7 +160,6 @@ try {
   const ffmpeg = (...args) => execFileSync('ffmpeg', ['-nostdin', '-y', '-loglevel', 'error', ...args], { timeout: 60000 })
   ffmpeg('-i', video, '-f', 's16le', '-ar', RATE, '-ac', 1, '-i', pcm,
     '-c:v', 'copy', '-c:a', AAC, '-b:a', '192k', '-movflags', '+faststart', join(HERE, 'demo.mp4'))
-  ffmpeg('-ss', POSTER, '-i', video, '-frames:v', 1, '-q:v', 3, join(HERE, 'demo.jpg'))
 } finally {
   chrome.kill()
   await new Promise(done => chrome.once('exit', done))

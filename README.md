@@ -2,9 +2,7 @@
 
 A 303 and a 606 in your terminal.
 
-[![grooveterm playing a pattern](docs/demo/demo.jpg)](docs/demo/demo.mp4)
-
-*Click the picture for a 30-second demo with sound.*
+https://github.com/user-attachments/assets/b8a23412-8768-4a53-9b25-8a9feb218f32
 
 - **Bassline**: saw or square into a diode ladder filter, with accents, slides and Devil Fish style
   mods such as filter drive, separate accent decay and a sub oscillator
@@ -69,8 +67,11 @@ machines at once. If the knobs show up as empty boxes, start it with `--half-blo
     grooveterm --midi-list                 # show the ports
     grooveterm --midi-out td-3             # send notes and clock
     grooveterm --midi-in PORT              # play notes and follow a clock
-    grooveterm --td3-read 1A1 3            # copy TD-3 pattern 1A1 to pattern 3
-    grooveterm --td3-write 3 1A1           # and back, after backing up the old one
+
+Copy TD-3 pattern 1A1 to pattern 3 and back. The one on the TD-3 is backed up before it's replaced:
+
+    grooveterm --midi-in td-3 --midi-out td-3 --td3-read 1A1 3
+    grooveterm --midi-in td-3 --midi-out td-3 --td3-write 3 1A1
 
 See `--help` for channels and clock settings.
 
