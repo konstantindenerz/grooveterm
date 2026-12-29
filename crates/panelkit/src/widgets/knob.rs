@@ -1,4 +1,4 @@
-use super::dither;
+use super::{PIN, dither};
 use crate::layout::{center, row};
 use crate::{BLACK, Dot, Ink, Look, Paint, RED, Rgb, Theme, WHITE};
 use ratatui_core::{buffer::Buffer, layout::Rect, widgets::Widget};
@@ -12,6 +12,7 @@ pub struct Knob<'a> {
     value: &'a str,
     turn: f32,
     selected: bool,
+    pinned: bool,
 }
 
 /// Position on the knob. The cap has a radius of about 5.
@@ -25,11 +26,16 @@ struct Polar {
 impl<'a> Knob<'a> {
     /// `turn` runs from 0 to 1.
     pub fn new(theme: &'a Theme, name: &'a str, value: &'a str, turn: f32) -> Self {
-        Knob { theme, name, value, turn, selected: false }
+        Knob { theme, name, value, turn, selected: false, pinned: false }
     }
 
     pub fn selected(self, selected: bool) -> Self {
         Knob { selected, ..self }
+    }
+
+    /// Shows that this one has keys of its own.
+    pub fn pinned(self, pinned: bool) -> Self {
+        Knob { pinned, ..self }
     }
 
     fn polar(&self, dx: f32, dy: f32) -> Polar {
@@ -136,5 +142,8 @@ impl Widget for Knob<'_> {
         };
         let x = cap.x + width / 2 - (self.value.len() as u16).div_ceil(2);
         buf.text(x, cap.y + height / 2, self.value, ink.bold());
+        if self.pinned {
+            buf.text(cap.x + width / 2 - 1, cap.y + height / 2 + 1, PIN, ink.bold());
+        }
     }
 }

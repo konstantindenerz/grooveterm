@@ -1,3 +1,4 @@
+use super::PIN;
 use crate::{Ink, Paint, Theme, WHITE};
 use ratatui_core::{buffer::Buffer, layout::Rect, widgets::Widget};
 
@@ -8,16 +9,22 @@ pub struct Meter<'a> {
     value: &'a str,
     turn: f32,
     selected: bool,
+    pinned: bool,
     faded: bool,
 }
 
 impl<'a> Meter<'a> {
     pub fn new(theme: &'a Theme, name: &'a str, value: &'a str, turn: f32) -> Self {
-        Meter { theme, name, value, turn, selected: false, faded: false }
+        Meter { theme, name, value, turn, selected: false, pinned: false, faded: false }
     }
 
     pub fn selected(self, selected: bool) -> Self {
         Meter { selected, ..self }
+    }
+
+    /// Shows that this one has keys of its own.
+    pub fn pinned(self, pinned: bool) -> Self {
+        Meter { pinned, ..self }
     }
 
     pub fn faded(self, faded: bool) -> Self {
@@ -32,7 +39,12 @@ impl Widget for Meter<'_> {
         buf.text(area.x, area.y, self.name, name.on(self.selected.then_some(t.accent)).bold());
 
         let value = self.value.len() as u16;
-        let start = (area.width / 2).min(10).max(self.name.len() as u16 + 1);
+        let mut name_end = self.name.len() as u16 + 1;
+        if self.pinned {
+            buf.text(area.x + name_end, area.y, PIN, Ink::new(t.emphasis()).bold());
+            name_end += PIN.len() as u16 + 1;
+        }
+        let start = (area.width / 2).min(10).max(name_end);
         let end = area.width.saturating_sub(if value > 0 { value.max(3) + 1 } else { 0 });
         let len = end.saturating_sub(start) as usize;
         let filled = (self.turn.clamp(0.0, 1.0) * len as f32).round() as usize;
