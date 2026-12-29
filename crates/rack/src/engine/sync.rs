@@ -1,0 +1,327 @@
+//! Clock pulses out, clock pulses in, and the events other devices may want to hear about.
+
+/// What the sequencer did, for devices that play along.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Event {
+    Start,
+    Stop,
+    Clock,
+    /// With `slide` the note before is still held
+    Note {
+        semitone: i32,
+        accent: bool,
+        slide: bool,
+    },
+    NoteOff,
+    Drum {
+        voice: usize,
+        accent: bool,
+    },
+}
+
+const OUTBOX: usize = 32;
+
+/// Keeps events until the host picks them up. If nobody does, new ones are dropped.
+pub struct Outbox {
+    events: [Event; OUTBOX],
+    len: usize,
+}
+
+impl Outbox {
+    pub fn new() -> Self {
+        Outbox { events: [Event::Clock; OUTBOX], len: 0 }
+    }
+
+    pub fn push(&mut self, event: Event) {
+        if self.len < OUTBOX {
+            self.events[self.len] = event;
+            self.len += 1;
+        }
+    }
+
+    pub fn drain(&mut self) -> impl Iterator<Item = Event> + '_ {
+        let len = std::mem::take(&mut self.len);
+        self.events[..len].iter().copied()
+    }
+}
+
+/// Share of the phase error that is made up for within one pulse, and its limit
+const PULL: f64 = 0.1;
+const MAX_PULL: f64 = 0.08;
+/// Pulses the smoothed arrival times are based on
+const MEMORY: f64 = 40.0;
+const SETTLED: f64 = 12.0;
+/// A pulse this far off, in pulses, does not belong to the tempo so far
+const OUTLIER: f64 = 0.35;
+
+/// Smooths the arrival times of an outside clock by fitting a straight line through the latest
+/// pulses, one pulse at a time. Times are in samples.
+pub struct Follower {
+    rate: f64,
+    now: f64,
+    last: Option<f64>,
+    expected: f64,
+    /// Samples between two pulses, zero until two have arrived
+    period: f64,
+    pulses: u32,
+    outliers: u32,
+    /// Pulses in the fit
+    seen: f64,
+    /// Pulses counted here minus pulses counted by the sequencer
+    offset: Option<f64>,
+    pull: f64,
+}
+
+impl Follower {
+    pub fn new(rate: f64) -> Self {
+        Follower {
+            rate,
+            now: 0.0,
+            last: None,
+            expected: 0.0,
+            period: 0.0,
+            pulses: 0,
+            outliers: 0,
+            seen: 0.0,
+            offset: None,
+            pull: 0.0,
+        }
+    }
+
+    pub fn tick(&mut self) {
+        self.now += 1.0;
+        // Without a clock the sequencer goes on at its own tempo
+        if self.last.is_some_and(|last| self.now - last > (8.0 * self.period).max(0.4 * self.rate)) {
+            self.last = None;
+            self.period = 0.0;
+            self.offset = None;
+            self.pull = 0.0;
+        }
+    }
+
+    pub fn is_locked(&self) -> bool {
+        self.last.is_some() && self.period > 0.0
+    }
+
+    /// `None` as long as the first few pulses only allow a guess.
+    pub fn bpm(&self) -> Option<f64> {
+        (self.is_locked() && self.seen >= SETTLED).then_some(60.0 * self.rate / (24.0 * self.period))
+    }
+
+    /// The sequencer started on this pulse or somewhere else, so both have to be lined up again.
+    pub fn realign(&mut self, on_pulse: bool) {
+        self.offset = on_pulse.then_some(self.pulses as f64);
+        self.pull = 0.0;
+    }
+
+    /// A pulse arrived `ago` samples before now, `sequencer` pulses after the start of the pattern.
+    pub fn pulse(&mut self, ago: f64, sequencer: Option<f64>) {
+        let at = self.now - ago;
+        self.pulses = self.pulses.wrapping_add(1);
+        let Some(last) = self.last.replace(at) else {
+            return;
+        };
+        if self.period == 0.0 {
+            self.restart(at, at - last);
+            return;
+        }
+        let error = at - self.expected;
+        if error.abs() > OUTLIER * self.period {
+            self.outliers += 1;
+            if self.outliers > 1 {
+                self.restart(at, at - last);
+            } else {
+                // Most likely pulses got lost, so count them
+                self.pulses += (error / self.period).round().max(0.0) as u32;
+                self.expected = at + self.period;
+                self.seen = self.seen.min(SETTLED);
+            }
+            return;
+        }
+        self.outliers = 0;
+        // Weights of a least squares fit that grows until it spans the memory
+        self.seen = (self.seen + 1.0).min(MEMORY);
+        let n = self.seen;
+        let smooth = self.expected + 2.0 * (2.0 * n - 1.0) / (n * (n + 1.0)) * error;
+        self.period += 6.0 / (n * (n + 1.0)) * error;
+        self.expected = smooth + self.period;
+
+        if let Some(own) = sequencer {
+            let own = own - (self.now - smooth) / self.period;
+            let offset = *self.offset.get_or_insert((self.pulses as f64 - own).round());
+            self.pull = ((self.pulses as f64 - offset - own) * PULL).clamp(-MAX_PULL, MAX_PULL);
+        }
+    }
+
+    fn restart(&mut self, at: f64, period: f64) {
+        // 20 to 300 beats per minute
+        let limits = [300.0, 20.0].map(|bpm| 60.0 * self.rate / (24.0 * bpm));
+        self.period = if (limits[0]..=limits[1]).contains(&period) { period } else { 0.0 };
+        self.expected = at + self.period;
+        self.seen = 2.0;
+        self.outliers = 0;
+    }
+
+    /// How fast the sequencer has to run to keep up if it is set to `tempo`.
+    pub fn speed(&self, tempo: f64) -> f64 {
+        if self.period == 0.0 {
+            return 1.0;
+        }
+        let own_period = 60.0 * self.rate / (24.0 * tempo);
+        own_period / self.period * (1.0 + self.pull)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::controls::{SHUFFLE, TEMPO};
+    use crate::engine::{Engine, Event, Msg};
+    use crate::song::Song;
+
+    const RATE: f64 = 48000.0;
+    /// Samples per audio callback
+    const BLOCK: usize = 512;
+
+    fn engine(tempo: i32, shuffle: i32) -> Engine {
+        let mut song = Song::default();
+        song.knobs[TEMPO] = tempo;
+        song.knobs[SHUFFLE] = shuffle;
+        Engine::new(RATE, song)
+    }
+
+    fn clocks(e: &mut Engine, samples: usize) -> Vec<usize> {
+        let mut found = vec![];
+        for i in 0..samples {
+            e.tick();
+            if e.events().any(|event| event == Event::Clock) {
+                found.push(i);
+            }
+        }
+        found
+    }
+
+    /// Feeds an outside clock with uneven arrival times, in blocks like an audio callback.
+    /// Returns when each step started.
+    fn follow(e: &mut Engine, pulses: &[f64], samples: usize) -> Vec<(usize, usize)> {
+        let mut pulses = pulses.iter().peekable();
+        let mut steps = vec![];
+        for i in 0..samples {
+            if i % BLOCK == 0 {
+                while let Some(at) = pulses.next_if(|at| **at <= i as f64) {
+                    e.pulse(i as f64 - at);
+                }
+            }
+            let before = e.step[0];
+            e.tick();
+            if let Some(step) = e.step[0].filter(|_| e.step[0] != before) {
+                steps.push((step, i));
+            }
+        }
+        steps
+    }
+
+    fn uneven(i: usize) -> f64 {
+        ((i * 7919) % 97) as f64 / 97.0 - 0.5
+    }
+
+    #[test]
+    fn the_clock_is_even_below_shuffled_steps() {
+        let mut e = engine(120, 50);
+        e.handle(Msg::Run([0, 0]));
+        let found = clocks(&mut e, RATE as usize * 2);
+        assert_eq!(found.len(), 96);
+        for (i, at) in found.iter().enumerate() {
+            assert!((*at as i32 - i as i32 * 1000).abs() <= 1, "pulse {i} at {at}");
+        }
+    }
+
+    #[test]
+    fn no_pulse_is_lost_when_the_tempo_moves() {
+        let mut e = engine(120, 30);
+        e.handle(Msg::Run([0, 0]));
+        let (mut pulses, mut bars) = (0, 0);
+        for i in 0..RATE as usize * 20 {
+            if i % 1500 == 0 {
+                let mut song = Song::default();
+                song.knobs[TEMPO] = 60 + (i / 1500 * 37 % 170) as i32;
+                e.handle(Msg::Song(song));
+            }
+            let before = e.step[0];
+            e.tick();
+            if e.step[0] == Some(0) && before != Some(0) {
+                assert_eq!(pulses, bars * 96);
+                bars += 1;
+            }
+            pulses += e.events().filter(|event| *event == Event::Clock).count();
+        }
+        assert!(bars > 5);
+    }
+
+    #[test]
+    fn follows_an_uneven_clock() {
+        // 140 BPM with up to 2 ms of error, while the knob says 100
+        let period = 60.0 * RATE / (24.0 * 140.0);
+        let pulses: Vec<_> = (0..1200).map(|i| 3000.0 + i as f64 * period + uneven(i) * 192.0).collect();
+        let mut e = engine(100, 0);
+        e.handle(Msg::Arm { from_start: true });
+        let steps = follow(&mut e, &pulses, RATE as usize * 20);
+        assert!((e.outside_bpm().unwrap() - 140.0).abs() < 0.5);
+        for (i, (_, at)) in steps.iter().enumerate().skip(16) {
+            let ideal = 3000.0 + i as f64 * 6.0 * period;
+            assert!((*at as f64 - ideal).abs() < 96.0, "step {i} at {at}, not {ideal}");
+        }
+    }
+
+    #[test]
+    fn follows_a_tempo_change_without_losing_its_place() {
+        let mut at = 0.0;
+        let pulses: Vec<_> = (0..1500)
+            .map(|i| {
+                at += 60.0 * RATE / (24.0 * if i < 600 { 120.0 } else { 150.0 });
+                at
+            })
+            .collect();
+        let mut e = engine(120, 0);
+        e.handle(Msg::Arm { from_start: true });
+        let steps = follow(&mut e, &pulses, at as usize);
+        for (i, (_, at)) in steps.iter().enumerate().skip(120) {
+            assert!((*at as f64 - pulses[i * 6]).abs() < 96.0, "step {i}");
+        }
+    }
+
+    #[test]
+    fn a_lost_pulse_does_not_shift_the_pattern() {
+        let mut pulses: Vec<_> = (0..960).map(|i| i as f64 * 1000.0).collect();
+        pulses.remove(400);
+        let mut e = engine(120, 0);
+        e.handle(Msg::Arm { from_start: true });
+        let steps = follow(&mut e, &pulses, 950_000);
+        for (i, (_, at)) in steps.iter().enumerate().skip(16) {
+            assert!((*at as f64 - i as f64 * 6000.0).abs() < 96.0, "step {i} at {at}");
+        }
+    }
+
+    #[test]
+    fn goes_on_at_its_own_tempo_when_the_clock_stops() {
+        let pulses: Vec<_> = (0..200).map(|i| i as f64 * 1000.0).collect();
+        let mut e = engine(60, 0);
+        e.handle(Msg::Arm { from_start: true });
+        let steps = follow(&mut e, &pulses, RATE as usize * 8);
+        assert_eq!(e.outside_bpm(), None);
+        let [.., (_, a), (_, b)] = steps[..] else { panic!() };
+        assert_eq!(b - a, 12000);
+    }
+
+    #[test]
+    fn continue_goes_on_where_it_stopped() {
+        let mut e = engine(120, 0);
+        e.handle(Msg::Arm { from_start: true });
+        let pulses: Vec<_> = (0..60).map(|i| i as f64 * 1000.0).collect();
+        let steps = follow(&mut e, &pulses, 60_000);
+        assert_eq!(steps.last().unwrap().0, 9);
+        e.handle(Msg::Stop);
+        e.handle(Msg::Arm { from_start: false });
+        let steps = follow(&mut e, &pulses, 60_000);
+        assert_eq!(steps[0].0, 10);
+    }
+}

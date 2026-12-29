@@ -2,11 +2,14 @@
 
 mod bass;
 mod drums;
+mod sync;
 
 use crate::controls::{Machine, SHUFFLE, TEMPO, TUNE};
 use crate::song::{Gate, Locks, Song, Timing};
 use bass::Bass;
 use drums::Drums;
+pub use sync::Event;
+use sync::{Follower, Outbox};
 
 // Boxing the song would mean freeing memory on the audio thread
 #[allow(clippy::large_enum_variant)]
@@ -15,6 +18,12 @@ pub enum Msg {
     /// Start with these patterns
     Run([usize; 2]),
     Stop,
+    /// Patterns to use if the start comes from outside
+    Cue([usize; 2]),
+    /// Start with the next pulse of the outside clock, or go on from where it stopped
+    Arm {
+        from_start: bool,
+    },
     /// Change the pattern of a machine when its current one ends. `None` takes it back
     Queue(Machine, Option<usize>),
     Audition {
@@ -23,6 +32,18 @@ pub enum Msg {
     },
     /// Knob positions for the notes auditioned from now on
     Hold(Locks),
+    /// Hold a note played on another device. Unlike the ones below this and the next two are not
+    /// reported back. With `slide` it glides from the one before
+    Play {
+        semitone: i32,
+        accent: bool,
+        slide: bool,
+    },
+    Release,
+    Hit {
+        voice: usize,
+        accent: bool,
+    },
     /// Play a drum by hand. `skip` is a step that was just recorded and is still to come
     Strike {
         voice: usize,
@@ -56,6 +77,12 @@ pub struct Engine {
     held: bool,
     skip: Option<(usize, usize)>,
     gain: [f64; 2],
+    /// MIDI clock pulses sent since the start, 24 to the beat
+    pulses: u32,
+    outside: Follower,
+    /// Waits for a pulse. True starts from the top
+    armed: Option<bool>,
+    outbox: Outbox,
 }
 
 impl Engine {
@@ -78,6 +105,10 @@ impl Engine {
             held: false,
             skip: None,
             gain: [1.0; 2],
+            pulses: 0,
+            outside: Follower::new(rate),
+            armed: None,
+            outbox: Outbox::new(),
         };
         e.set_song(song);
         e
@@ -105,6 +136,10 @@ impl Engine {
             Msg::Song(song) => self.set_song(song),
             Msg::Run(pattern) => {
                 self.pattern = pattern;
+                self.pulses = 0;
+                self.outside.realign(false);
+                self.armed = None;
+                self.outbox.push(Event::Start);
                 self.queued = [None; 2];
                 // The first step moves both chains on to their first slot
                 self.chain_pos = [usize::MAX; 2];
@@ -118,6 +153,11 @@ impl Engine {
                 self.running = true;
             }
             Msg::Stop => {
+                if self.running {
+                    self.outbox.push(Event::NoteOff);
+                    self.outbox.push(Event::Stop);
+                }
+                self.armed = None;
                 self.running = false;
                 self.step = [None; 2];
                 self.queued = [None; 2];
@@ -125,6 +165,9 @@ impl Engine {
                 self.gate = None;
                 self.bass.note_off();
             }
+            Msg::Cue(pattern) if !self.running => self.pattern = pattern,
+            Msg::Cue(_) => {}
+            Msg::Arm { from_start } => self.armed = Some(from_start),
             Msg::Queue(machine, pattern) => self.queued[machine as usize] = pattern,
             Msg::Hold(locks) => {
                 if !self.running {
@@ -134,28 +177,68 @@ impl Engine {
             Msg::Audition { semitone, accent } => {
                 self.bass.note_on(self.pitch(semitone), semitone, accent, false);
                 self.gate = Some(0.16 * self.rate);
+                self.outbox.push(Event::Note { semitone, accent, slide: false });
             }
+            Msg::Play { semitone, accent, slide } => {
+                self.gate = None;
+                self.bass.note_on(self.pitch(semitone), semitone, accent, slide);
+            }
+            Msg::Release => self.bass.note_off(),
+            Msg::Hit { voice, accent } => self.drums.hit(voice, accent),
             Msg::Strike { voice, accent, skip } => {
+                self.outbox.push(Event::Drum { voice, accent });
                 self.drums.hit(voice, accent);
                 self.skip = skip.map(|step| (voice, step));
             }
         }
     }
 
+    /// What happened since the last call.
+    pub fn events(&mut self) -> impl Iterator<Item = Event> + '_ {
+        self.outbox.drain()
+    }
+
+    /// A pulse of the outside clock arrived `ago` samples before the next one played.
+    /// True if it started the sequencer.
+    pub fn pulse(&mut self, ago: f64) -> bool {
+        self.outside.pulse(ago, self.running.then_some(self.beat * 24.0));
+        let Some(from_start) = self.armed.take() else { return false };
+        if from_start {
+            self.handle(Msg::Run(self.pattern));
+            self.outside.realign(true);
+        } else {
+            self.running = true;
+            self.outside.realign(false);
+        }
+        true
+    }
+
+    /// Tempo of the outside clock.
+    pub fn outside_bpm(&self) -> Option<f64> {
+        self.outside.bpm()
+    }
+
     pub fn tick(&mut self) -> f32 {
+        self.outside.tick();
+        let speed = self.outside.speed(self.song.knobs[TEMPO] as f64);
         if self.running {
             for machine in Machine::ALL {
                 if self.beat + ROUNDING >= self.start_of_next(machine) {
                     self.play_step(machine);
                 }
             }
-            self.beat += self.song.knobs[TEMPO] as f64 / 60.0 / self.rate;
+            if self.beat * 24.0 + ROUNDING >= self.pulses as f64 {
+                self.pulses += 1;
+                self.outbox.push(Event::Clock);
+            }
+            self.beat += self.song.knobs[TEMPO] as f64 / 60.0 / self.rate * speed;
         }
         if let Some(left) = &mut self.gate {
-            *left -= 1.0;
+            *left -= speed;
             if *left <= 0.0 {
                 self.gate = None;
                 self.bass.note_off();
+                self.outbox.push(Event::NoteOff);
             }
         }
         let mut y = 0.0;
@@ -219,12 +302,18 @@ impl Engine {
             self.held = false;
             self.gate = None;
             self.bass.note_off();
+            self.outbox.push(Event::NoteOff);
             return;
         }
         if now.is_note() {
             let semitone = now.semitone();
             let accent = now.accent || self.song.accent_all;
             self.bass.note_on(self.pitch(semitone), semitone, accent, self.held);
+            // A muted machine is silent on other devices too
+            self.outbox.push(match self.song.machine_muted[0] {
+                false => Event::Note { semitone, accent, slide: self.held },
+                true => Event::NoteOff,
+            });
         }
         self.held = next.gate == Gate::Tie || (now.is_note() && now.slide && next.is_note());
         self.gate = (!self.held).then(|| {
@@ -245,6 +334,9 @@ impl Engine {
                 continue;
             }
             self.drums.hit(v, on(0));
+            if !self.song.machine_muted[1] {
+                self.outbox.push(Event::Drum { voice: v, accent: on(0) });
+            }
         }
     }
 

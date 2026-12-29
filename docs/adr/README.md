@@ -24,5 +24,6 @@ that day. Alternatives without a result were weighed on paper or added while wri
 17. [Continue although similar projects exist](0017-existing-projects.md)
 18. [The uConsole is an optional target](0018-uconsole-optional.md)
 19. [Length and scale per pattern, knob positions per step](0019-pattern-length-triplets-and-locks.md)
+20. [MIDI in the terminal program, timing in the engine](0020-midi.md)
 21. [Keys for playing live that work whatever is in front](0021-live-controls.md)
 22. [Check the sound by measurement against references](0022-sound-checked-against-references.md)

@@ -1,5 +1,5 @@
 use super::{App, Mode};
-use crate::controls::{Machine, TEMPO};
+use crate::controls::{CONTROLS, Machine, TEMPO};
 use crate::engine::Msg;
 use crate::song::*;
 use std::time::Duration;
@@ -14,6 +14,20 @@ pub trait Sound {
     fn position(&self) -> Option<Position>;
     /// Appends what was played since the last call.
     fn read(&mut self, into: &mut Vec<f32>);
+    /// What another device changed since the last call.
+    fn remote(&mut self) -> Option<Remote> {
+        None
+    }
+}
+
+/// Actions of a device that this one follows.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Remote {
+    Started,
+    Stopped,
+    /// Beats per minute
+    Tempo(i32),
+    ClockLost,
 }
 
 #[derive(Clone)]
@@ -36,6 +50,8 @@ pub struct Playback {
     sound: Option<Box<dyn Sound>>,
     /// The song changed and the engine does not know yet
     unsent: bool,
+    /// Patterns the engine would start with
+    cued: Option<[usize; 2]>,
     now: Duration,
     step_since: [Duration; 2],
 }
@@ -64,6 +80,9 @@ impl App {
 
     /// Call before each frame and before each key. `now` only has to move forward.
     pub fn sync(&mut self, now: Duration) {
+        while let Some(remote) = self.playback.sound.as_mut().and_then(|s| s.remote()) {
+            self.follow(remote);
+        }
         let p = &mut self.playback;
         p.now = now;
         let Some(sound) = &mut p.sound else { return };
@@ -72,6 +91,10 @@ impl App {
         p.wave.drain(..extra);
         if p.unsent && sound.send(Msg::Song(self.song)) {
             p.unsent = false;
+        }
+        let patterns = self.decks.map(|d| d.pattern);
+        if !p.running && p.cued != Some(patterns) && sound.send(Msg::Cue(patterns)) {
+            p.cued = Some(patterns);
         }
         let Some(at) = sound.position().filter(|_| p.running) else { return };
         p.half_beat = at.half_beat;
@@ -111,12 +134,37 @@ impl App {
             return;
         }
         self.send(Msg::Stop);
+        self.show_stop();
+        self.message = "Stopped.".into();
+    }
+
+    fn show_stop(&mut self) {
         self.playback.step = [None; 2];
+        self.playback.cued = None;
         for deck in &mut self.decks {
             deck.queued = None;
             deck.chain_pos = 0;
         }
-        self.message = "Stopped.".into();
+    }
+
+    fn follow(&mut self, remote: Remote) {
+        match remote {
+            Remote::Started => {
+                self.playback.running = true;
+                self.message = "Started by MIDI.".into();
+            }
+            Remote::Stopped => {
+                self.playback.running = false;
+                self.show_stop();
+                self.message = "Stopped by MIDI.".into();
+            }
+            Remote::Tempo(bpm) => {
+                let k = &CONTROLS[TEMPO];
+                self.song.knobs[TEMPO] = bpm.clamp(k.min, k.max);
+                self.changed();
+            }
+            Remote::ClockLost => self.message = "MIDI clock is gone, keeping the tempo.".into(),
+        }
     }
 
     pub(super) fn hear_step(&mut self) {

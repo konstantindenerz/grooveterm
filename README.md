@@ -50,6 +50,12 @@ of single steps.
 
 `--render out.wav --bars 8` writes the session to a file.
 
+## MIDI
+
+`--midi-list` shows the ports. `--midi-out td-3` sends notes and clock, `--midi-in PORT` plays notes
+and follows a clock. `--td3-read 1A1 3` copies a pattern from a TD-3, `--td3-write 3 1A1` replaces one
+there and keeps a copy of the old one. None of this has been tried with real devices yet. See `--help`.
+
 ## Code
 
 - `crates/panelkit`: knobs, switches, keys and displays as ratatui widgets, knows nothing of music

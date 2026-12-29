@@ -12,9 +12,9 @@ mod song;
 mod ui;
 mod wav;
 
-pub use app::{App, Pointer, Position, Sound};
-pub use engine::{Engine, Msg};
+pub use app::{App, Pointer, Position, Remote, Sound};
+pub use engine::{Engine, Event, Msg};
 pub use keymap::Key;
-pub use song::Song;
+pub use song::{BassPattern, Gate, PATTERNS, STEPS, Song, Step, Timing};
 pub use ui::draw;
 pub use wav::write as write_wav;

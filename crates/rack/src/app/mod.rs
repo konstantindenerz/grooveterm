@@ -9,7 +9,7 @@ mod locks;
 mod playback;
 mod pointer;
 
-pub use playback::{Position, Sound};
+pub use playback::{Position, Remote, Sound};
 pub use pointer::Pointer;
 
 use crate::controls::*;
