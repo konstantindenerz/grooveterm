@@ -1,6 +1,6 @@
 # 16. The preview runs the same code as WebAssembly
 
-Status: Accepted, not built yet
+Status: Accepted
 Date: 2026-12-29
 
 ## Context

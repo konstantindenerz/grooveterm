@@ -1,6 +1,6 @@
 # 15. Workspace with a widget library, a core and two shells
 
-Status: Accepted, web shell not built yet
+Status: Accepted
 Date: 2026-12-29
 
 ## Context

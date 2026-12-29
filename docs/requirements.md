@@ -33,8 +33,9 @@ program. The state is that of the start of the rework into a workspace.
 | R26 | Use the full screen | done | [14](adr/0014-fullscreen-and-compact-view.md) |
 | R27 | Use a UI framework or build one, so the parts can be reused. Clean structure, known patterns | done | [15](adr/0015-workspace-and-ports.md) |
 | R28 | Plan and build the remaining steps: sound fixes, pattern length, MIDI, live controls | planned | [2](adr/0002-sound-model-and-licences.md), [3](adr/0003-ladder-filter-and-envelopes.md) |
-| R29 | Always see new features in the web preview | planned | [16](adr/0016-preview-runs-the-same-code.md) |
+| R29 | Always see new features in the web preview | done | [16](adr/0016-preview-runs-the-same-code.md) |
 | R30 | Suggestions for a name | five suggested, not chosen yet | |
 | R31 | Run on a uConsole | planned as a test at the end | [18](adr/0018-uconsole-optional.md) |
 | R32 | Leave the uConsole out if it does not work | rule for R31 | [18](adr/0018-uconsole-optional.md) |
 | R33 | Describe all requirements and decisions in records | done with this file | [index](adr/README.md) |
+| R34 | The sound has to be realistic, because people will criticise that first | checked against Open303 and published 606 values, not against real machines | [22](adr/0022-sound-checked-against-references.md) |

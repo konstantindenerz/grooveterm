@@ -53,5 +53,7 @@ Saved on quit to `~/.config/303-clone/session.toml`. Patterns are plain text:
 
 ## Sound
 
-The bassline is a saw or square into a four pole ladder with feedback, the drums are ringing
-sines, square waves and noise. No samples. The mods follow Robin Whittle's Devil Fish.
+The bassline is a saw or square into a diode ladder, the drums are ringing resonators, square waves
+and noise. No samples. The model is checked by measurement against Open303 and published values of
+the TR-606, see [the record](docs/adr/0022-sound-checked-against-references.md). The mods follow
+Robin Whittle's Devil Fish. Notices are in `THIRD_PARTY.md`.
