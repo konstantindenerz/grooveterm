@@ -1,5 +1,6 @@
 [workspace]
-members = ["crates/panelkit", "crates/rack"]
+members = ["crates/panelkit", "crates/rack", "crates/web"]
+default-members = [".", "crates/panelkit", "crates/rack"]
 
 [workspace.package]
 edition = "2024"

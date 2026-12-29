@@ -1,0 +1,13 @@
+[package]
+name = "web"
+version = "0.1.0"
+edition.workspace = true
+description = "The machines in a browser page"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+rack = { path = "../rack" }
+ratatui-core = "0.1"

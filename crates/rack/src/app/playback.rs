@@ -16,6 +16,7 @@ pub trait Sound {
     fn read(&mut self, into: &mut Vec<f32>);
 }
 
+#[derive(Clone)]
 pub struct Position {
     pub step: usize,
     pub pattern: [usize; 2],

@@ -1,0 +1,202 @@
+//! Exports for `page/index.html`. The page draws the cells, plays the samples and sends the keys.
+//! Buffers are handed over as pointers into the memory of the module.
+
+use rack::{App, Engine, Key, Msg, Pointer, Position, Song, Sound};
+use ratatui_core::buffer::Buffer;
+use ratatui_core::layout::Rect;
+use ratatui_core::style::{Color, Modifier};
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::rc::Rc;
+use std::time::Duration;
+
+/// Samples between two entries of the position log
+const BLOCK: usize = 256;
+const BOLD: u32 = 1 << 24;
+
+struct Player {
+    engine: Engine,
+    /// What was sent to the speakers and is not heard yet, with the time it ends
+    log: VecDeque<(u64, Option<Position>)>,
+    unheard: VecDeque<f32>,
+    rendered: u64,
+    heard: u64,
+}
+
+impl Player {
+    fn render(&mut self, out: &mut [f32]) {
+        for block in out.chunks_mut(BLOCK) {
+            block.fill_with(|| self.engine.tick());
+            self.unheard.extend(block.iter());
+            self.rendered += block.len() as u64;
+            let e = &self.engine;
+            let position = e.step.map(|step| Position {
+                step,
+                pattern: e.pattern,
+                queued: e.queued,
+                chain_pos: e.chain_pos,
+            });
+            self.log.push_back((self.rendered, position));
+        }
+    }
+}
+
+struct Speakers(Rc<RefCell<Player>>);
+
+impl Sound for Speakers {
+    fn send(&mut self, msg: Msg) -> bool {
+        self.0.borrow_mut().engine.handle(msg);
+        true
+    }
+
+    fn position(&self) -> Option<Position> {
+        let mut p = self.0.borrow_mut();
+        let heard = p.heard;
+        while p.log.len() > 1 && p.log[0].0 < heard {
+            p.log.pop_front();
+        }
+        p.log.front().and_then(|(_, position)| position.clone())
+    }
+
+    fn read(&mut self, into: &mut Vec<f32>) {
+        let mut p = self.0.borrow_mut();
+        let ahead = (p.rendered - p.heard.min(p.rendered)) as usize;
+        let ready = p.unheard.len().saturating_sub(ahead);
+        into.extend(p.unheard.drain(..ready));
+    }
+}
+
+struct Page {
+    app: App,
+    player: Rc<RefCell<Player>>,
+    buffer: Buffer,
+    /// Character, foreground with the bold flag, background
+    cells: Vec<[u32; 3]>,
+    samples: Vec<f32>,
+    text: Vec<u8>,
+}
+
+thread_local! {
+    static PAGE: RefCell<Option<Page>> = const { RefCell::new(None) };
+}
+
+fn with<T>(f: impl FnOnce(&mut Page) -> T) -> T {
+    PAGE.with_borrow_mut(|page| f(page.as_mut().expect("start comes first")))
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn start(rate: f32, seed: u32) {
+    let mut app = App::new(Song::default(), seed);
+    let engine = Engine::new(rate as f64, app.song);
+    let player = Player { engine, log: VecDeque::new(), unheard: VecDeque::new(), rendered: 0, heard: 0 };
+    let player = Rc::new(RefCell::new(player));
+    app.connect(Box::new(Speakers(player.clone())));
+    let page = Page { app, player, buffer: Buffer::default(), cells: vec![], samples: vec![], text: vec![] };
+    PAGE.set(Some(page));
+}
+
+/// Draws a frame of `width` by `height` cells. `heard` counts the samples that left the speakers.
+#[unsafe(no_mangle)]
+extern "C" fn draw(width: u16, height: u16, ms: f64, heard: f64) -> *const [u32; 3] {
+    with(|p| {
+        p.player.borrow_mut().heard = heard as u64;
+        p.app.sync(Duration::from_secs_f64(ms / 1000.0));
+        p.buffer.resize(Rect::new(0, 0, width, height));
+        p.buffer.reset();
+        rack::draw(&mut p.app, &mut p.buffer);
+        let rgb = |c: Color| match c {
+            Color::Rgb(r, g, b) => (r as u32) << 16 | (g as u32) << 8 | b as u32,
+            _ => 0,
+        };
+        p.cells.clear();
+        p.cells.extend(p.buffer.content.iter().map(|c| {
+            let bold = if c.modifier.contains(Modifier::BOLD) { BOLD } else { 0 };
+            [c.symbol().chars().next().map_or(32, u32::from), rgb(c.fg) | bold, rgb(c.bg)]
+        }));
+        p.cells.as_ptr()
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn render(count: usize) -> *const f32 {
+    with(|p| {
+        p.samples.resize(count, 0.0);
+        p.player.borrow_mut().render(&mut p.samples);
+        p.samples.as_ptr()
+    })
+}
+
+/// A character, or one of the numbers the page uses for keys without one.
+#[unsafe(no_mangle)]
+extern "C" fn key(code: u32) {
+    let key = match code {
+        1 => Key::Left,
+        2 => Key::Right,
+        3 => Key::Up,
+        4 => Key::Down,
+        5 => Key::ShiftLeft,
+        6 => Key::ShiftRight,
+        7 => Key::ShiftUp,
+        8 => Key::ShiftDown,
+        9 => Key::Enter,
+        10 => Key::Backspace,
+        11 => Key::Tab,
+        12 => Key::BackTab,
+        13 => Key::Esc,
+        // There is nothing to quit to
+        code => match char::from_u32(code) {
+            Some('q') | None => return,
+            Some(c) => Key::Char(c),
+        },
+    };
+    with(|p| p.app.key(key));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn pointer(kind: u32, x: u16, y: u16) {
+    let kind = match kind {
+        0 => Pointer::Down,
+        1 => Pointer::Drag,
+        2 => Pointer::Up,
+        3 => Pointer::Wheel(1),
+        _ => Pointer::Wheel(-1),
+    };
+    with(|p| p.app.pointer(kind, x, y));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn is_running() -> bool {
+    with(|p| p.app.playback.running)
+}
+
+/// Room for a text of `len` bytes, for [`restore`].
+#[unsafe(no_mangle)]
+extern "C" fn text(len: usize) -> *const u8 {
+    with(|p| {
+        p.text = vec![0; len];
+        p.text.as_ptr()
+    })
+}
+
+/// Loads the session that was written to [`text`]. A broken one is ignored.
+#[unsafe(no_mangle)]
+extern "C" fn restore() -> bool {
+    with(|p| {
+        let text = std::mem::take(&mut p.text);
+        String::from_utf8(text).is_ok_and(|text| p.app.restore(&text).is_ok())
+    })
+}
+
+/// Puts the session into [`text`] and returns its length.
+#[unsafe(no_mangle)]
+extern "C" fn save() -> usize {
+    with(|p| {
+        p.text = p.app.session().into_bytes();
+        p.text.len()
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn saved() -> *const u8 {
+    with(|p| p.text.as_ptr())
+}

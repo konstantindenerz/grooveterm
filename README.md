@@ -47,6 +47,8 @@ Saved on quit to `~/.config/303-clone/session.toml`. Patterns are plain text:
 - `crates/panelkit`: knobs, switches, keys and displays as ratatui widgets, knows nothing of music
 - `crates/rack`: both machines, sequencer, sound and panels, without terminal or sound card
 - `src`: the terminal program
+- `crates/web`: the same machines in a browser page. `crates/web/build.sh` writes it to `target/web`,
+  it needs the `wasm32-unknown-unknown` target
 - `docs`: requirements and decision records
 
 ## Sound
