@@ -104,7 +104,7 @@ pub static EVERYWHERE: &[Binding] = &[
     bind("D", "dark mode", &[(Char('D'), DarkMode)]),
     bind("b", "303 or smiley", &[(Char('b'), ToggleEmblem)]),
     bind("?", "help", &[(Char('?'), OpenHelp)]),
-    bind("q", "quit and save", &[(Char('q'), Quit)]),
+    bind("q", "quit and save, twice while running", &[(Char('q'), Quit)]),
 ];
 
 /// Also work while the letters play, so a hand on them never has to leave a mode first.

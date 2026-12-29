@@ -20,6 +20,18 @@ struct Hit {
     t: f64,
     gain: f64,
     phase: f64,
+    last: f64,
+    /// What was left of the hit before. It fades, since cutting it off would click
+    rest: f64,
+}
+
+impl Hit {
+    fn ring(&mut self, hz: f64, seconds: f64, rate: f64) -> f64 {
+        self.phase += hz / rate;
+        self.last = sine(self.phase) * fall(self.t, seconds) + self.rest;
+        self.rest *= fall(1.0 / rate, 0.002);
+        self.last
+    }
 }
 
 pub struct Drums {
@@ -134,7 +146,7 @@ impl Drums {
             mix: Mix::default(),
             mix_target: Mix::default(),
             smooth: one_pole(20.0, rate),
-            hits: [Hit { t: 9.0, gain: 0.0, phase: 0.0 }; 9],
+            hits: [Hit { t: 9.0, gain: 0.0, phase: 0.0, last: 0.0, rest: 0.0 }; 9],
             metal: [0.0; 6],
             choke: 1.0,
             kick_knock: Filter::new(192.0, 3.5, rate),
@@ -175,7 +187,9 @@ impl Drums {
 
     pub fn hit(&mut self, voice: usize, accent: bool) {
         let gain = if accent { self.c.accent } else { 0.8 };
-        self.hits[voice] = Hit { t: 0.0, gain, phase: 0.0 };
+        let before = self.hits[voice];
+        let rest = before.last * before.gain / gain;
+        self.hits[voice] = Hit { t: 0.0, gain, phase: 0.0, last: rest, rest };
         if voice == OH {
             self.choke = 1.0;
         }
@@ -201,9 +215,9 @@ impl Drums {
         if h.t >= 1.5 {
             return 0.0;
         }
-        h.phase += self.c.bd_hz * (1.0 + 0.55 * fall(h.t, 0.007)) / self.rate;
+        let hz = self.c.bd_hz * (1.0 + 0.55 * fall(h.t, 0.007));
         let pulse = 1.1 * fall(h.t, 0.0016);
-        let body = sine(h.phase) * fall(h.t, self.c.bd_decay);
+        let body = h.ring(hz, self.c.bd_decay, self.rate);
         let knock = self.kick_knock.band(body + pulse);
         self.mix.levels[0] * h.gain * (body + 0.25 * pulse + 1.6 * knock)
     }
@@ -227,9 +241,9 @@ impl Drums {
         for (voice, hz, seconds) in [(LT, 150.0, 0.113), (HT, 300.0, 0.083)] {
             let h = &mut self.hits[voice];
             if h.t < 1.2 {
-                h.phase += hz * self.c.tom_ratio * (1.0 + 0.22 * fall(h.t, 0.01)) / self.rate;
+                let hz = hz * self.c.tom_ratio * (1.0 + 0.22 * fall(h.t, 0.01));
                 let knock = if h.t < 0.0015 { 0.5 } else { 0.0 };
-                y += h.gain * (sine(h.phase) * fall(h.t, seconds) + knock);
+                y += h.gain * (h.ring(hz, seconds, self.rate) + knock);
             }
         }
         0.8 * self.mix.levels[2] * self.tom_lp.low(y)

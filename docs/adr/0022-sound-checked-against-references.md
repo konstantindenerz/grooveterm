@@ -30,6 +30,21 @@ Some of the results, in the order before, after, Open303:
 
 The slide stays longer on purpose, the Devil Fish manual gives 60 ms.
 
+A second review from the same point of view measured the result again. These changes followed:
+
+- Knob positions count from the first sample of a struck note. Before, a step after a CUTOFF lock
+  started with a click. Slides and ties still glide.
+- Above 3 kHz the feedback of the filter is reduced step by step. With CUTOFF wide open the whistle
+  above 10 kHz is about 8 dB quieter, and the range from 1 to 5 kHz stays within 0.5 dB.
+- Slides move the pitch instead of the frequency, so up and down take the same way.
+- A bass drum or tom that is hit again fades its old tail in 2 ms instead of cutting it off.
+- The sum is 2.5 dB quieter before it is rounded off. With the start values 0.14 % of the samples
+  reach that range instead of 0.83 %.
+
+Left open until there are recordings of real machines: the drop in level when RESO is turned up,
+how much the plain position of ACC SWEEP may chirp, the range of DRIVE and FILTER FM, and the top end
+of the snare.
+
 ## Alternatives considered
 
 - **Use Open303 as the engine**: proven, but it has no Devil Fish mods and models accents in a row

@@ -35,7 +35,7 @@ program. The state is that of the start of the rework into a workspace.
 | R28 | Plan and build the remaining steps: sound fixes, pattern length, MIDI, live controls | done, MIDI not tested with real devices | [2](adr/0002-sound-model-and-licences.md), [3](adr/0003-ladder-filter-and-envelopes.md), [19](adr/0019-pattern-length-triplets-and-locks.md), [20](adr/0020-midi.md), [21](adr/0021-live-controls.md) |
 | R29 | Always see new features in the web preview | done | [16](adr/0016-preview-runs-the-same-code.md) |
 | R30 | Suggestions for a name | five suggested, not chosen yet | |
-| R31 | Run on a uConsole | runs, look and sound on the device still to be judged by a person | [18](adr/0018-uconsole-optional.md) |
+| R31 | Run on a uConsole | done, runs on the built-in display | [18](adr/0018-uconsole-optional.md) |
 | R32 | Leave the uConsole out if it does not work | rule for R31 | [18](adr/0018-uconsole-optional.md) |
 | R33 | Describe all requirements and decisions in records | done with this file | [index](adr/README.md) |
 | R34 | The sound has to be realistic, because people will criticise that first | checked against Open303 and published 606 values, not against real machines | [22](adr/0022-sound-checked-against-references.md) |

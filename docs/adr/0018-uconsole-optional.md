@@ -1,6 +1,6 @@
 # 18. The uConsole is an optional target
 
-Status: Accepted, short test passed
+Status: Accepted, works on the device
 Date: 2026-12-29
 
 ## Context
@@ -33,4 +33,5 @@ in a terminal of 142x36 characters and with the volume at zero:
 - The running program takes 36 % of one core and 10 MB. The sound alone takes about 9 %.
 - No code for this device was needed.
 
-Not checked: how it looks on the small display, how it sounds, and a longer run.
+Afterwards it ran full screen on the built-in display with 142x36 characters and was found to work
+well there. A longer run was not measured.

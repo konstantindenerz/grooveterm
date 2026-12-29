@@ -195,6 +195,9 @@ impl Bass {
         if slide {
             return;
         }
+        // Locks count from the first sample. The note starts silent, so nothing clicks
+        let volume = self.knobs.now.volume;
+        self.knobs.now = Settings { volume, ..self.knobs.target };
         self.freq = freq;
         self.env = 1.0;
         self.amp = 1.0;
@@ -224,7 +227,8 @@ impl Bass {
         let c = &self.c;
         let k = &self.knobs.now;
         if self.sliding {
-            self.freq += (self.target - self.freq) * c.glide;
+            // The capacitor sits on the pitch voltage, so up and down take the same way
+            self.freq *= (self.target / self.freq).powf(c.glide);
         }
         let d = self.freq / self.rate;
         self.phase = (self.phase + d).fract();
@@ -238,7 +242,9 @@ impl Bass {
 
         let fm = 1.0 + (k.fm * self.out).max(-0.9);
         let cutoff = (cutoff * fm).clamp(20.0, 18000_f64.min(0.45 * self.rate));
-        let filtered = self.ladder.run(wave, cutoff, k.reso * FULL_FEEDBACK) * k.makeup * (1.0 + k.reso);
+        // Wide open it would only whistle above everything else
+        let reso = k.reso.min(1.1 - 0.08 * ((cutoff - 3000.0) / 7000.0).clamp(0.0, 1.0));
+        let filtered = self.ladder.run(wave, cutoff, reso * FULL_FEEDBACK) * k.makeup * (1.0 + k.reso);
         let filtered = self.coupling[1].run(filtered);
 
         self.punch += (accent - self.punch) * c.punch_rise;
@@ -488,12 +494,12 @@ mod tests {
 
     #[test]
     fn slide_takes_about_sixty_milliseconds_for_any_interval() {
-        for ratio in [1.5, 2.0, 4.0] {
+        for ratio in [0.5_f64, 1.5, 2.0, 4.0] {
             let mut b = bass(&[(SLIDE, 0)]);
             b.note_on(65.4, 0, false, false);
             b.note_on(65.4 * ratio, 0, false, true);
             play(&mut b, (0.06 * RATE) as usize);
-            let done = (b.freq / 65.4 - 1.0) / (ratio - 1.0);
+            let done = (b.freq / 65.4).log2() / ratio.log2();
             assert!((0.88..0.97).contains(&done), "{done}");
         }
     }
@@ -512,6 +518,24 @@ mod tests {
             last = b.knobs.now.base;
         }
         assert!((last - b.knobs.target.base).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_locked_knob_does_not_bleed_into_the_next_note() {
+        let start = |before: i32| {
+            let mut b = bass(&[(CUTOFF, before)]);
+            b.note_on(65.4, 0, false, false);
+            play(&mut b, STEP);
+            b.note_off();
+            play(&mut b, STEP);
+            let mut knobs = start_values();
+            knobs[CUTOFF] = 5;
+            b.set(&knobs);
+            b.note_on(65.4, 0, false, false);
+            play(&mut b, 240).windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f64::max)
+        };
+        // It would be ten times as much. The rest is the filter ringing down
+        assert!(start(95) < 0.02, "{} {}", start(95), start(5));
     }
 
     #[test]

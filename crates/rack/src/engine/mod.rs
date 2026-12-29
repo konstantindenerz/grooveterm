@@ -53,6 +53,8 @@ pub enum Msg {
     },
 }
 
+/// Keeps kick and accents at the start values below the knee most of the time
+const HEADROOM: f64 = 0.75;
 /// In beats, far less than a sample
 const ROUNDING: f64 = 1e-7;
 
@@ -248,7 +250,7 @@ impl Engine {
             self.gain[m] += (target - self.gain[m]) * 0.004;
             y += sound * self.gain[m];
         }
-        soft_knee(y) as f32
+        soft_knee(y * HEADROOM) as f32
     }
 
     fn timing(&self, machine: Machine) -> Timing {

@@ -522,3 +522,12 @@ fn the_cursor_stays_inside_a_shorter_pattern() {
     app.run(Command::LoadSlot(1));
     assert_eq!(app.deck().step, 3);
 }
+
+#[test]
+fn one_wrong_key_does_not_end_the_set() {
+    let mut app = app();
+    press(&mut app, " qzq");
+    assert!(!app.quit);
+    press(&mut app, "q");
+    assert!(app.quit);
+}

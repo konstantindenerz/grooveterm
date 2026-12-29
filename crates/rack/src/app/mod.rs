@@ -153,6 +153,8 @@ pub struct App {
     pub pinned: Option<usize>,
     pub message: String,
     pub quit: bool,
+    /// The last key was a q that only warned
+    quit_asked: bool,
     pub hits: HitMap<Command>,
     pub playback: Playback,
     /// Focused section of each machine
@@ -185,6 +187,7 @@ impl App {
             pinned: Some(RESO),
             message: "Ready. Space runs the pattern.".into(),
             quit: false,
+            quit_asked: false,
             hits: HitMap::default(),
             playback: Playback::default(),
             sections: [Section::Sound, Section::Steps],
@@ -250,6 +253,7 @@ impl App {
 
     pub fn run(&mut self, command: Command) {
         self.carry_out(command);
+        self.quit_asked &= matches!(command, Command::Quit);
         self.settle();
     }
 
@@ -270,6 +274,10 @@ impl App {
             Redo => self.step_back(true),
             Nudge(control, by) => self.turn(control, by),
             AccentAll => self.accent_all(),
+            Quit if self.playback.running && !self.quit_asked => {
+                self.quit_asked = true;
+                self.message = "Still running. q again quits.".into();
+            }
             Quit => self.quit = true,
 
             Mute(voice) => {
