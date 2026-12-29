@@ -214,6 +214,46 @@ fn one_pole(hz: f64, rate: f64) -> f64 {
     1.0 - (-std::f64::consts::TAU * hz / rate).exp()
 }
 
+/// Halves the sample rate and removes what would fold back.
+struct HalfBand {
+    /// Every other tap is zero, the rest is symmetrical
+    taps: [f64; Self::PAIRS],
+    past: [f64; Self::LEN],
+    at: usize,
+}
+
+impl HalfBand {
+    const PAIRS: usize = 8;
+    const LEN: usize = 4 * Self::PAIRS;
+
+    fn new() -> Self {
+        use std::f64::consts::PI;
+        let mut taps = std::array::from_fn(|i| {
+            let n = (2 * i + 1) as f64;
+            let window = 0.42 + 0.5 * (PI * n / 16.0).cos() + 0.08 * (PI * n / 8.0).cos();
+            (PI * n / 2.0).sin() / (PI * n) * window
+        });
+        let sum: f64 = taps.iter().sum();
+        taps = taps.map(|t| t * 0.25 / sum);
+        HalfBand { taps, past: [0.0; Self::LEN], at: 0 }
+    }
+
+    fn run(&mut self, pair: [f64; 2]) -> f64 {
+        for x in pair {
+            self.past[self.at] = x;
+            self.at = (self.at + 1) % Self::LEN;
+        }
+        let ago = |n: usize| self.past[(self.at + Self::LEN - 1 - n) % Self::LEN];
+        let middle = 2 * Self::PAIRS - 1;
+        let sides = self
+            .taps
+            .iter()
+            .enumerate()
+            .map(|(i, t)| t * (ago(middle - 2 * i - 1) + ago(middle + 2 * i + 1)));
+        0.5 * ago(middle) + sides.sum::<f64>()
+    }
+}
+
 /// Xorshift, white between -1 and 1.
 struct Noise(u32);
 
@@ -237,6 +277,22 @@ mod tests {
     use crate::song::{Chain, parse_bass};
 
     const RATE: f64 = 48000.0;
+
+    pub fn rms(x: &[f64]) -> f64 {
+        (x.iter().map(|y| y * y).sum::<f64>() / x.len() as f64).sqrt()
+    }
+
+    /// Amplitude at one frequency.
+    pub fn level(x: &[f64], hz: f64, rate: f64) -> f64 {
+        let (mut re, mut im) = (0.0, 0.0);
+        for (i, y) in x.iter().enumerate() {
+            let window = 1.0 - (std::f64::consts::TAU * i as f64 / x.len() as f64).cos();
+            let (sin, cos) = (std::f64::consts::TAU * hz * i as f64 / rate).sin_cos();
+            re += y * window * cos;
+            im += y * window * sin;
+        }
+        2.0 * f64::hypot(re, im) / x.len() as f64
+    }
 
     fn running(song: Song) -> Engine {
         let mut e = Engine::new(RATE, song);
