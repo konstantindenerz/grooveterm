@@ -294,6 +294,19 @@ mod tests {
         2.0 * f64::hypot(re, im) / x.len() as f64
     }
 
+    #[test]
+    fn machines_are_about_equally_loud() {
+        let only = |machine: Machine| {
+            let mut song = Song::default();
+            song.machine_muted[machine.other() as usize] = true;
+            let mut e = running(song);
+            let sound: Vec<f64> = (0..RATE as usize * 4).map(|_| e.tick() as f64).collect();
+            rms(&sound)
+        };
+        let apart = 20.0 * (only(Machine::Drums) / only(Machine::Bass)).log10();
+        assert!((0.0..4.0).contains(&apart), "drums are {apart} dB louder");
+    }
+
     fn running(song: Song) -> Engine {
         let mut e = Engine::new(RATE, song);
         e.handle(Msg::Run([0, 0]));

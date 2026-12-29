@@ -172,7 +172,7 @@ pub static CONTROLS: [Control; COUNT] = [
     knob("filter_fm", "FILTER FM", Mods, 0, "Output shakes the filter. Rough at the top"),
     switch("sub_osc", "SUB OSC", Select, 0, &["0", "LO", "MD", "HI"], "Adds a square three, two or one octave down"),
     switch("sweep_speed", "SWEEP SPD", Shape, 1, &["SLO", "NRM", "FST"], "How fast an accent opens the filter"),
-    switch("accent_sweep", "ACC SWEEP", Shape, 1, &["0", "1", "2"], "Extra filter rise on accents. Accents in a row climb"),
+    switch("accent_sweep", "ACC SWEEP", Shape, 1, &["0", "1", "2"], "Accents lift the filter and climb in a row. 0 is off, 2 has less whistle"),
     switch("muffler", "MUFFLER", Shape, 0, &["0", "1", "2"], "Soft clipping after the amp"),
     Control { min: 40, max: 240, ..knob("tempo", "TEMPO", Clock, 128, "Beats per minute") },
     Control { max: 60, ..knob("shuffle", "SHUFFLE", Clock, 12, "Delays every second step") },

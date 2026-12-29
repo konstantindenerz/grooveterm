@@ -6,7 +6,7 @@ Parts of the sound engine are based on the projects below. Both use the MIT Lice
 
 https://github.com/RobinSchmidt/Open303
 
-Used in `src/engine/bass.rs`: the structure of the diode ladder with a high pass in its feedback
+Used in `crates/rack/src/engine/bass.rs`: the structure of the diode ladder with a high pass in its feedback
 path, the shape of the square wave, the resonance curve, and how far the envelope pulls the resting
 cutoff down.
 
@@ -35,7 +35,7 @@ THE SOFTWARE.
 
 https://github.com/joshjetson/phosphor
 
-Used in `src/engine/drums.rs`: frequencies, filters and decay times of the TR-606 voices, which
+Used in `crates/rack/src/engine/drums.rs`: frequencies, filters and decay times of the TR-606 voices, which
 that project worked out from the service notes.
 
 MIT License
