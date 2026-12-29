@@ -1,0 +1,57 @@
+use super::{App, Command};
+use crate::controls::CONTROLS;
+
+/// Mouse, with positions in cells.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Pointer {
+    Down,
+    Drag,
+    Up,
+    /// Up is positive
+    Wheel(i32),
+}
+
+pub struct Drag {
+    control: usize,
+    x: u16,
+    y: u16,
+    value: i32,
+    moved: bool,
+}
+
+impl App {
+    pub fn pointer(&mut self, kind: Pointer, x: u16, y: u16) {
+        let hit = self.hits.at(x, y);
+        match (kind, hit) {
+            (Pointer::Down, Some((_, command))) => {
+                self.message.clear();
+                self.run(command);
+                if let Command::Grab(control) = command {
+                    self.drag = Some(Drag { control, x, y, value: self.song.knobs[control], moved: false });
+                }
+            }
+            (Pointer::Drag, _) => {
+                let Some(d) = &mut self.drag else { return };
+                let k = &CONTROLS[d.control];
+                // Up and down for the range, sideways for single steps
+                let coarse = (d.y as i32 - y as i32) * (k.max - k.min) / 16;
+                let fine = x as i32 - d.x as i32;
+                d.moved |= coarse != 0 || fine != 0;
+                let (control, value) = (d.control, d.value + coarse + fine);
+                self.set_control(control, value);
+            }
+            (Pointer::Up, _) => {
+                let clicked = self.drag.take().filter(|d| !d.moved);
+                if let (Some(d), Some((area, _))) = (clicked, hit) {
+                    let right = x >= area.x + area.width / 2;
+                    self.turn(d.control, if right { 5 } else { -5 });
+                }
+            }
+            (Pointer::Wheel(by), Some((_, Command::Grab(control)))) => {
+                self.select(control);
+                self.turn(control, by);
+            }
+            _ => {}
+        }
+    }
+}

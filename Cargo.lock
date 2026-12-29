@@ -177,10 +177,10 @@ name = "clone303"
 version = "0.1.0"
 dependencies = [
  "cpal",
+ "panelkit",
+ "rack",
  "ratatui",
  "rtrb",
- "serde",
- "toml",
 ]
 
 [[package]]
@@ -1097,6 +1097,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "panelkit"
+version = "0.1.0"
+dependencies = [
+ "ratatui-core",
+ "serde",
+]
+
+[[package]]
 name = "parking_lot"
 version = "0.12.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1296,6 +1304,16 @@ name = "r-efi"
 version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
+
+[[package]]
+name = "rack"
+version = "0.1.0"
+dependencies = [
+ "panelkit",
+ "ratatui-core",
+ "serde",
+ "toml",
+]
 
 [[package]]
 name = "rand"

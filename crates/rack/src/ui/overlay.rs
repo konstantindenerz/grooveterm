@@ -1,0 +1,139 @@
+//! Key bar, help and theme picker. All texts about keys come from the key tables.
+
+use super::Panel;
+use crate::app::{Command, Mode};
+use crate::controls::{CONTROLS, Machine};
+use crate::keymap::{Binding, Context, EVERYWHERE, bindings};
+use crate::skin::Emblem;
+use crate::song::VOICES;
+use panelkit::layout::{center, columns, inset, row};
+use panelkit::{Choices, GREY, Ink, Look, Paint, Popup, WHITE};
+use ratatui_core::layout::Rect;
+
+fn key_bar(bindings: &[Binding], width: usize) -> String {
+    let mut bar = String::new();
+    for b in bindings.iter().filter(|b| !b.label.is_empty()) {
+        let entry = format!("{}{} {}", if bar.is_empty() { "" } else { "  " }, b.label, b.does);
+        if bar.chars().count() + entry.chars().count() > width {
+            break;
+        }
+        bar += &entry;
+    }
+    bar
+}
+
+impl Panel<'_> {
+    /// Two lines at the bottom: what is selected and which keys work here.
+    pub fn status(&mut self, area: Rect) {
+        let [upper, lower] = [row(area, 0), row(area, 1)].map(|r| inset(r, 2, 2));
+        let message = &self.app.message;
+        let end = match self.selection() {
+            Some((title, info)) => {
+                self.buf.text(upper.x, upper.y, &title, Ink::new(self.theme.trace()).bold());
+                let x = upper.x + title.len() as u16 + 2;
+                self.buf.text(x, upper.y, &info, Ink::new(WHITE));
+                x + info.len() as u16 + 2
+            }
+            None => upper.x,
+        };
+        let len = message.chars().count() as u16;
+        // On small screens a message is worth more than the description
+        let x = upper.right().saturating_sub(len).max(upper.x);
+        if !message.is_empty() {
+            let from = if x < end { x.saturating_sub(2).max(upper.x) } else { x };
+            self.buf.wash(Rect { x: from, width: area.right() - from, ..upper }, panelkit::BLACK);
+            self.buf.text(x, upper.y, message, Ink::new(GREY));
+        }
+
+        let context = self.app.context();
+        let hint = match context {
+            Context::Piano | Context::Pads | Context::Jump | Context::Themes | Context::Help => "",
+            _ => "f jump  T themes  ? help",
+        };
+        if matches!(context, Context::Themes | Context::Help) {
+            return;
+        }
+        let bar = key_bar(bindings(context), lower.width.saturating_sub(hint.len() as u16 + 2) as usize);
+        self.buf.text(lower.x, lower.y, &bar, Ink::new(WHITE));
+        self.buf.text(lower.right() - hint.len() as u16, lower.y, hint, Ink::new(GREY));
+    }
+
+    fn selection(&self) -> Option<(String, String)> {
+        let app = self.app;
+        if app.context() == Context::DrumSteps {
+            let deck = app.decks[Machine::Drums as usize];
+            let on = app.song.drums[deck.pattern][app.voice] >> deck.step & 1 == 1;
+            let muted = if app.song.voice_muted[app.voice] { ", voice muted" } else { "" };
+            let state = format!("{}{muted}", if on { "on" } else { "off" });
+            return Some((format!("{} {}", VOICES[app.voice].1, deck.step + 1), state));
+        }
+        let i = app.selected_control().filter(|_| app.mode == Mode::Normal)?;
+        let k = &CONTROLS[i];
+        Some((format!("{} {}", k.name, k.show(app.song.knobs[i])), k.info.to_string()))
+    }
+
+    fn popup(&mut self, area: Rect, title: &str, footer: &str) -> Rect {
+        let theme = self.theme;
+        self.put(Popup { theme: &theme, title, footer }, area);
+        self.hits.cover(self.buf.area, Command::Close);
+        Popup::inner(area)
+    }
+
+    pub fn help(&mut self, area: Rect) {
+        let here = self.app.section_context();
+        let height = EVERYWHERE.len() as u16 + 6;
+        let inner = self.popup(center(area, 76, height), "HELP", "Any key closes this.");
+        let [left, right] = columns(inner, [(36, 1), (34, 1)]);
+        self.key_list(left, EVERYWHERE, 8);
+        self.key_list(right, bindings(here), 11);
+        let notes =
+            ["h j k l work like the arrows.", "The mouse drags knobs, sets steps", "and loads patterns."];
+        for (i, line) in notes.into_iter().enumerate() {
+            let y = right.bottom().saturating_sub((notes.len() - i) as u16);
+            self.buf.text(right.x, y, line, Ink::new(GREY));
+        }
+    }
+
+    fn key_list(&mut self, area: Rect, bindings: &[Binding], width: u16) {
+        for (b, line) in bindings.iter().filter(|b| !b.label.is_empty()).zip(area.rows()) {
+            self.buf.text(line.x, line.y, b.label, Ink::new(self.theme.trace()).bold());
+            self.buf.text(line.x + width, line.y, b.does, Ink::new(WHITE));
+        }
+    }
+
+    /// Changes show at once on the panel behind it.
+    pub fn themes(&mut self, area: Rect) {
+        let skin = &self.app.skin;
+        let cases = skin.cases();
+        let height = cases.len().max(Look::ALL.len()) as u16 + 7;
+        let bar = key_bar(bindings(Context::Themes), 60);
+        let width = (bar.chars().count() as u16 + 6).min(area.width);
+        // Leaves the knobs in sight
+        let y = area.bottom().saturating_sub(height + 1);
+        let place = Rect { y, height, ..center(area, width, height) };
+        let inner = self.popup(place, "THEMES", &bar);
+
+        let theme = self.theme;
+        let looks = Look::ALL.map(Look::name);
+        let emblems = Emblem::ALL.map(Emblem::name);
+        let [case, look, emblem] = columns(inner, [(16, 1), (14, 1), (12, 1)]);
+        let lists = [
+            (case, "CASE", &cases[..], skin.choice.case),
+            (look, "LOOK", &looks[..], skin.choice.look as usize),
+            (emblem, "EMBLEM", &emblems[..], skin.emblem() as usize),
+        ];
+        self.hits.add(place, Command::Stay);
+        for (column, title, names, at) in lists {
+            self.put(Choices { theme: &theme, title, names, at }, column);
+            for i in 0..names.len() {
+                let command = match title {
+                    "CASE" => Command::PickCase(i),
+                    "LOOK" => Command::PickLook(i),
+                    _ if i == at => continue,
+                    _ => Command::ToggleEmblem,
+                };
+                self.hits.add(Choices::line(column, i), command);
+            }
+        }
+    }
+}

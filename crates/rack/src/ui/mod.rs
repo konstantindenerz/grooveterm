@@ -1,236 +1,140 @@
+//! Front panels of both machines, from the full screen down to 80x24.
+
+mod background;
 mod bassline;
-pub mod canvas;
+mod compact;
+mod controls;
+mod display;
 mod drumkit;
-mod mini;
-pub mod theme;
-mod widgets;
+mod emblem;
+mod overlay;
+mod tracks;
 
-use crate::app::{App, Mode};
-use crate::controls::{CONTROLS, section};
-use crate::song::{BASS, DRUMS, VOICES};
-use canvas::{Canvas, Ink};
-use ratatui::Frame;
-use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier};
-use theme::*;
+use crate::app::{App, Command, Mode};
+use crate::controls::{Machine, Section};
+use panelkit::layout::{below, row};
+use panelkit::{BLACK, Edge, HitMap, Ink, Led, Paint, Strip, Tag, Theme, WHITE};
+use ratatui_core::buffer::Buffer;
+use ratatui_core::layout::Rect;
+use ratatui_core::widgets::Widget;
 
-const PANEL_W: i32 = 112;
-const MINI_W: i32 = 23;
-const FULL_W: i32 = PANEL_W + 1 + MINI_W;
-const HEIGHT: i32 = 34;
+const PANEL: (u16, u16) = (112, 34);
+const COMPACT: (u16, u16) = (80, 24);
+/// Width of the machine in the background, and the screen width from which it gets more
+const BACKGROUND: u16 = 23;
+const WIDE_BACKGROUND: u16 = 39;
+const WIDE_SCREEN: u16 = 176;
+const STATUS: u16 = 2;
 
-const SECTIONS: [&str; 19] = [
-    "", "SOUND", "MODS", "SELECT", "CLOCK", "SWEEP", "OUT", "STEPS", "PATTERN", "TRACK", //
-    "VOICES", "MODS", "SELECT", "CLOCK", "DIST", "OUT", "STEPS", "PATTERN", "TRACK",
-];
-
-/// Letters shown on the controls in jump mode
-pub const JUMP_KEYS: &str = "abcdefghijklmnopqrstuv";
-
-/// What a click on an area does.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Act {
-    Focus(usize),
-    Select(usize),
-    Knob(usize),
-    Switch(usize, i32),
-    AccentAll,
-    RunStop,
-    WriteMode,
-    Note(i8),
-    Gate(crate::song::Gate),
-    Octave(i8),
-    Accent(usize),
-    Slide(usize),
-    Step(usize),
-    Voice(usize),
-    Hit(usize, usize),
-    Pattern(usize),
-    Link(usize),
-    Swap,
-}
-
-#[derive(Clone, Copy)]
-pub struct Hit {
-    pub area: Rect,
-    pub act: Act,
-}
-
+/// Everything a view needs while it draws.
 struct Panel<'a> {
     app: &'a App,
-    t: Theme,
-    c: Canvas,
-    hits: Vec<Hit>,
+    theme: Theme,
+    buf: &'a mut Buffer,
+    hits: &'a mut HitMap<Command>,
+    /// Where the controls were drawn, for the jump letters
+    controls: Vec<(usize, Rect)>,
+}
+
+/// Fills the buffer and remembers which areas react to the mouse.
+pub fn draw(app: &mut App, buf: &mut Buffer) {
+    let mut hits = HitMap::default();
+    let theme = app.skin.theme();
+    Panel { app, theme, buf, hits: &mut hits, controls: vec![] }.screen();
+    app.hits = hits;
 }
 
 impl Panel<'_> {
-    fn hit(&mut self, x: i32, y: i32, w: i32, h: i32, act: Act) {
-        let area = Rect::new((x + self.c.ox) as u16, (y + self.c.oy) as u16, w as u16, h as u16);
-        self.hits.push(Hit { area, act });
-    }
-
-    /// Two lines at the bottom: what is selected and which keys work here
-    fn status(&mut self) {
-        let app = self.app;
-        let w = self.c.w;
-        self.c.fill(0, HEIGHT - 2, w, 2, BLACK);
-        let bright = if self.t.dark { self.t.led } else { WHITE };
-        let y = HEIGHT - 2;
-        let selected = match app.focus {
-            _ if app.mode != Mode::Normal => None,
-            17 => {
-                let on =
-                    app.song.drums[app.decks[DRUMS].pattern][app.voice] >> app.decks[DRUMS].step & 1 == 1;
-                let muted = if app.song.voice_muted[app.voice] { ", voice muted" } else { "" };
-                let title = format!("{} {}", VOICES[app.voice].1, app.decks[DRUMS].step + 1);
-                Some((title, format!("{}{muted}", if on { "on" } else { "off" })))
+    fn screen(&mut self) {
+        let screen = self.buf.area;
+        self.buf.wash(screen, BLACK);
+        let fits = |(w, h): (u16, u16)| screen.width >= w && screen.height >= h;
+        if !fits(COMPACT) {
+            let (w, h) = COMPACT;
+            let text = format!("needs {w}x{h} characters, this is {}x{}", screen.width, screen.height);
+            self.buf.text(screen.x, screen.y, &text, Ink::new(WHITE));
+            return;
+        }
+        let panels = Rect { height: screen.height - STATUS, ..screen };
+        if fits(PANEL) {
+            let front = self.background(panels);
+            match self.app.machine {
+                Machine::Bass => self.bassline(front),
+                Machine::Drums => self.drumkit(front),
             }
-            f => app.selected_control(f).map(|i| {
-                let k = &CONTROLS[i];
-                let value = app.song.knobs[i];
-                let shown = k.options.get(value as usize).map_or(value.to_string(), |o| o.to_string());
-                (format!("{} {shown}", k.name), k.info.to_string())
-            }),
-        };
-        match selected {
-            Some((title, info)) => {
-                self.c.put(2, y, &title, Ink::new(bright).bold());
-                self.c.put(4 + title.len() as i32, y, &info, Ink::new(WHITE));
-                let room = (w - title.len() as i32 - info.len() as i32 - 9).max(0) as usize;
-                let message: String = app.message.chars().take(room).collect();
-                let len = message.chars().count() as i32;
-                self.c.put(w - 2 - len, y, &message, Ink::new(GREY));
-            }
-            None => self.c.put(2, y, &app.message, Ink::new(GREY)),
+            self.mute_sign(front);
+        } else {
+            self.compact(panels);
         }
-
-        self.c.put(2, y + 1, key_hints(app), Ink::new(WHITE));
-        let other = if app.on_drums() { "0 bassline   ? help" } else { "0 drums   ? help" };
-        self.c.put(w - 2 - other.len() as i32, y + 1, other, Ink::new(GREY));
-    }
-
-    fn jump_letters(&mut self) {
-        let first = if self.app.on_drums() { 11 } else { 1 };
-        let controls = (first..first + 6).flat_map(section);
-        for (i, letter) in controls.zip(JUMP_KEYS.to_uppercase().chars()) {
-            let k = &CONTROLS[*i];
-            let (x, y) = if k.is_switch() {
-                (k.x + k.name.len() as i32, k.y)
-            } else {
-                (k.x + k.width() / 2 - 2, k.y + 2)
-            };
-            self.c.put(x, y, &format!(" {letter} "), Ink::new(BLACK).on(YELLOW).bold());
+        if self.app.mode == Mode::Jump {
+            self.jump_letters();
+        }
+        self.status(below(screen, panels.height));
+        match self.app.mode {
+            Mode::Help => self.help(panels),
+            Mode::Themes(_) => self.themes(panels),
+            _ => {}
         }
     }
 
-    fn help(&mut self) {
-        const LINES: [&str; 17] = [
-            "0   other machine (also H L, Shift+←→)   M mute it",
-            "1-9 section    Tab next      Space run/stop",
-            "f   jump: every control shows a letter",
-            "+ - tempo      z Z undo/redo   A accent every note",
-            "v look         T case   D dark   b smiley or 303",
-            "",
-            "Knobs     ←→ picks, ↑↓ turns, Backspace resets",
-            "Switches  ↑↓ picks, ←→ sets",
-            "Bassline  a accent  s slide  o octave  t tie  i write",
-            "Drums     a accent  m mute  e fill  c clear  i tap",
-            "Pattern   Enter loads, at the bar end if running",
-            "          y copy  p paste  r random",
-            "Track     Enter switches pattern and track mode",
-            "",
-            "h j k l work like the arrows, J K turn by 10",
-            "The mouse drags knobs and sets steps",
-            "q quits",
-        ];
-        let (w, h) = (58, LINES.len() as i32 + 4);
-        let (x, y) = ((self.c.w - w) / 2, (HEIGHT - h) / 2);
-        self.c.fill(x, y, w, h, BLACK);
-        self.c.put(x + 3, y + 1, "HELP", Ink::new(ORANGE).bold());
-        for (i, line) in LINES.iter().enumerate() {
-            self.c.put(x + 3, y + 3 + i as i32, line, Ink::new(WHITE));
+    /// Draws the other machine if there is room and returns what is left for the one in front.
+    /// The bassline stays on the left and the drums on the right.
+    fn background(&mut self, area: Rect) -> Rect {
+        if area.width < PANEL.0 + 1 + BACKGROUND {
+            return area;
         }
-    }
-}
-
-fn key_hints(app: &App) -> &'static str {
-    match (app.mode, app.focus) {
-        (Mode::Jump, _) => "type a letter to jump   Esc cancel",
-        (Mode::Write, f) if f > 10 => {
-            "a bass  s snare  d low tom  f high tom  g cymbal  h clap  j open  k closed   records while running   Esc done"
+        let width = if area.width >= WIDE_SCREEN { WIDE_BACKGROUND } else { BACKGROUND };
+        let mut front = Rect { width: area.width - width - 1, ..area };
+        let mut back = Rect { x: front.right() + 1, width, ..area };
+        if self.app.machine == Machine::Drums {
+            back.x = area.x;
+            front.x = back.right() + 1;
         }
-        (Mode::Write, _) => {
-            "a w s e d f t g y h u j k  play and advance   . rest   Backspace back   Esc done"
-        }
-        (_, 7) => "←→ step  ↑↓ pitch  Enter on/off  a accent  s slide  o octave  t tie  i write  r random",
-        (_, 17) => {
-            "←→ step  ↑↓ voice  Enter on/off  a accent  m mute  e every 4/2/1  c clear  i tap  r random"
-        }
-        (_, f) => match f % 10 {
-            3 | 5 if f != 15 => "↑↓ switch  ←→ position  Backspace reset  f jump",
-            8 => "←→ select  Enter load  y copy  p paste  r random",
-            9 => "←→ slot  ↑↓ pattern  n new  x delete  Enter track mode",
-            _ => "←→ knob  ↑↓ turn  Shift+↑↓ by 10  Backspace reset  f jump",
-        },
-    }
-}
-
-/// Draws the front panels and returns the areas that react to the mouse.
-pub fn draw(frame: &mut Frame, app: &App) -> Vec<Hit> {
-    let area = frame.area();
-    let both = area.width as i32 >= FULL_W;
-    let w = if both { FULL_W } else { PANEL_W };
-    if (area.width as i32) < w || (area.height as i32) < HEIGHT {
-        let text = format!("needs {PANEL_W}x{HEIGHT} characters, this is {}x{}", area.width, area.height);
-        frame.render_widget(text, area);
-        return vec![];
+        self.background_machine(back, self.app.machine.other());
+        self.hits.add(back, Command::Swap);
+        front
     }
 
-    let mut p =
-        Panel { app, t: Theme::new(app.case, app.look), c: Canvas::new(w, HEIGHT, BLACK), hits: vec![] };
-    // Bassline on the left, drums on the right. The one in use gets the room
-    let main_x = if both && app.on_drums() { MINI_W + 1 } else { 0 };
-    p.c.ox = main_x;
-    if app.on_drums() {
-        p.drumkit()
-    } else {
-        p.bassline()
-    }
-    if app.mode == Mode::Jump {
-        p.jump_letters();
-    }
-    if both {
-        p.c.ox = if app.on_drums() { 0 } else { PANEL_W + 1 };
-        p.mini(if app.on_drums() { BASS } else { DRUMS });
-        p.hit(0, 0, MINI_W, HEIGHT - 2, Act::Swap);
-    }
-    p.c.ox = main_x;
-    if app.song.machine_muted[if app.on_drums() { DRUMS } else { BASS }] {
-        p.c.put(105, 14, " MUTE ", Ink::new(WHITE).on(p.t.accent).bold());
-    }
-    p.c.ox = 0;
-    p.status();
-    if app.mode == Mode::Help {
-        p.help();
-    }
-    if app.half_blocks {
-        p.c.without_sextants();
-    }
-
-    let (left, top) = ((area.width - w as u16) / 2, (area.height - HEIGHT as u16) / 2);
-    let buffer = frame.buffer_mut();
-    for (i, cell) in p.c.cells.iter().enumerate() {
-        let (x, y) = (left + (i as i32 % w) as u16, top + (i as i32 / w) as u16);
-        let color = |c: canvas::Rgb| Color::Rgb(c[0].round() as u8, c[1].round() as u8, c[2].round() as u8);
-        let out = &mut buffer[(x, y)];
-        out.set_char(cell.ch).set_fg(color(cell.fg)).set_bg(color(cell.bg));
-        if cell.bold {
-            out.modifier.insert(Modifier::BOLD);
+    fn mute_sign(&mut self, area: Rect) {
+        if self.app.song.machine_muted[self.app.machine as usize] {
+            let ink = Ink::new(WHITE).on(self.theme.accent).bold();
+            self.buf.text(area.right().saturating_sub(8), area.y, " MUTE ", ink);
         }
     }
-    for h in &mut p.hits {
-        h.area.x += left;
-        h.area.y += top;
+
+    // Small parts used by all views
+
+    fn put(&mut self, widget: impl Widget, area: Rect) {
+        widget.render(area, self.buf);
     }
-    p.hits
+
+    fn strip(&mut self, area: Rect) {
+        Strip(&self.theme).render(area, self.buf);
+    }
+
+    fn edge(&mut self, area: Rect) {
+        Edge(&self.theme).render(area, self.buf);
+    }
+
+    fn led(&mut self, x: u16, y: u16, on: bool) {
+        Led(&self.theme, on).render(Rect::new(x, y, 1, 1), self.buf);
+    }
+
+    fn tag(&mut self, area: Rect, section: Section) {
+        let machine = self.app.machine;
+        let name = section.name(machine);
+        let tag = Tag::new(&self.theme, section.digit(), name);
+        tag.selected(self.app.is_focused(machine, section)).render(area, self.buf);
+        let width = Tag::width(name).min(area.width);
+        self.hits.add(Rect { width, ..row(area, 0) }, Command::Section(section as usize));
+    }
+
+    /// Colours of something under the cursor. Without the focus the cursor stays visible.
+    fn cursor(&self, here: bool, focused: bool, plain: Ink) -> Ink {
+        match (here, focused) {
+            (true, true) => Ink::new(WHITE).on(self.theme.accent).bold(),
+            (true, false) => Ink::new(self.theme.hi).on(self.theme.ink).bold(),
+            _ => plain,
+        }
+    }
 }

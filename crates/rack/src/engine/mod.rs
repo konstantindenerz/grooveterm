@@ -3,8 +3,8 @@
 mod bass;
 mod drums;
 
-use crate::controls::{SHUFFLE, TEMPO, TUNE};
-use crate::song::{BASS, DRUMS, Gate, STEPS, Song};
+use crate::controls::{Machine, SHUFFLE, TEMPO, TUNE};
+use crate::song::{Gate, STEPS, Song};
 use bass::Bass;
 use drums::Drums;
 
@@ -16,7 +16,7 @@ pub enum Msg {
     Run([usize; 2]),
     Stop,
     /// Change the pattern of a machine at the end of the bar. `None` takes it back
-    Queue(usize, Option<usize>),
+    Queue(Machine, Option<usize>),
     Audition {
         semitone: i32,
         accent: bool,
@@ -100,7 +100,7 @@ impl Engine {
                 self.gate = None;
                 self.bass.note_off();
             }
-            Msg::Queue(machine, pattern) => self.queued[machine] = pattern,
+            Msg::Queue(machine, pattern) => self.queued[machine as usize] = pattern,
             Msg::Audition { semitone, accent } => {
                 self.bass.note_on(self.pitch(semitone), semitone, accent, false);
                 self.gate = Some(0.16 * self.rate);
@@ -127,10 +127,10 @@ impl Engine {
             }
         }
         let mut y = 0.0;
-        for (machine, sound) in [self.bass.tick(), self.drums.tick()].into_iter().enumerate() {
-            let target = if self.song.machine_muted[machine] { 0.0 } else { 1.0 };
-            self.gain[machine] += (target - self.gain[machine]) * 0.004;
-            y += sound * self.gain[machine];
+        for (m, sound) in [self.bass.tick(), self.drums.tick()].into_iter().enumerate() {
+            let target = if self.song.machine_muted[m] { 0.0 } else { 1.0 };
+            self.gain[m] += (target - self.gain[m]) * 0.004;
+            y += sound * self.gain[m];
         }
         soft_knee(y) as f32
     }
@@ -152,8 +152,9 @@ impl Engine {
     }
 
     fn start_bar(&mut self) {
-        for m in [BASS, DRUMS] {
-            if self.song.in_track_mode(m) {
+        for machine in Machine::ALL {
+            let m = machine as usize;
+            if self.song.in_track_mode(machine) {
                 let chain = self.song.chains[m].as_slice();
                 self.chain_pos[m] = self.chain_pos[m].wrapping_add(1) % chain.len();
                 self.pattern[m] = chain[self.chain_pos[m]] as usize;
@@ -164,7 +165,7 @@ impl Engine {
     }
 
     fn play_bass(&mut self, step: usize, length: f64) {
-        let pattern = &self.song.bass[self.pattern[BASS]];
+        let pattern = &self.song.bass[self.pattern[0]];
         let (now, next) = (pattern[step], pattern[(step + 1) % STEPS]);
         if now.gate == Gate::Rest {
             self.held = false;
@@ -182,7 +183,7 @@ impl Engine {
     }
 
     fn play_drums(&mut self, step: usize) {
-        let pattern = self.song.drums[self.pattern[DRUMS]];
+        let pattern = self.song.drums[self.pattern[1]];
         let on = |v: usize| pattern[v] >> step & 1 == 1 && !self.song.voice_muted[v];
         for v in 1..pattern.len() {
             if !on(v) {
@@ -299,16 +300,16 @@ mod tests {
     fn queued_pattern_waits_for_the_bar() {
         let mut e = running(Song::default());
         e.tick();
-        e.handle(Msg::Queue(BASS, Some(3)));
+        e.handle(Msg::Queue(Machine::Bass, Some(3)));
         while e.step != Some(15) {
             e.tick();
-            assert_eq!(e.pattern[BASS], 0);
+            assert_eq!(e.pattern[0], 0);
         }
         while e.step != Some(0) {
             e.tick();
         }
         assert_eq!(e.pattern, [3, 0]);
-        assert_eq!(e.queued[BASS], None);
+        assert_eq!(e.queued[0], None);
     }
 
     #[test]

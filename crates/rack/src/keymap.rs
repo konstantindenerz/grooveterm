@@ -1,0 +1,286 @@
+//! Which key does what. The key bar and the help are generated from the same tables.
+
+use crate::app::Command::{self, *};
+use crate::controls::{Machine, TEMPO};
+use crate::song::Gate;
+use Key::*;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Key {
+    Char(char),
+    Left,
+    Right,
+    Up,
+    Down,
+    ShiftLeft,
+    ShiftRight,
+    ShiftUp,
+    ShiftDown,
+    Enter,
+    Backspace,
+    Tab,
+    BackTab,
+    Esc,
+}
+
+/// What the keys apply to.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Context {
+    Knobs,
+    Switches,
+    BassSteps,
+    DrumSteps,
+    Patterns,
+    Track,
+    /// Letters play notes
+    Piano,
+    /// Letters play drums
+    Pads,
+    Jump,
+    Themes,
+    Help,
+}
+
+pub struct Binding {
+    /// Empty for keys that need no mention
+    pub label: &'static str,
+    pub does: &'static str,
+    keys: &'static [(Key, Command)],
+}
+
+const fn bind(label: &'static str, does: &'static str, keys: &'static [(Key, Command)]) -> Binding {
+    Binding { label, does, keys }
+}
+
+pub const PIANO: &str = "awsedftgyhujk";
+pub const PADS: &str = "asdfghjk";
+/// Letters shown on the controls in jump mode
+pub const JUMP: &str = "abcdefghijklmnopqrstuvwxyz";
+
+pub static EVERYWHERE: &[Binding] = &[
+    bind("0", "other machine", &[(Char('0'), Swap)]),
+    bind(
+        "H L",
+        "left, right machine",
+        &[
+            (Char('H'), Front(Machine::Bass)),
+            (Char('L'), Front(Machine::Drums)),
+            (ShiftLeft, Front(Machine::Bass)),
+            (ShiftRight, Front(Machine::Drums)),
+        ],
+    ),
+    bind("M", "mute other machine", &[(Char('M'), MuteOther)]),
+    bind(
+        "1-9",
+        "section",
+        &[
+            (Char('1'), Section(0)),
+            (Char('2'), Section(1)),
+            (Char('3'), Section(2)),
+            (Char('4'), Section(3)),
+            (Char('5'), Section(4)),
+            (Char('6'), Section(5)),
+            (Char('7'), Section(6)),
+            (Char('8'), Section(7)),
+            (Char('9'), Section(8)),
+        ],
+    ),
+    bind("Tab", "next section", &[(Tab, NextSection(1)), (BackTab, NextSection(8))]),
+    bind("f", "jump to any control", &[(Char('f'), OpenJump)]),
+    bind("Space", "run, stop", &[(Char(' '), RunStop)]),
+    bind(
+        "+ -",
+        "tempo",
+        &[(Char('+'), Nudge(TEMPO, 1)), (Char('='), Nudge(TEMPO, 1)), (Char('-'), Nudge(TEMPO, -1))],
+    ),
+    bind("i", "play with letter keys", &[(Char('i'), StartWriting)]),
+    bind("z Z", "undo, redo", &[(Char('z'), Undo), (Char('Z'), Redo)]),
+    bind("A", "accent all notes", &[(Char('A'), AccentAll)]),
+    bind("T", "themes", &[(Char('T'), OpenThemes)]),
+    bind("v", "next look", &[(Char('v'), StepLook(1))]),
+    bind("D", "dark mode", &[(Char('D'), DarkMode)]),
+    bind("b", "303 or smiley", &[(Char('b'), ToggleEmblem)]),
+    bind("?", "help", &[(Char('?'), OpenHelp)]),
+    bind("q", "quit and save", &[(Char('q'), Quit)]),
+];
+
+static KNOBS: &[Binding] = &[
+    bind("←→", "knob", &[(Left, Walk(-1)), (Right, Walk(1)), (Char('h'), Walk(-1)), (Char('l'), Walk(1))]),
+    bind("↑↓", "turn", &[(Up, Turn(1)), (Down, Turn(-1)), (Char('k'), Turn(1)), (Char('j'), Turn(-1))]),
+    bind(
+        "Shift+↑↓",
+        "by 10",
+        &[(ShiftUp, Turn(10)), (ShiftDown, Turn(-10)), (Char('K'), Turn(10)), (Char('J'), Turn(-10))],
+    ),
+    bind("Backspace", "reset", &[(Backspace, Reset)]),
+];
+
+static SWITCHES: &[Binding] = &[
+    bind("↑↓", "switch", &[(Up, Walk(-1)), (Down, Walk(1)), (Char('k'), Walk(-1)), (Char('j'), Walk(1))]),
+    bind(
+        "←→",
+        "position",
+        &[(Left, Turn(-1)), (Right, Turn(1)), (Char('h'), Turn(-1)), (Char('l'), Turn(1))],
+    ),
+    bind("Enter", "next position", &[(Enter, Cycle)]),
+    bind("Backspace", "reset", &[(Backspace, Reset)]),
+];
+
+static BASS_STEPS: &[Binding] = &[
+    bind(
+        "←→",
+        "step",
+        &[(Left, MoveStep(-1)), (Right, MoveStep(1)), (Char('h'), MoveStep(-1)), (Char('l'), MoveStep(1))],
+    ),
+    bind("↑↓", "pitch", &[(Up, Pitch(1)), (Down, Pitch(-1)), (Char('k'), Pitch(1)), (Char('j'), Pitch(-1))]),
+    bind("Enter", "on/off", &[(Enter, ToggleNote)]),
+    bind("a", "accent", &[(Char('a'), ToggleAccent)]),
+    bind("s", "slide", &[(Char('s'), ToggleSlide)]),
+    bind("o", "octave", &[(Char('o'), NextOctave)]),
+    bind("t", "tie", &[(Char('t'), SetGate(Gate::Tie))]),
+    bind("x", "rest", &[(Char('x'), SetGate(Gate::Rest))]),
+    bind("r", "random", &[(Char('r'), Randomise)]),
+];
+
+static DRUM_STEPS: &[Binding] = &[
+    bind(
+        "←→",
+        "step",
+        &[(Left, MoveStep(-1)), (Right, MoveStep(1)), (Char('h'), MoveStep(-1)), (Char('l'), MoveStep(1))],
+    ),
+    bind(
+        "↑↓",
+        "voice",
+        &[(Up, MoveVoice(-1)), (Down, MoveVoice(1)), (Char('k'), MoveVoice(-1)), (Char('j'), MoveVoice(1))],
+    ),
+    bind("Enter", "on/off", &[(Enter, ToggleHit)]),
+    bind("a", "accent", &[(Char('a'), ToggleAccent)]),
+    bind("m", "mute", &[(Char('m'), MuteVoice)]),
+    bind("e", "every 4/2/1", &[(Char('e'), FillVoice)]),
+    bind("c", "clear", &[(Char('c'), ClearVoice), (Char('x'), ClearVoice)]),
+    bind("r", "random", &[(Char('r'), Randomise)]),
+];
+
+static PATTERNS: &[Binding] = &[
+    bind(
+        "←→",
+        "select",
+        &[(Left, MoveSlot(-1)), (Right, MoveSlot(1)), (Char('h'), MoveSlot(-1)), (Char('l'), MoveSlot(1))],
+    ),
+    bind("Enter", "load", &[(Enter, Load)]),
+    bind("y", "copy", &[(Char('y'), Copy)]),
+    bind("p", "paste", &[(Char('p'), Paste)]),
+    bind("r", "random", &[(Char('r'), RandomiseSlot)]),
+];
+
+static TRACK: &[Binding] = &[
+    bind(
+        "←→",
+        "slot",
+        &[(Left, MoveLink(-1)), (Right, MoveLink(1)), (Char('h'), MoveLink(-1)), (Char('l'), MoveLink(1))],
+    ),
+    bind(
+        "↑↓",
+        "pattern",
+        &[
+            (Up, ChangeLink(1)),
+            (Down, ChangeLink(-1)),
+            (Char('k'), ChangeLink(1)),
+            (Char('j'), ChangeLink(-1)),
+        ],
+    ),
+    bind("n", "new", &[(Char('n'), InsertLink)]),
+    bind("x", "delete", &[(Char('x'), RemoveLink)]),
+    bind("Enter", "track mode on/off", &[(Enter, ToggleTrackMode)]),
+];
+
+static PIANO_KEYS: &[Binding] = &[
+    bind("a w s e d f t g y h u j k", "play and advance", &[]),
+    bind(".", "rest", &[(Char('.'), WriteRest)]),
+    bind("Backspace", "back", &[(Backspace, MoveStep(-1)), (Left, MoveStep(-1)), (Right, MoveStep(1))]),
+    bind("", "", &[(Char(' '), RunStop), (Char('0'), Swap), (Char('i'), Close)]),
+    bind("Esc", "done", &[(Esc, Close)]),
+];
+
+static PAD_KEYS: &[Binding] = &[
+    bind("a s d f", "BD SD LT HT", &[]),
+    bind("g h j k", "CY CP OH CH", &[]),
+    bind("Space", "run to record", &[(Char(' '), RunStop)]),
+    bind("z", "undo", &[(Char('z'), Undo)]),
+    bind("", "", &[(Char('0'), Swap), (Char('i'), Close)]),
+    bind("Esc", "done", &[(Esc, Close)]),
+];
+
+static JUMP_KEYS: &[Binding] =
+    &[bind("a-z", "letter on the control", &[]), bind("Esc", "cancel", &[(Esc, Close)])];
+
+static THEMES: &[Binding] = &[
+    bind(
+        "↑↓",
+        "case",
+        &[(Up, StepCase(-1)), (Down, StepCase(1)), (Char('k'), StepCase(-1)), (Char('j'), StepCase(1))],
+    ),
+    bind(
+        "←→",
+        "look",
+        &[(Left, StepLook(-1)), (Right, StepLook(1)), (Char('h'), StepLook(-1)), (Char('l'), StepLook(1))],
+    ),
+    bind("b", "emblem", &[(Char('b'), ToggleEmblem)]),
+    bind("Enter", "keep", &[(Enter, Close), (Char('T'), Close), (Char(' '), RunStop)]),
+    bind("Esc", "undo", &[(Esc, CancelThemes), (Char('q'), CancelThemes)]),
+];
+
+pub fn bindings(context: Context) -> &'static [Binding] {
+    match context {
+        Context::Knobs => KNOBS,
+        Context::Switches => SWITCHES,
+        Context::BassSteps => BASS_STEPS,
+        Context::DrumSteps => DRUM_STEPS,
+        Context::Patterns => PATTERNS,
+        Context::Track => TRACK,
+        Context::Piano => PIANO_KEYS,
+        Context::Pads => PAD_KEYS,
+        Context::Jump => JUMP_KEYS,
+        Context::Themes => THEMES,
+        Context::Help => &[],
+    }
+}
+
+pub fn find(context: Context, key: Key) -> Option<Command> {
+    let look_in = |table: &[Binding]| {
+        table.iter().flat_map(|b| b.keys).find(|(k, _)| *k == key).map(|(_, command)| *command)
+    };
+    if let Some(command) = look_in(bindings(context)) {
+        return Some(command);
+    }
+    let letter = |keys: &str| match key {
+        Char(c) => keys.find(c.to_ascii_lowercase()),
+        _ => None,
+    };
+    match context {
+        // Y and Z trade places on German keyboards, both are the same piano key
+        Context::Piano if key == Char('z') => find(context, Char('y')),
+        Context::Piano => letter(PIANO).map(|n| PlayNote(n as i8)),
+        Context::Pads => letter(PADS).map(|n| Tap(n + 1)),
+        Context::Jump => Some(letter(JUMP).map_or(Close, JumpTo)),
+        Context::Help => Some(Close),
+        Context::Themes => None,
+        _ => look_in(EVERYWHERE),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sections_do_not_hide_keys_that_work_everywhere() {
+        use Context::*;
+        for context in [Knobs, Switches, BassSteps, DrumSteps, Patterns, Track] {
+            for (key, _) in bindings(context).iter().flat_map(|b| b.keys) {
+                let taken = EVERYWHERE.iter().flat_map(|b| b.keys).any(|(k, _)| k == key);
+                assert!(!taken, "{key:?} in {context:?}");
+            }
+        }
+    }
+}

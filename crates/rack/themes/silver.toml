@@ -1,0 +1,8 @@
+name = "silver"
+emblem = "303"
+panel = ["#d6d7d2", "#b9bab5"]
+ink = "#191a1c"
+dim = "#55585a"
+key = "#e9eae5"
+cap = ["#f4f4f0", "#8d8f8c"]
+accent = "#c01028"

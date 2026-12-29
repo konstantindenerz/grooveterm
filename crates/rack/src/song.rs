@@ -1,13 +1,10 @@
 //! Patterns, chains and knob positions. Plain data, copied whole to the audio thread.
 
-use crate::controls::{self, DRUM_MODE, Knobs, MODE};
+use crate::controls::{self, DRUM_MODE, Knobs, MODE, Machine};
 
 pub const STEPS: usize = 16;
 pub const PATTERNS: usize = 8;
 pub const MAX_CHAIN: usize = 14;
-
-pub const BASS: usize = 0;
-pub const DRUMS: usize = 1;
 
 /// Drum voices. Row 0 is the accent, the rest make sound.
 pub const VOICES: [(&str, &str); 9] = [
@@ -103,8 +100,8 @@ pub struct Song {
 
 impl Song {
     /// Follows its chain instead of looping one pattern
-    pub fn in_track_mode(&self, machine: usize) -> bool {
-        self.knobs[if machine == BASS { MODE } else { DRUM_MODE }] == 1
+    pub fn in_track_mode(&self, machine: Machine) -> bool {
+        self.knobs[[MODE, DRUM_MODE][machine as usize]] == 1
     }
 }
 

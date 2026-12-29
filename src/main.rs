@@ -1,21 +1,15 @@
-mod app;
 mod audio;
-mod controls;
-mod engine;
-mod song;
-mod store;
-mod ui;
-mod wav;
+mod files;
+mod input;
 
-use app::App;
-use engine::{Engine, Msg};
+use audio::Audio;
+use rack::{App, Song};
 use ratatui::DefaultTerminal;
-use ratatui::crossterm::event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyEventKind};
+use ratatui::crossterm::event::{self, DisableMouseCapture, EnableMouseCapture};
 use ratatui::crossterm::execute;
-use song::Song;
 use std::io;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const USAGE: &str = "\
 Acid bassline and drum machine for the terminal
@@ -27,7 +21,9 @@ usage: 303-clone [options]
   --half-blocks     for terminals without the Unicode 13 block glyphs
   --render FILE     write the session to a WAV file instead of playing
   --bars N          length of the WAV file, 4 if not given
-  --help";
+  --help
+
+Own themes go to ~/.config/303-clone/themes/*.toml";
 
 #[derive(Default)]
 struct Args {
@@ -62,56 +58,57 @@ fn main() -> io::Result<()> {
         eprintln!("{e}\n\n{USAGE}");
         std::process::exit(2);
     });
-    let mut app = App::new(Song::default());
-    let session = args.session.or_else(store::default_path);
+    let seed = SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |t| t.subsec_nanos());
+    let mut app = App::new(Song::default(), seed);
+    let config = files::config_dir();
+    if let Some(dir) = &config {
+        files::load_themes(&mut app, &dir.join("themes"))?;
+    }
+    let session = args.session.or_else(|| Some(config?.join("session.toml")));
     if let Some(path) = &session {
         // Starting over would replace the file on quit, so better stop here
-        store::load(&mut app, path).map_err(|e| io::Error::other(format!("{}: {e}", path.display())))?;
+        files::load_session(&mut app, path)?;
     }
     if let Some(path) = args.render {
-        return wav::write(&path, RENDER_RATE, &render(&app, args.bars.unwrap_or(4)));
+        let samples = app.render(RENDER_RATE, args.bars.unwrap_or(4));
+        return rack::write_wav(&path, RENDER_RATE, &samples);
     }
 
-    app.half_blocks = args.half_blocks;
-    app.connect();
+    match Audio::start(app.song) {
+        Ok(audio) => app.connect(Box::new(audio)),
+        Err(e) => app.message = format!("No sound: {e}"),
+    }
 
     let mut terminal = ratatui::init();
     execute!(io::stdout(), EnableMouseCapture)?;
-    let result = run(&mut terminal, &mut app);
+    let result = run(&mut terminal, &mut app, args.half_blocks);
     let _ = execute!(io::stdout(), DisableMouseCapture);
     ratatui::restore();
     if let Some(path) = &session {
-        store::save(&app, path).map_err(|e| io::Error::other(format!("{}: {e}", path.display())))?;
+        files::save_session(&app, path)?;
     }
     result
 }
 
-fn run(terminal: &mut DefaultTerminal, app: &mut App) -> io::Result<()> {
-    while !app.quit {
-        app.sync();
-        let mut hits = vec![];
-        terminal.draw(|frame| hits = ui::draw(frame, app))?;
-        app.hits = hits;
+const RENDER_RATE: u32 = 48000;
 
-        let mut wait = Duration::from_millis(if app.playing { 25 } else { 100 });
-        while event::poll(wait)? {
-            match event::read()? {
-                Event::Key(e) if e.kind != KeyEventKind::Release => app.key(e),
-                Event::Mouse(e) => app.mouse(e),
-                _ => {}
+fn run(terminal: &mut DefaultTerminal, app: &mut App, half_blocks: bool) -> io::Result<()> {
+    let start = Instant::now();
+    while !app.quit {
+        app.sync(start.elapsed());
+        terminal.draw(|frame| {
+            rack::draw(app, frame.buffer_mut());
+            if half_blocks {
+                panelkit::replace_sextants(frame.buffer_mut());
             }
+        })?;
+
+        let mut wait = Duration::from_millis(if app.playback.running { 25 } else { 100 });
+        while event::poll(wait)? {
+            app.sync(start.elapsed());
+            input::handle(app, event::read()?);
             wait = Duration::ZERO;
         }
     }
     Ok(())
-}
-
-const RENDER_RATE: u32 = 48000;
-
-fn render(app: &App, bars: u32) -> Vec<f32> {
-    let song = app.song;
-    let seconds = bars as f64 * 240.0 / song.knobs[controls::TEMPO] as f64;
-    let mut engine = Engine::new(RENDER_RATE as f64, song);
-    engine.handle(Msg::Run(app.decks.map(|d| d.pattern)));
-    (0..(seconds * RENDER_RATE as f64) as usize).map(|_| engine.tick()).collect()
 }

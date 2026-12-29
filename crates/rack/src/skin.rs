@@ -1,0 +1,155 @@
+use panelkit::{Look, Palette, Theme};
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Emblem {
+    Digits,
+    Smiley,
+}
+
+impl Emblem {
+    pub const ALL: [Emblem; 2] = [Emblem::Digits, Emblem::Smiley];
+
+    pub fn name(self) -> &'static str {
+        ["303", "smiley"][self as usize]
+    }
+
+    pub fn find(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|e| e.name() == name)
+    }
+
+    pub fn other(self) -> Self {
+        if self == Emblem::Digits { Emblem::Smiley } else { Emblem::Digits }
+    }
+}
+
+/// Case, look and emblem. The emblem is remembered for each case.
+pub struct Skin {
+    palettes: Vec<Palette>,
+    pub choice: Choice,
+    last_light: usize,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct Choice {
+    pub case: usize,
+    pub look: Look,
+    pub emblems: Vec<Emblem>,
+}
+
+impl Default for Skin {
+    fn default() -> Self {
+        let mut skin = Skin {
+            palettes: vec![],
+            choice: Choice { case: 0, look: Look::Night, emblems: vec![] },
+            last_light: 0,
+        };
+        for text in [
+            include_str!("../themes/silver.toml"),
+            include_str!("../themes/yellow.toml"),
+            include_str!("../themes/c64.toml"),
+            include_str!("../themes/modded.toml"),
+        ] {
+            skin.add(toml::from_str(text).expect("built in theme"));
+        }
+        skin.pick_case_named("modded");
+        skin
+    }
+}
+
+impl Skin {
+    /// A palette with the name of an existing one replaces it.
+    pub fn add(&mut self, palette: Palette) {
+        let emblem = Emblem::find(&palette.emblem).unwrap_or(Emblem::Digits);
+        match self.palettes.iter().position(|p| p.name == palette.name) {
+            Some(i) => {
+                self.palettes[i] = palette;
+                self.choice.emblems[i] = emblem;
+            }
+            None => {
+                self.palettes.push(palette);
+                self.choice.emblems.push(emblem);
+            }
+        }
+    }
+
+    pub fn theme(&self) -> Theme {
+        Theme::new(&self.palettes[self.choice.case], self.choice.look)
+    }
+
+    pub fn cases(&self) -> Vec<&str> {
+        self.palettes.iter().map(|p| p.name.as_str()).collect()
+    }
+
+    pub fn case_name(&self) -> &str {
+        &self.palettes[self.choice.case].name
+    }
+
+    pub fn emblem(&self) -> Emblem {
+        self.choice.emblems[self.choice.case]
+    }
+
+    pub fn pick_case(&mut self, case: usize) {
+        if case < self.palettes.len() {
+            self.choice.case = case;
+            if !self.palettes[case].dark {
+                self.last_light = case;
+            }
+        }
+    }
+
+    pub fn pick_case_named(&mut self, name: &str) {
+        if let Some(i) = self.palettes.iter().position(|p| p.name == name) {
+            self.pick_case(i);
+        }
+    }
+
+    pub fn step_case(&mut self, by: i32) {
+        self.pick_case((self.choice.case as i32 + by).rem_euclid(self.palettes.len() as i32) as usize);
+    }
+
+    pub fn step_look(&mut self, by: i32) {
+        self.choice.look = Look::ALL[(self.choice.look as i32 + by).rem_euclid(4) as usize];
+    }
+
+    /// Between the first dark case and the light one used last.
+    pub fn toggle_dark(&mut self) {
+        if self.palettes[self.choice.case].dark {
+            self.choice.case = self.last_light;
+        } else if let Some(dark) = self.palettes.iter().position(|p| p.dark) {
+            self.choice.case = dark;
+        }
+    }
+
+    pub fn toggle_emblem(&mut self) {
+        let e = &mut self.choice.emblems[self.choice.case];
+        *e = e.other();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn own_themes_can_replace_built_in_ones() {
+        let mut skin = Skin::default();
+        let count = skin.cases().len();
+        let text = include_str!("../themes/silver.toml");
+        skin.add(toml::from_str(&text.replace("\"303\"", "\"smiley\"")).unwrap());
+        assert_eq!(skin.cases().len(), count);
+        skin.pick_case_named("silver");
+        assert_eq!(skin.emblem(), Emblem::Smiley);
+        skin.add(toml::from_str(&text.replace("silver", "mint")).unwrap());
+        assert_eq!(skin.cases().len(), count + 1);
+    }
+
+    #[test]
+    fn dark_mode_returns_to_the_last_light_case() {
+        let mut skin = Skin::default();
+        skin.pick_case_named("yellow");
+        skin.toggle_dark();
+        assert_eq!(skin.case_name(), "modded");
+        skin.toggle_dark();
+        assert_eq!(skin.case_name(), "yellow");
+    }
+}

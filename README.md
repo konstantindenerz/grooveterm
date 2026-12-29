@@ -6,8 +6,8 @@ the front.
 
     cargo run --release
 
-Needs a terminal with true colour and 112x34 characters. From 136 columns on, the machine in the
-background stays visible. Blocks and badges use the Unicode 13 sextants. If they show up as boxes,
+Needs a terminal with true colour. The panels fill the screen: from 136x34 on with both machines,
+from 112x34 with one, and from 80x24 with lines in place of knobs. Blocks and emblems use the Unicode 13 sextants. If they show up as boxes,
 start with `--half-blocks`.
 
 ## Keys
@@ -22,10 +22,15 @@ start with `--half-blocks`.
 | `i` | play notes or drums with the letter keys |
 | `z` `Z` | undo, redo |
 | `M` | mute the other machine |
-| `v` `T` `D` `b` | look, case, dark mode, badge |
+| `T` | themes, with `v` `D` `b` as short cuts for look, dark mode and emblem |
 | `?` | everything else |
 
 The mouse works too.
+
+## Themes
+
+A case is a TOML file, see `crates/rack/themes` for the built in ones. Copy one to
+`~/.config/303-clone/themes/`, change its name and colours, and it shows up in the picker.
 
 ## Session
 
@@ -36,6 +41,13 @@ Saved on quit to `~/.config/303-clone/session.toml`. Patterns are plain text:
     ~       tie
 
 `--render out.wav --bars 8` writes the session to a file.
+
+## Code
+
+- `crates/panelkit`: knobs, switches, keys and displays as ratatui widgets, knows nothing of music
+- `crates/rack`: both machines, sequencer, sound and panels, without terminal or sound card
+- `src`: the terminal program
+- `docs`: requirements and decision records
 
 ## Sound
 

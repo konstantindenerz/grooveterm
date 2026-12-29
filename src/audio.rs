@@ -1,8 +1,7 @@
 //! Connects the engine to the sound card. Messages go in and samples come out through ring buffers.
 
-use crate::engine::{Engine, Msg};
-use crate::song::Song;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use rack::{Engine, Msg, Position, Song, Sound};
 use rtrb::{Consumer, Producer, RingBuffer};
 use std::error::Error;
 use std::sync::Arc;
@@ -17,13 +16,6 @@ struct Shared {
     pattern: [AtomicUsize; 2],
     queued: [AtomicUsize; 2],
     chain_pos: [AtomicUsize; 2],
-}
-
-pub struct Position {
-    pub step: usize,
-    pub pattern: [usize; 2],
-    pub queued: [Option<usize>; 2],
-    pub chain_pos: [usize; 2],
 }
 
 pub struct Audio {
@@ -66,13 +58,14 @@ impl Audio {
         stream.play()?;
         Ok(Audio { messages, samples, shared, _stream: stream })
     }
+}
 
-    /// False if the queue is full.
-    pub fn send(&mut self, msg: Msg) -> bool {
+impl Sound for Audio {
+    fn send(&mut self, msg: Msg) -> bool {
         self.messages.push(msg).is_ok()
     }
 
-    pub fn position(&self) -> Option<Position> {
+    fn position(&self) -> Option<Position> {
         let s = &self.shared;
         let step = s.step.load(Relaxed);
         (step != NONE).then(|| Position {
@@ -83,7 +76,7 @@ impl Audio {
         })
     }
 
-    pub fn read_samples(&mut self, into: &mut Vec<f32>) {
+    fn read(&mut self, into: &mut Vec<f32>) {
         while let Ok(y) = self.samples.pop() {
             into.push(y);
         }

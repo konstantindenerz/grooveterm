@@ -1,0 +1,14 @@
+# Black case, steel blue print, orange LEDs
+name = "modded"
+emblem = "smiley"
+dark = true
+panel = ["#282a2c", "#1b1c1e"]
+ink = "#86a3bf"
+dim = "#6c87a1"
+key = "#1d1f21"
+cap = ["#74797d", "#303336"]
+accent = "#c4122a"
+led = "#ff5230"
+led_off = "#4a4d50"
+print = ["#6f8ba7", "#121315"]
+button_top = "#8f9498"

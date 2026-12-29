@@ -1,0 +1,10 @@
+[package]
+name = "panelkit"
+version = "0.1.0"
+edition.workspace = true
+description = "Hardware style front panels for ratatui: knobs, switches, keys, displays"
+publish = false
+
+[dependencies]
+ratatui-core = "0.1"
+serde = { version = "1", features = ["derive"] }

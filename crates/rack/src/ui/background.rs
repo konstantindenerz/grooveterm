@@ -1,0 +1,115 @@
+use super::Panel;
+use crate::controls::*;
+use crate::song::{STEPS, VOICES};
+use panelkit::layout::{below, columns, even_rows, inset, row, rows};
+use panelkit::{Ink, Meter, Paint, WHITE};
+use ratatui_core::layout::Rect;
+
+const BASS_METERS: [(&str, usize); 6] = [
+    ("CUT", CUTOFF),
+    ("RES", RESO),
+    ("ENV", ENVELOPE),
+    ("DEC", NORMAL_DECAY),
+    ("ACC", ACCENT),
+    ("VOL", VOLUME),
+];
+const DRUM_METERS: [(&str, usize); 6] = [
+    ("BD", BD_LEVEL),
+    ("SD", SD_LEVEL),
+    ("TOM", TOM_LEVEL),
+    ("CYM", CYMBAL_LEVEL),
+    ("HAT", HAT_LEVEL),
+    ("VOL", DRUM_VOLUME),
+];
+
+impl Panel<'_> {
+    /// Narrow view of the machine in the background. It keeps running and shows what plays.
+    pub fn background_machine(&mut self, area: Rect, machine: Machine) {
+        let t = self.theme;
+        let song = &self.app.song;
+        let muted = song.machine_muted[machine as usize];
+        let [top, fold_1, middle, fold_2, bottom] = rows(area, [(7, 1), (1, 0), (13, 2), (1, 0), (10, 1)]);
+        for strip in [top, middle, bottom] {
+            self.strip(strip);
+        }
+        self.edge(fold_1);
+        self.edge(fold_2);
+
+        self.buf.text(area.x + 1, area.y, " 0 ", Ink::new(t.hi).on(t.ink).bold());
+        self.buf.text(area.x + 5, area.y, &machine.name().to_uppercase(), Ink::new(t.ink).bold());
+        self.emblem(below(top, 1), machine);
+
+        let line = row(middle, 1);
+        let title = if song.in_track_mode(machine) { "TRACK" } else { "PATTERN" };
+        self.buf.text(line.x + 2, line.y, title, Ink::new(t.dim).bold());
+        let number = format!(" {} ", self.app.decks[machine as usize].pattern + 1);
+        self.buf.text(line.x + 10, line.y, &number, Ink::new(t.hi).on(t.ink).bold());
+        if muted {
+            self.buf.text(line.x + 15, line.y, " MUTE ", Ink::new(WHITE).on(t.accent).bold());
+        }
+        let [_, steps, _] = rows(middle, [(3, 0), (9, 1), (1, 0)]);
+        match machine {
+            Machine::Bass => self.small_roll(inset(steps, 3, 3)),
+            Machine::Drums => self.small_grid(inset(steps, 2, 2), muted),
+        }
+
+        let [_, meters, _, keys, _] = rows(bottom, [(1, 0), (6, 1), (1, 0), (1, 0), (1, 0)]);
+        let table = [BASS_METERS, DRUM_METERS][machine as usize];
+        for ((name, i), cell) in table.into_iter().zip(even_rows::<6>(inset(meters, 2, 2))) {
+            let turn = CONTROLS[i].turn(song.knobs[i]);
+            self.put(Meter::new(&t, name, "", turn).faded(muted), cell);
+        }
+        self.buf.text(keys.x + 2, keys.y, "0 open", Ink::new(t.ink).bold());
+        self.buf.text(keys.x + 11, keys.y, if muted { "M unmute" } else { "M mute" }, Ink::new(t.ink));
+    }
+
+    fn small_roll(&mut self, area: Rect) {
+        let t = self.theme;
+        let width = area.width / STEPS as u16 * STEPS as u16;
+        let area = Rect { x: area.x + (area.width - width) / 2, width, ..area };
+        let [roll, accents, slides] = rows(area, [(7, 1), (1, 0), (1, 0)]);
+        let cells = |r| columns(r, [(width / STEPS as u16, 1); STEPS]);
+        self.piano_roll(cells(roll));
+        let pattern = self.app.song.bass[self.app.decks[Machine::Bass as usize].pattern];
+        for (i, step) in pattern.iter().enumerate() {
+            let (accent, slide) = (step.is_note() && step.accent, step.is_note() && step.slide);
+            let (a, s) = (cells(accents)[i], cells(slides)[i]);
+            let ink = Ink::new(if accent { t.emphasis() } else { t.dim });
+            self.buf.text(a.x, a.y, if accent { "●" } else { "·" }, ink);
+            let line = if slide { "━".repeat(s.width as usize) } else { "·".into() };
+            self.buf.text(s.x, s.y, &line, Ink::new(if slide { t.ink } else { t.dim }));
+        }
+    }
+
+    fn small_grid(&mut self, area: Rect, machine_muted: bool) {
+        let t = self.theme;
+        let app = self.app;
+        let pattern = app.song.drums[app.decks[Machine::Drums as usize].pattern];
+        let grid = inset(area, 3, 0);
+        for (v, line) in even_rows::<{ VOICES.len() }>(area).into_iter().enumerate() {
+            let silent = machine_muted || app.song.voice_muted[v];
+            let name = Ink::new(if silent { t.dim } else { t.ink }).bold();
+            self.buf.text(line.x, line.y, VOICES[v].0, name);
+            let line = Rect { x: grid.x, width: grid.width, ..row(line, 0) };
+            for (i, cell) in columns(line, [(1, 1); STEPS]).into_iter().enumerate() {
+                let on = pattern[v] >> i & 1 == 1;
+                let playing = app.playback.step == Some(i);
+                let ink = if !on || silent {
+                    t.dim
+                } else if playing && t.dark {
+                    WHITE
+                } else if playing || pattern[0] >> i & 1 == 1 {
+                    t.emphasis()
+                } else {
+                    t.ink
+                };
+                if playing {
+                    self.buf.wash(cell, t.lo.mix(t.ink, 0.3));
+                } else if i % 4 == 0 {
+                    self.buf.wash(cell, t.slot(0.12, 0.35));
+                }
+                self.buf.text(cell.x, cell.y, if on { "●" } else { "·" }, Ink::new(ink).bold());
+            }
+        }
+    }
+}

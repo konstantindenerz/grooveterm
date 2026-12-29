@@ -1,7 +1,13 @@
+[workspace]
+members = ["crates/panelkit", "crates/rack"]
+
+[workspace.package]
+edition = "2024"
+
 [package]
 name = "clone303"
 version = "0.1.0"
-edition = "2024"
+edition.workspace = true
 description = "Acid bassline and drum machine for the terminal"
 publish = false
 
@@ -11,10 +17,10 @@ path = "src/main.rs"
 
 [dependencies]
 cpal = "0.18"
+panelkit = { path = "crates/panelkit" }
+rack = { path = "crates/rack" }
 ratatui = "0.30"
 rtrb = "0.4"
-serde = { version = "1", features = ["derive"] }
-toml = "1"
 
 [profile.dev]
 opt-level = 2

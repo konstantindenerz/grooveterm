@@ -1,0 +1,9 @@
+name = "yellow"
+emblem = "smiley"
+face = "#fff04a"
+panel = ["#f0c52e", "#d9a514"]
+ink = "#1c1709"
+dim = "#5a4509"
+key = "#f7f0d8"
+cap = ["#fff8dc", "#9a8648"]
+accent = "#b80f22"
