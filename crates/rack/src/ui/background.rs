@@ -3,7 +3,7 @@ use crate::app::Command;
 use crate::controls::*;
 use crate::song::{STEPS, VOICES};
 use panelkit::layout::{below, columns, even_rows, inset, row, rows};
-use panelkit::{Ink, Meter, Paint, WHITE};
+use panelkit::{Ink, Meter, Paint, Rgb, WHITE};
 use ratatui_core::layout::Rect;
 
 const BASS_METERS: [(&str, usize); 6] = [
@@ -143,14 +143,23 @@ impl Panel<'_> {
             let silent = machine_muted || app.song.voice_muted[v];
             let name = Ink::new(if silent { t.dim } else { t.ink }).bold();
             self.buf.text(line.x, line.y, VOICES[v].0, name);
-            if app.song.voice_muted[v] {
-                self.buf.text(line.x + 2, line.y, "M", Ink::new(t.emphasis()).bold());
-            }
             if v > 0 {
                 self.hits.add(Rect { width: 3, ..line }, Command::Mute(v));
             }
+            let sign = line.x + 2;
             let line = Rect { x: grid.x, width: grid.width, ..row(line, 0) };
-            for (i, cell) in columns(line, [(1, 1); STEPS]).into_iter().enumerate().take(steps) {
+            let cells = columns(line, [(1, 1); STEPS]);
+            let band = |i: usize| match i {
+                _ if i >= steps => None,
+                _ if app.playback.step[1] == Some(i) => Some(t.lo.mix(t.ink, 0.3)),
+                _ if i % 4 == 0 => Some(t.slot(0.12, 0.35)),
+                _ => None,
+            };
+            self.bands(&cells, band);
+            if app.song.voice_muted[v] {
+                self.buf.text(sign, line.y, "M", Ink::new(t.emphasis()).bold());
+            }
+            for (i, cell) in cells.into_iter().enumerate().take(steps) {
                 let on = pattern[v] >> i & 1 == 1;
                 let playing = app.playback.step[1] == Some(i);
                 let ink = if !on || silent {
@@ -162,13 +171,30 @@ impl Panel<'_> {
                 } else {
                     t.ink
                 };
-                if playing {
-                    self.buf.wash(cell, t.lo.mix(t.ink, 0.3));
-                } else if i % 4 == 0 {
-                    self.buf.wash(cell, t.slot(0.12, 0.35));
-                }
-                self.buf.text(cell.x, cell.y, if on { "●" } else { "·" }, Ink::new(ink).bold());
+                self.buf.text(
+                    cell.x + (cell.width.max(1) - 1) / 2,
+                    cell.y,
+                    if on { "●" } else { "·" },
+                    Ink::new(ink).bold(),
+                );
             }
+        }
+    }
+
+    /// Colours behind single characters. In cells of two columns the character has no middle to stand
+    /// in, so the colour reaches half a column to either side of it.
+    fn bands(&mut self, cells: &[Rect], color: impl Fn(usize) -> Option<Rgb>) {
+        for (i, cell) in cells.iter().enumerate() {
+            let Some(here) = color(i) else { continue };
+            if cell.width != 2 {
+                self.buf.wash(*cell, here);
+                continue;
+            }
+            self.buf.wash(Rect { width: 1, ..*cell }, here);
+            if i == 0 || color(i - 1).is_none() {
+                self.buf.text(cell.x - 1, cell.y, "▐", Ink::new(here));
+            }
+            self.buf.text(cell.x + 1, cell.y, "▌", Ink::new(here).on(color(i + 1)));
         }
     }
 }
