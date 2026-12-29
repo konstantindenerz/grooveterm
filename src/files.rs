@@ -11,8 +11,12 @@ pub fn config_dir() -> Option<PathBuf> {
     Some(base.join("303-clone"))
 }
 
-fn at(path: &Path, e: impl std::fmt::Display) -> Error {
+pub fn at(path: &Path, e: impl std::fmt::Display) -> Error {
     Error::other(format!("{}: {e}", path.display()))
+}
+
+pub fn read(path: &Path) -> Result<Vec<u8>> {
+    fs::read(path).map_err(|e| at(path, e))
 }
 
 /// A missing file is not an error, it is written on quit.

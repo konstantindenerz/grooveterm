@@ -1,6 +1,6 @@
 # 18. The uConsole is an optional target
 
-Status: Accepted, not tested yet
+Status: Accepted, short test passed
 Date: 2026-12-29
 
 ## Context
@@ -23,3 +23,14 @@ the screen. If not, the target is dropped. No special cases in the code either w
 
 - Nothing else waits for it.
 - The compact view helps there, but is built for small terminals in general.
+
+## Result
+
+Tested on 2026-12-29 on a uConsole (64 bit ARM, 4 cores) with a program built on another computer,
+in a terminal of 142x36 characters and with the volume at zero:
+
+- PipeWire counted no dropouts during the test of a few seconds, with 512 samples per block.
+- The running program takes 36 % of one core and 10 MB. The sound alone takes about 9 %.
+- No code for this device was needed.
+
+Not checked: how it looks on the small display, how it sounds, and a longer run.

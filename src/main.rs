@@ -152,7 +152,7 @@ fn exchange(
             Ok(format!("{slot} now holds pattern {}. The old one is in {}.", n + 1, backup.display()))
         }
         Exchange::ReadFile(path, n) => {
-            put(app, *n, &Memory::parse(&fs::read(path)?)?)?;
+            put(app, *n, &Memory::parse(&files::read(path)?)?)?;
             Ok(format!("Pattern {} now holds {}.", n + 1, path.display()))
         }
         Exchange::WriteFile(n, path) => {
@@ -196,7 +196,7 @@ fn start() -> io::Result<()> {
     }
     if let Some(path) = args.render {
         let samples = app.render(RENDER_RATE, args.bars.unwrap_or(4));
-        return rack::write_wav(&path, RENDER_RATE, &samples);
+        return rack::write_wav(&path, RENDER_RATE, &samples).map_err(|e| files::at(&path, e));
     }
 
     if let Some(job) = args.exchange {
