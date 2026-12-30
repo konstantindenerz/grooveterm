@@ -38,12 +38,17 @@ at(9, ['0', 'i'], 'i', 'writes: a moving knob is recorded step by step')
 sweep(9, .5, times(8, '+ArrowUp').slice(0, 4))
 sweep(9.5, .5, times(5, '+ArrowDown'))
 at(10, ['Escape'], '', 'the recorded move plays from here on')
+// Four themes and four looks, so both end where they started
 at(12, ['T'], 'T', 'picks a theme')
-sweep(12.5, 2, times(4, 'ArrowDown'))
-at(14.5, ['ArrowRight'], '← →', 'picks a look')
-at(15, ['Escape'], '', 'grooveterm, acid bassline and drum machine for your terminal')
-at(16, [' '], '', 'grooveterm, acid bassline and drum machine for your terminal')
-const END = START + 16 * BAR + 1
+sweep(12.5, 2.5, times(4, 'ArrowDown'))
+at(15, [], '← →', 'picks a look')
+sweep(15.25, 1.75, times(4, 'ArrowRight'))
+at(17.25, ['Escape'], '', 'grooveterm, acid bassline and drum machine for your terminal')
+at(18, [' '], '', 'grooveterm, acid bassline and drum machine for your terminal')
+const END = START + 18 * BAR + 1
+
+/* What the panel looks like at the start */
+const SESSION = 'curves = 2\ncase = "silver"\nlook = "night"\n'
 
 /* Runs in the page before its own script and takes over time and sound */
 const takeOver = rate => {
@@ -135,7 +140,7 @@ try {
     return r.result.value
   }
   await send('Page.enable')
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${takeOver})(${RATE})` })
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('rack-session', ${JSON.stringify(SESSION)});(${takeOver})(${RATE})` })
   await send('Page.navigate', { url: pathToFileURL(PAGE).href })
   await new Promise(done => setTimeout(done, 1500))
   await run('document.fonts.ready.then(() => 0)')
