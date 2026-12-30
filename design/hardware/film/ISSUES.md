@@ -31,3 +31,4 @@ checked with stills. What is left is the render.
 
 9. The teaser again, with a short `$ grooveterm` at the start and Drum 6 lighting up at the drop.
    `perf.mjs` has it as `dark`.
+   Up to the drop the bass is the one of film 2: a deep saw without the pedal. The user liked that start best.

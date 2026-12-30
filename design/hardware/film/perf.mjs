@@ -31,11 +31,12 @@ export const FILMS={
    [20,'T'],[20,'Down'],[20,'Enter'],...sweep(20,.95,x(12,'Up')),
    [21,'0'],[23,'0'],[23.02,'1'],...sweep(24,1.9,x(48,'Down')),[26,' ']]},
  // The teaser: the bassline alone in the dark, hats without a kick, a breath, and Drum 6 comes up with the drop
- dark:{bpm:138,start:3.2,bars:14,tail:1.6,
-  session:'curves = 2\ncase = "modded"\nlook = "night"\npinned = "drive"\nmuted = ["drums"]\n[badge]\nmodded = "evil"\n[knobs]\ntempo = 138\nshuffle = 0\nwaveform = 1\ncutoff = 8\nreso = 62\nenvelope = 34\ndecay = 80\naccent = 66\nsoft_attack = 0\nnormal_decay = 46\naccent_decay = 40\ntracking = 0\ndrive = 70\nslide = 20\nmuffler = 3\nvolume = 62\nbass_drum = 92\nbd_tune = 14\nbd_decay = 52\nhi_hat = 60\nsnare = 56\ncymbal_clap = 62\nhat_decay = 26\ndrum_volume = 84\n[bassline]\npatterns = ["4a 4 - 4^a - 4 7a - 4as 4 - 2a - 4^a 3a 2"]\n[drums]\npatterns = [{BD = "x...x...x...x...", CP = "....x.......x...", OH = "..x...x...x...x.", CH = "xxxxxxxxxxxxxxxx", LT = "...........x..x.", AC = "..x...x...x...x."}]\n',
-  events:[[0,' '],...sweep(1,3,x(26,'Up')),[3.98,'F1'],[4,'M'],...sweep(4,3,x(22,'Up')),
-   [7,'M'],...sweep(7,.35,x(30,'Down')),...sweep(7.4,.58,x(44,'Up')),
-   [8,'M'],[8,'F1'],[8.01,'0'],[8.03,'7'],[10,'0'],[10.02,'1'],...sweep(10,.9,x(24,'Down')),...sweep(11,.95,x(34,'Up')),...sweep(12,1.9,x(56,'Down')),[14,' ']]}}
+ dark:{bpm:132,start:3.2,bars:14,tail:1.6,
+  session:'curves = 2\ncase = "modded"\nlook = "night"\npinned = "reso"\nmuted = ["drums"]\n[badge]\nmodded = "evil"\n[knobs]\ntempo = 132\nshuffle = 0\nwaveform = 0\ncutoff = 6\nreso = 88\nenvelope = 34\naccent = 88\ndrive = 58\nmuffler = 0\nbass_drum = 92\nbd_tune = 14\nbd_decay = 52\nhi_hat = 60\nsnare = 56\ncymbal_clap = 62\nhat_decay = 26\ndrum_volume = 76\n[bassline]\npatterns = ["0a 0s 12 0 1as 0 0^ - 0a 6s 7 0 1 0^as 0 -"]\n[drums]\npatterns = [{BD = "x...x...x...x...", CP = "....x.......x...", OH = "..x...x...x...x.", CH = "xxxxxxxxxxxxxxxx", LT = "...........x..x.", AC = "..x...x...x...x."}]\n',
+  // up to the drop the bass is the one of film 2: a deep saw without the pedal. The pedal comes with the drop
+  events:[[0,' '],...sweep(1,3,x(22,'Up')),[4,'M'],[4,'F1'],...sweep(4,3,x(20,'Up')),...sweep(6,1.7,x(10,'[')),
+   [7,'M'],...sweep(7,.95,x(36,'Up')),
+   [8,'M'],[8,'F1'],[8,{click:[109,9]}],[8.004,'1'],...x(3,'SDown').map(k=>[8.006,k]),[8.01,'0'],[8.03,'7'],[10,'0'],[10.02,'1'],...sweep(10,.9,x(14,'Up')),...sweep(11,.95,x(20,'Up')),...sweep(12,1.9,x(56,'Down')),[14,' ']]}}
 if(import.meta.main){
  const b=await open()
  for(const [name,f] of Object.entries(FILMS)){ if(only&&only!='all'&&only!=name)continue

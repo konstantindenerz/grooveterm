@@ -18,7 +18,9 @@ clamp=lambda v,l=0,h=1:max(l,min(h,v))
 # ---- sound: level of the low end, for the light in the tub
 pcm=np.fromfile(f'{rig.WORK}/cap/{NAME}.f32',dtype=np.float32); n=48000//FPS
 f=np.fft.rfft(pcm); fr=np.fft.rfftfreq(len(pcm),1/48000); f[fr>110]=0; low=np.abs(np.fft.irfft(f,len(pcm)))
-low=np.array([low[i*n:(i+1)*n+400].max() if low[i*n:(i+1)*n].size else 0 for i in range(D['frames'])]); low/=np.percentile(low,97)+1e-9
+low=np.array([low[i*n:(i+1)*n+400].max() if low[i*n:(i+1)*n].size else 0 for i in range(D['frames'])]); cut=int((T0+8*BAR)*FPS) if NAME=='dark' else 0   # the bass alone is measured for itself, or the kick makes it look weak
+for q in(slice(0,cut),slice(cut,None)):
+    if low[q].size: low[q]/=np.percentile(low[q],97)+1e-9
 env=[];e=0
 for v in low: e=max(min(1,float(v)),e*.80); env.append(e)
 
