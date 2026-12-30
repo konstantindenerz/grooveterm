@@ -31,58 +31,33 @@ pub struct Audio {
 }
 
 impl Audio {
-    pub fn start(song: Song, mut midi: Links) -> Result<Self, Box<dyn Error>> {
+    pub fn start(song: Song, midi: Links) -> Result<Self, Box<dyn Error>> {
         let device = cpal::default_host().default_output_device().ok_or("no output device")?;
         let config = device.default_output_config()?.config();
         let channels = config.channels as usize;
 
-        let (messages, mut inbox) = RingBuffer::new(64);
-        let (mut tell, remotes) = RingBuffer::new(64);
-        let (mut scope, samples) = RingBuffer::new(8192);
-        let shared = Arc::new(Shared { step: [NONE.into(), NONE.into()], ..Shared::default() });
-        let (report, failure) = (shared.clone(), shared.clone());
-        let mut engine = Engine::new(config.sample_rate as f64, song);
-
         let rate = config.sample_rate as f64;
-        let mut timeline = Timeline::default();
-        let mut outside_bpm = None;
 
+        let (messages, inbox) = RingBuffer::new(64);
+        let (tell, remotes) = RingBuffer::new(64);
+        let (scope, samples) = RingBuffer::new(8192);
+        let shared = Arc::new(Shared { step: [NONE.into(), NONE.into()], ..Shared::default() });
+        let failure = shared.clone();
+        let mut player = Player {
+            engine: Engine::new(rate, song),
+            rate,
+            channels,
+            inbox,
+            midi,
+            tell,
+            scope,
+            report: shared.clone(),
+            timeline: Timeline::default(),
+            outside_bpm: None,
+        };
         let fill = move |out: &mut [f32], info: &cpal::OutputCallbackInfo| {
             let at = info.timestamp();
-            let latency = at.playback.duration_since(at.callback);
-            // When the first sample of this block will be heard
-            let heard = timeline.next(Instant::now(), (out.len() / channels) as f64 / rate) + latency;
-            while let Ok(msg) = inbox.pop() {
-                engine.handle(msg);
-            }
-            while let Some((at, message)) = midi.input.as_mut().and_then(|queue| queue.pop().ok()) {
-                let ago = heard.saturating_duration_since(at).as_secs_f64() * rate;
-                if let Some(remote) = receive(&mut engine, message, ago) {
-                    let _ = tell.push(remote);
-                }
-            }
-            let bpm = engine.outside_bpm();
-            if let Some(remote) = tempo_change(&mut outside_bpm, bpm) {
-                let _ = tell.push(remote);
-            }
-            for (i, frame) in out.chunks_mut(channels).enumerate() {
-                let y = engine.tick();
-                frame.fill(y);
-                // A full buffer only means the display is behind
-                let _ = scope.push(y);
-                if let Some(queue) = &mut midi.output {
-                    for event in engine.events() {
-                        let _ = queue.push((heard + Duration::from_secs_f64(i as f64 / rate), event));
-                    }
-                }
-            }
-            for m in 0..2 {
-                report.step[m].store(engine.step[m].unwrap_or(NONE), Relaxed);
-                report.pattern[m].store(engine.pattern[m], Relaxed);
-                report.queued[m].store(engine.queued[m].unwrap_or(NONE), Relaxed);
-                report.chain_pos[m].store(engine.chain_pos[m], Relaxed);
-            }
-            report.half_beat.store((engine.beat * 2.0) as usize, Relaxed);
+            player.fill(out, Instant::now(), at.playback.duration_since(at.callback));
         };
         let failed = move |e: cpal::Error| {
             // A dropout passes, anything else ends the sound
@@ -96,12 +71,76 @@ impl Audio {
     }
 }
 
+/// What the audio callback owns.
+struct Player {
+    engine: Engine,
+    rate: f64,
+    channels: usize,
+    inbox: Consumer<Msg>,
+    midi: Links,
+    tell: Producer<Remote>,
+    scope: Producer<f32>,
+    report: Arc<Shared>,
+    timeline: Timeline,
+    outside_bpm: Option<f64>,
+}
+
+impl Player {
+    /// `latency` is the time from the start of the callback until its first sample is heard.
+    fn fill(&mut self, out: &mut [f32], now: Instant, latency: Duration) {
+        let frames = out.len() / self.channels;
+        let block = Duration::from_secs_f64(frames as f64 / self.rate);
+        let start = self.timeline.next(now, block);
+        while let Ok(msg) = self.inbox.pop() {
+            self.engine.handle(msg);
+        }
+        for (i, frame) in out.chunks_mut(self.channels).enumerate() {
+            let sample = start + Duration::from_secs_f64(i as f64 / self.rate);
+            let heard = sample + latency;
+            self.listen(sample, heard, block);
+            let y = self.engine.tick();
+            frame.fill(y);
+            // A full buffer only means the display is behind
+            let _ = self.scope.push(y);
+            if let Some(queue) = &mut self.midi.output {
+                for event in self.engine.events() {
+                    let _ = queue.push((heard, event));
+                }
+            }
+        }
+        if let Some(remote) = tempo_change(&mut self.outside_bpm, self.engine.outside_bpm()) {
+            let _ = self.tell.push(remote);
+        }
+        let (report, engine) = (&self.report, &self.engine);
+        for m in 0..2 {
+            report.step[m].store(engine.step[m].unwrap_or(NONE), Relaxed);
+            report.pattern[m].store(engine.pattern[m], Relaxed);
+            report.queued[m].store(engine.queued[m].unwrap_or(NONE), Relaxed);
+            report.chain_pos[m].store(engine.chain_pos[m], Relaxed);
+        }
+        report.half_beat.store((engine.beat * 2.0) as usize, Relaxed);
+    }
+
+    /// Takes the MIDI messages that belong to this sample. All of them wait for one block after
+    /// they arrived. Without that, those of a whole block would start together.
+    fn listen(&mut self, sample: Instant, heard: Instant, block: Duration) {
+        let Some(queue) = &mut self.midi.input else { return };
+        while queue.peek().is_ok_and(|(at, _)| *at + block <= sample) {
+            let Ok((at, message)) = queue.pop() else { return };
+            let ago = heard.saturating_duration_since(at).as_secs_f64() * self.rate;
+            if let Some(remote) = receive(&mut self.engine, message, ago) {
+                let _ = self.tell.push(remote);
+            }
+        }
+    }
+}
+
 /// The callback runs a little early or late, the sound card does not. Evens out the start of each block.
 #[derive(Default)]
 struct Timeline(Option<Instant>);
 
 impl Timeline {
-    fn next(&mut self, now: Instant, block: f64) -> Instant {
+    fn next(&mut self, now: Instant, block: Duration) -> Instant {
         let start = match self.0 {
             Some(expected) => {
                 let late = now.saturating_duration_since(expected).as_secs_f64();
@@ -117,7 +156,7 @@ impl Timeline {
             }
             None => now,
         };
-        self.0 = Some(start + Duration::from_secs_f64(block));
+        self.0 = Some(start + block);
         start
     }
 }
@@ -180,5 +219,74 @@ impl Sound for Audio {
         while let Ok(y) = self.samples.pop() {
             into.push(y);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RATE: f64 = 48000.0;
+    const BLOCK: usize = 512;
+
+    /// Plays while messages arrive after the given number of samples.
+    fn play(messages: &[(usize, Incoming)], samples: usize) -> Vec<f32> {
+        let (_messages, inbox) = RingBuffer::new(1);
+        let (tell, _remotes) = RingBuffer::new(64);
+        let (scope, _samples) = RingBuffer::new(1);
+        let (mut arrive, input) = RingBuffer::new(256);
+        let mut player = Player {
+            engine: Engine::new(RATE, Song::default()),
+            rate: RATE,
+            channels: 1,
+            inbox,
+            midi: Links { input: Some(input), output: None },
+            tell,
+            scope,
+            report: Arc::default(),
+            timeline: Timeline::default(),
+            outside_bpm: None,
+        };
+        let begin = Instant::now();
+        let after = |n: usize| begin + Duration::from_secs_f64(n as f64 / RATE);
+        let mut messages = messages.iter().peekable();
+        let mut heard = vec![0.0; samples];
+        for (i, out) in heard.chunks_mut(BLOCK).enumerate() {
+            let now = i * BLOCK;
+            while let Some((at, message)) = messages.next_if(|(at, _)| *at < now) {
+                arrive.push((after(*at), *message)).unwrap();
+            }
+            player.fill(out, after(now), Duration::from_millis(5));
+        }
+        heard
+    }
+
+    fn first_sound(sound: &[f32]) -> Option<usize> {
+        sound.iter().position(|y| y.abs() > 1e-6)
+    }
+
+    #[test]
+    fn midi_notes_keep_their_distance() {
+        let notes = [
+            Incoming::Drum { voice: 1, accent: false },
+            Incoming::Play { semitone: 0, accent: false, slide: false },
+        ];
+        for note in notes {
+            let delay = |at: usize| first_sound(&play(&[(at, note)], 4096)).unwrap() - at;
+            let delays: Vec<_> = [0, 1, 100, 511, 512, 700, 1023, 1500].map(delay).to_vec();
+            let (min, max) = (delays.iter().min().unwrap(), delays.iter().max().unwrap());
+            // The oscillator runs freely, so the threshold is met a little sooner or later
+            assert!(max - min <= 4, "{note:?}: {delays:?}");
+            assert!((BLOCK..BLOCK + 20).contains(min), "{note:?}: {delays:?}");
+        }
+    }
+
+    #[test]
+    fn midi_messages_stay_in_order() {
+        let key = Incoming::Play { semitone: 0, accent: false, slide: false };
+        let sound = play(&[(100, key), (100, Incoming::Release), (100, key), (900, Incoming::Stop)], 9600);
+        assert!(first_sound(&sound[600..1300]).is_some());
+        // The release takes a few milliseconds
+        assert_eq!(first_sound(&sound[4000..]), None);
     }
 }
