@@ -218,23 +218,38 @@ impl Default for Song {
 }
 
 /// Semitone, then `^` or `_` for the octave, `a` accent, `s` slide. `-` rests, `~` ties.
-pub fn parse_bass(text: &str) -> BassPattern {
+/// Steps left out at the end rest.
+pub fn read_bass(text: &str) -> Result<BassPattern, String> {
     let mut pattern = [Step::REST; STEPS];
-    for (step, word) in pattern.iter_mut().zip(text.split_whitespace()) {
-        let digits = word.find(|c: char| !c.is_ascii_digit()).unwrap_or(word.len());
-        *step = Step {
-            note: word[..digits].parse::<u32>().unwrap_or(0).min(12) as i8,
-            octave: word.contains('^') as i8 - word.contains('_') as i8,
-            accent: word.contains('a'),
-            slide: word.contains('s'),
-            gate: match word.as_bytes()[0] {
-                b'-' => Gate::Rest,
-                b'~' => Gate::Tie,
-                _ => Gate::Note,
-            },
-        };
+    for (i, word) in text.split_whitespace().enumerate() {
+        let step = pattern.get_mut(i).ok_or(format!("more than {STEPS} steps"))?;
+        *step = read_step(word).ok_or(format!(
+            "{word:?} is no step. Steps are 0 to 12, then ^ or _ for the octave, a for accent and s for \
+             slide. - rests, ~ ties"
+        ))?;
     }
-    pattern
+    Ok(pattern)
+}
+
+fn read_step(word: &str) -> Option<Step> {
+    let digits = word.find(|c: char| !c.is_ascii_digit()).unwrap_or(word.len());
+    let (gate, note, marks) = match word.as_bytes().first()? {
+        b'-' => (Gate::Rest, 0, &word[1..]),
+        b'~' => (Gate::Tie, 0, &word[1..]),
+        _ => (Gate::Note, word[..digits].parse().ok().filter(|n| *n <= 12)?, &word[digits..]),
+    };
+    marks.chars().all(|c| "^_as".contains(c)).then(|| Step {
+        note,
+        octave: marks.contains('^') as i8 - marks.contains('_') as i8,
+        accent: marks.contains('a'),
+        slide: marks.contains('s'),
+        gate,
+    })
+}
+
+/// For patterns in the code. Files go through [`read_bass`].
+pub fn parse_bass(text: &str) -> BassPattern {
+    read_bass(text).expect("valid steps")
 }
 
 pub fn format_bass(pattern: &BassPattern) -> String {
@@ -255,14 +270,22 @@ pub fn parse_drums(text: &str) -> DrumPattern {
     let mut words = text.split_whitespace();
     while let (Some(name), Some(hits)) = (words.next(), words.next()) {
         if let Some(v) = VOICES.iter().position(|(short, _)| *short == name) {
-            pattern[v] = parse_hits(hits);
+            pattern[v] = read_hits(hits).expect("valid steps");
         }
     }
     pattern
 }
 
-pub fn parse_hits(text: &str) -> u16 {
-    text.bytes().take(STEPS).enumerate().fold(0, |bits, (i, c)| bits | ((c == b'x') as u16) << i)
+/// `x` hits, `.` rests. Steps left out at the end rest.
+pub fn read_hits(text: &str) -> Result<u16, String> {
+    if text.chars().count() > STEPS {
+        return Err(format!("more than {STEPS} steps"));
+    }
+    text.chars().enumerate().try_fold(0, |bits, (i, c)| match c {
+        'x' => Ok(bits | 1 << i),
+        '.' => Ok(bits),
+        _ => Err(format!("{c:?} is no drum step, x hits and . rests")),
+    })
 }
 
 pub fn format_hits(row: u16) -> String {
@@ -282,6 +305,17 @@ mod tests {
         assert_eq!(p[3], Step::REST);
         assert_eq!(p[4].semitone(), 15);
         assert_eq!(p[5], Step::REST);
+    }
+
+    #[test]
+    fn mistyped_steps_are_errors() {
+        for text in ["H", "0 12x 3", "13", "0A", "^", "--", &"0 ".repeat(17)] {
+            assert!(read_bass(text).is_err(), "{text}");
+        }
+        for text in ["x..o", "X", "x...x...x...x...x"] {
+            assert!(read_hits(text).is_err(), "{text}");
+        }
+        assert_eq!(read_hits("x..x"), Ok(0b1001));
     }
 
     #[test]

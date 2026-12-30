@@ -3,11 +3,12 @@
 use crate::app::App;
 use crate::controls::{CONTROLS, Machine};
 use crate::engine::{Engine, Msg};
-use crate::skin::Emblem;
+use crate::skin::{Choice, Emblem};
 use crate::song::*;
 use panelkit::{Look, Palette};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use toml::Spanned;
 
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
@@ -16,11 +17,16 @@ struct File {
     case: String,
     /// Key of the pinned control, empty for none
     pinned: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    muted: Vec<Part>,
+    /// Plays every note of the bassline with an accent
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    accent_all: bool,
     /// `303` or `smiley` for each case
     badge: BTreeMap<String, String>,
     knobs: BTreeMap<String, i32>,
-    bassline: Tracks<String>,
-    drums: Tracks<BTreeMap<String, String>>,
+    bassline: Tracks<Spanned<String>>,
+    drums: Tracks<BTreeMap<Voice, Hits>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -48,6 +54,89 @@ struct Lock {
     knobs: BTreeMap<String, i32>,
 }
 
+// Texts with a meaning get types of their own, so a mistake is reported with its line
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(try_from = "String", into = "String")]
+struct Hits(u16);
+
+impl TryFrom<String> for Hits {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        read_hits(&text).map(Hits)
+    }
+}
+
+impl From<Hits> for String {
+    fn from(hits: Hits) -> String {
+        format_hits(hits.0)
+    }
+}
+
+/// Short name of a drum
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(try_from = "String", into = "String")]
+struct Voice(String);
+
+impl TryFrom<String> for Voice {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        if VOICES.iter().any(|(short, _)| *short == text) {
+            Ok(Voice(text))
+        } else {
+            Err(format!("{text:?} is no drum"))
+        }
+    }
+}
+
+impl From<Voice> for String {
+    fn from(voice: Voice) -> String {
+        voice.0
+    }
+}
+
+/// What can be muted: `bassline`, `drums` or a single drum
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
+#[serde(try_from = "String", into = "String")]
+enum Part {
+    Machine(Machine),
+    Voice(Voice),
+}
+
+const MACHINES: [&str; 2] = ["bassline", "drums"];
+
+impl TryFrom<String> for Part {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        match Machine::ALL.into_iter().find(|m| MACHINES[*m as usize] == text) {
+            Some(machine) => Ok(Part::Machine(machine)),
+            None => Voice::try_from(text).map(Part::Voice),
+        }
+    }
+}
+
+impl From<Part> for String {
+    fn from(part: Part) -> String {
+        match part {
+            Part::Machine(machine) => MACHINES[machine as usize].into(),
+            Part::Voice(voice) => voice.into(),
+        }
+    }
+}
+
+/// Everything a session file holds, cheap to compare. Tells if there is something to save.
+#[derive(Clone, PartialEq)]
+pub struct Snapshot {
+    song: Song,
+    choice: Choice,
+    pinned: Option<usize>,
+    /// `None` for a machine that follows its chain, moving on is not a change
+    patterns: [Option<usize>; 2],
+}
+
 impl<P> Default for Tracks<P> {
     fn default() -> Self {
         Tracks {
@@ -68,7 +157,7 @@ impl App {
         let pattern = |m: Machine| self.decks[m as usize].pattern + 1;
         let rows = |p: &DrumPattern| {
             let used = VOICES.iter().zip(p).filter(|(_, row)| **row != 0);
-            used.map(|((short, _), row)| (short.to_string(), format_hits(*row))).collect()
+            used.map(|((short, _), row)| (Voice(short.to_string()), Hits(*row))).collect()
         };
         let lengths = |m: Machine| song.timing[m as usize].iter().map(|t| t.steps).collect();
         let triplets = |m: Machine| {
@@ -82,11 +171,17 @@ impl App {
                 locks.push(Lock { pattern: p + 1, step: s + 1, knobs });
             }
         }
+        let machines = Machine::ALL.into_iter().filter(|m| song.machine_muted[*m as usize]);
+        let voices = VOICES.iter().zip(song.voice_muted).filter(|(_, muted)| *muted);
+        let muted =
+            machines.map(Part::Machine).chain(voices.map(|((s, _), _)| Part::Voice(Voice(s.to_string()))));
         let emblems = self.skin.cases().into_iter().zip(&self.skin.choice.emblems);
         let file = File {
             look: self.skin.choice.look.name().into(),
             case: self.skin.case_name().into(),
             pinned: Some(self.pinned.map_or("", |i| CONTROLS[i].key).into()),
+            muted: muted.collect(),
+            accent_all: song.accent_all,
             badge: emblems.map(|(case, e)| (case.into(), e.name().into())).collect(),
             knobs: CONTROLS.iter().zip(song.knobs).map(|(c, v)| (c.key.into(), v)).collect(),
             bassline: Tracks {
@@ -94,7 +189,7 @@ impl App {
                 track: track(Machine::Bass),
                 lengths: lengths(Machine::Bass),
                 triplets: triplets(Machine::Bass),
-                patterns: song.bass.iter().map(format_bass).collect(),
+                patterns: song.bass.iter().map(|p| Spanned::new(0..0, format_bass(p))).collect(),
                 locks,
             },
             drums: Tracks {
@@ -109,9 +204,25 @@ impl App {
         toml::to_string(&file).expect("a session is plain data")
     }
 
-    /// Anything missing in the text keeps its start value.
-    pub fn restore(&mut self, session: &str) -> Result<(), toml::de::Error> {
-        let file: File = toml::from_str(session)?;
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            song: self.song,
+            choice: self.skin.choice.clone(),
+            pinned: self.pinned,
+            patterns: Machine::ALL
+                .map(|m| (!self.song.in_track_mode(m)).then_some(self.decks[m as usize].pattern)),
+        }
+    }
+
+    /// A text with mistakes changes nothing. Anything missing keeps its start value.
+    pub fn restore(&mut self, session: &str) -> Result<(), String> {
+        let file: File = toml::from_str(session).map_err(|e| e.to_string())?;
+        // Within a list the parser only knows the line where the list starts
+        let line = |text: &Spanned<String>| session[..text.span().start].matches('\n').count() + 1;
+        let bass = file.bassline.patterns.iter().enumerate().map(|(i, text)| {
+            read_bass(text.get_ref()).map_err(|e| format!("line {}, pattern {}: {e}", line(text), i + 1))
+        });
+        let bass = bass.collect::<Result<Vec<_>, _>>()?;
 
         let look = Look::ALL.into_iter().find(|l| l.name() == file.look);
         self.skin.choice.look = look.unwrap_or(self.skin.choice.look);
@@ -125,16 +236,20 @@ impl App {
             }
         }
         let song = &mut self.song;
+        song.machine_muted = Machine::ALL.map(|m| file.muted.contains(&Part::Machine(m)));
+        song.voice_muted =
+            VOICES.map(|(short, _)| file.muted.contains(&Part::Voice(Voice(short.to_string()))));
+        song.accent_all = file.accent_all;
         for (c, value) in CONTROLS.iter().zip(&mut song.knobs) {
             if let Some(v) = file.knobs.get(c.key) {
                 *value = (*v).clamp(c.min, c.max);
             }
         }
-        for (pattern, text) in song.bass.iter_mut().zip(&file.bassline.patterns) {
-            *pattern = parse_bass(text);
+        for (pattern, notes) in song.bass.iter_mut().zip(bass) {
+            *pattern = notes;
         }
         for (pattern, rows) in song.drums.iter_mut().zip(&file.drums.patterns) {
-            *pattern = VOICES.map(|(short, _)| rows.get(short).map_or(0, |r| parse_hits(r)));
+            *pattern = VOICES.map(|(short, _)| rows.get(&Voice(short.to_string())).map_or(0, |hits| hits.0));
         }
         let timing =
             [(&file.bassline.lengths, &file.bassline.triplets), (&file.drums.lengths, &file.drums.triplets)];
@@ -203,6 +318,9 @@ mod tests {
         app.skin.choice.look = Look::Blocks;
         app.decks[0].pattern = 6;
         app.pinned = None;
+        app.song.machine_muted = [true, false];
+        app.song.voice_muted[8] = true;
+        app.song.accent_all = true;
 
         let mut other = App::new(Song::default(), 1);
         other.restore(&app.session()).unwrap();
@@ -222,6 +340,8 @@ mod tests {
         let mut app = App::new(Song::default(), 1);
         app.restore(old).unwrap();
         assert_eq!(app.song.bass[0], parse_bass("5 - 3a"));
+        assert_eq!(app.song.drums[0][BD], 0x1111);
+        assert_eq!((app.song.machine_muted, app.song.voice_muted), ([false; 2], [false; VOICES.len()]));
         assert_eq!(app.song.timing, Song::default().timing);
         assert_eq!(app.song.locks, Song::default().locks);
     }
@@ -235,6 +355,36 @@ mod tests {
         app.restore(text).unwrap();
         assert_eq!((app.song.timing[0][0].steps, app.song.timing[0][1].steps), (1, STEPS));
         assert_eq!(app.song.locks[0][0].iter().collect::<Vec<_>>(), [(CUTOFF, 99)]);
+    }
+
+    #[test]
+    fn a_mistake_is_reported_with_its_line_and_changes_nothing() {
+        let cases = [
+            ("[bassline]\npatterns = [\n  \"0 1\",\n  \"0 H 3\",\n]\n", "line 4", "\"H\" is no step"),
+            ("[[drums.patterns]]\nBD = \"x...\"\nSD = \"..o.\"\n", "line 3", "'o' is no drum step"),
+            ("[[drums.patterns]]\nBD = \"x...\"\nSN = \"..x.\"\n", "line 3", "\"SN\" is no drum"),
+            ("look = \"line\"\nmuted = [\"BD\", \"bass\"]\n", "line 2", "\"bass\" is no drum"),
+        ];
+        for (text, line, reason) in cases {
+            let mut app = App::new(Song::default(), 1);
+            let error = app.restore(text).unwrap_err();
+            assert!(error.contains(line) && error.contains(reason), "{error}");
+            assert_eq!(app.song, Song::default());
+        }
+    }
+
+    #[test]
+    fn following_a_track_is_not_a_change() {
+        let mut app = App::new(Song::default(), 1);
+        let before = app.snapshot();
+        app.decks[0].pattern = 1;
+        assert!(app.snapshot() != before);
+        app.song.knobs[crate::controls::MODE] = 1;
+        let before = app.snapshot();
+        app.decks[0].pattern = 2;
+        assert!(app.snapshot() == before);
+        app.song.voice_muted[3] = true;
+        assert!(app.snapshot() != before);
     }
 
     #[test]

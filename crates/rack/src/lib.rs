@@ -17,6 +17,7 @@ pub use app::{App, Pointer, Position, Remote, Sound};
 pub use engine::{Engine, Event, Msg};
 pub use guide::catalog;
 pub use keymap::Key;
+pub use session::Snapshot;
 pub use song::{BassPattern, Gate, PATTERNS, STEPS, Song, Step, Timing};
 pub use ui::draw;
 pub use wav::write as write_wav;
