@@ -83,6 +83,7 @@ impl Playback {
             Msg::Queue(machine, _) => {
                 self.waiting.retain(|old| !matches!(old, Msg::Queue(m, _) if *m == machine))
             }
+            Msg::Realign => self.waiting.retain(|old| !matches!(old, Msg::Realign)),
             _ => return,
         }
         self.waiting.push(msg);
@@ -164,6 +165,17 @@ impl App {
     pub(super) fn queue(&mut self, machine: Machine, pattern: Option<usize>) {
         self.playback.asked[machine as usize] = Some(pattern);
         self.send(Msg::Queue(machine, pattern));
+    }
+
+    /// Lets both machines start over together at the next bar, without a break. A pattern that is
+    /// cut short counts as ended, so chains move on and queued patterns start.
+    pub fn realign(&mut self) {
+        if self.playback.running {
+            self.send(Msg::Realign);
+            self.message = "Both start over at the next bar.".into();
+        } else {
+            self.message = "Both start together anyway.".into();
+        }
     }
 
     pub(super) fn run_stop(&mut self) {
@@ -349,7 +361,9 @@ mod tests {
         app.run_stop();
         app.queue(Machine::Bass, Some(2));
         app.queue(Machine::Bass, Some(4));
-        assert_eq!(app.playback.waiting.len(), 2);
+        app.realign();
+        app.realign();
+        assert_eq!(app.playback.waiting.len(), 3);
         card.borrow_mut().full = false;
         app.sync(Duration::ZERO);
         assert!(plays(&card));

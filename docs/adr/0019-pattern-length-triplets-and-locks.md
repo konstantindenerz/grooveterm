@@ -16,7 +16,8 @@ review of the first version also missed moving more than one knob over a pattern
 - Each pattern of each machine has a last step from 1 to 16 and a scale: four steps to the beat, or
   three. Steps behind the last one are kept and shown faded.
 - A machine ends its own pattern, and that is when its chain moves on or its queued pattern starts.
-  There is no common bar that pulls the machines back together. Stop and run does that.
+  No common bar pulls the machines back together by itself. Stop and run does that, or a realign at
+  the next bar, see [27](0027-what-follows-a-step.md).
 - One clock counts beats, and each machine compares the position of its next step with it. Machines
   of different scale therefore stay together through changes of tempo.
 - Shuffle delays every second sixteenth of the clock, not every second step of the pattern. With an

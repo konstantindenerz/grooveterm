@@ -28,6 +28,8 @@ pub enum Msg {
     },
     /// Change the pattern of a machine when its current one ends. `None` takes it back
     Queue(Machine, Option<usize>),
+    /// Start both machines over at the next bar, counted from the start
+    Realign,
     Audition {
         semitone: i32,
         accent: bool,
@@ -58,6 +60,8 @@ pub enum Msg {
 const HEADROOM: f64 = 0.75;
 /// In beats, far less than a sample
 const ROUNDING: f64 = 1e-7;
+/// Beats of a bar
+const BAR: f64 = 4.0;
 /// How much of its step a note lasts that is not held
 const NOTE_LENGTH: f64 = 0.55;
 
@@ -89,6 +93,8 @@ pub struct Engine {
     next: [usize; 2],
     /// Beat of the next step before shuffle
     due: [f64; 2],
+    /// Beat at which both start over
+    bar: Option<f64>,
     locks: Locks,
     sounding: Sounding,
     /// The latest note slides on, also after ties
@@ -120,6 +126,7 @@ impl Engine {
             chain_pos: [0; 2],
             next: [0; 2],
             due: [0.0; 2],
+            bar: None,
             locks: Locks::default(),
             sounding: Sounding::Nothing,
             glides: false,
@@ -169,6 +176,7 @@ impl Engine {
                 self.due = [0.0; 2];
                 self.beat = 0.0;
                 self.step = [None; 2];
+                self.bar = None;
                 self.lock(Locks::default());
                 self.silence();
                 self.skip = None;
@@ -184,6 +192,7 @@ impl Engine {
                 self.running = false;
                 self.step = [None; 2];
                 self.queued = [None; 2];
+                self.bar = None;
                 self.lock(Locks::default());
             }
             Msg::Cue(pattern) if !self.running => self.pattern = pattern,
@@ -192,6 +201,12 @@ impl Engine {
             Msg::Queue(machine, pattern) => {
                 self.queued[machine as usize] = pattern;
                 self.look_ahead();
+            }
+            Msg::Realign => {
+                if self.running && self.bar.is_none() {
+                    self.bar = Some(((self.beat + ROUNDING) / BAR).floor() * BAR + BAR);
+                    self.look_ahead();
+                }
             }
             Msg::Hold(locks) => {
                 if !self.running {
@@ -253,6 +268,11 @@ impl Engine {
         self.outside.tick();
         let speed = self.outside.speed(self.song.knobs[TEMPO] as f64);
         if self.running {
+            if let Some(bar) = self.bar.filter(|bar| self.beat + ROUNDING >= *bar) {
+                self.bar = None;
+                self.due = [bar; 2];
+                self.next = [0; 2];
+            }
             for machine in Machine::ALL {
                 if self.beat + ROUNDING >= self.start_of_next(machine) {
                     self.play_step(machine);
@@ -295,6 +315,9 @@ impl Engine {
     /// Shuffle delays every second sixteenth of the clock, whatever step falls on it.
     fn start_of_next(&self, machine: Machine) -> f64 {
         let due = self.due[machine as usize];
+        if let Some(bar) = self.bar.filter(|_| self.is_cut_short(machine)) {
+            return bar;
+        }
         let sixteenth = (due * 4.0).round();
         let off_beat = sixteenth % 2.0 == 1.0 && (due * 4.0 - sixteenth).abs() < 1e-6;
         if off_beat && !self.timing(machine).triplets {
@@ -302,6 +325,11 @@ impl Engine {
         } else {
             due
         }
+    }
+
+    /// Both start over before or at the next step.
+    fn is_cut_short(&self, machine: Machine) -> bool {
+        self.bar.is_some_and(|bar| self.due[machine as usize] + ROUNDING >= bar)
     }
 
     fn play_step(&mut self, machine: Machine) {
@@ -378,7 +406,7 @@ impl Engine {
     fn look_ahead(&mut self) {
         let Some(step) = self.step[0] else { return };
         let now = self.song.bass[self.pattern[0]][step];
-        let goes_on = self.next[0] < self.timing(Machine::Bass).steps;
+        let goes_on = self.next[0] < self.timing(Machine::Bass).steps && !self.is_cut_short(Machine::Bass);
         let next = match goes_on {
             true => self.song.bass[self.pattern[0]][self.next[0]],
             false => self.song.bass[self.following(Machine::Bass)][0],
@@ -988,5 +1016,55 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn both_start_over_at_the_next_bar() {
+        let mut song = song(&["", "7"]);
+        song.machine_muted[1] = false;
+        song.timing[0][0] = Timing { steps: 16, triplets: true };
+        song.timing[1][0].steps = 7;
+        let mut e = running(song);
+        levels(&mut e, 5);
+        e.handle(Msg::Queue(Machine::Bass, Some(1)));
+        e.handle(Msg::Realign);
+        levels(&mut e, 10);
+        e.handle(Msg::Realign);
+        for _ in 0..5990 {
+            e.tick();
+        }
+        assert_ne!(e.step, [Some(0); 2]);
+        assert_eq!(e.pattern[0], 0);
+        for _ in 0..20 {
+            e.tick();
+        }
+        assert_eq!((e.step, e.pattern, e.queued), ([Some(0); 2], [1, 0], [None; 2]));
+        assert_eq!(e.bar, None);
+        // No second start at the bar after
+        levels(&mut e, 16);
+        assert_eq!(e.step, [Some(0), Some(2)]);
+    }
+
+    #[test]
+    fn a_note_knows_that_the_bar_cuts_its_pattern_short() {
+        let mut song = song(&["0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"]);
+        song.timing[0][0].steps = 9;
+        song.bass[0][6].slide = true;
+        song.bass[0][0].note = 12;
+        let mut e = running(song);
+        e.handle(Msg::Realign);
+        let heard = notes(&mut e, 6000 * 16 + 10);
+        assert_eq!(heard[15..], [(0, false), (12, true)]);
+    }
+
+    #[test]
+    fn a_realign_while_stopped_is_forgotten() {
+        let mut e = Engine::new(RATE, song(&[]));
+        e.handle(Msg::Realign);
+        assert_eq!(e.bar, None);
+        e.handle(Msg::Run([0, 0]));
+        e.handle(Msg::Realign);
+        e.handle(Msg::Stop);
+        assert_eq!(e.bar, None);
     }
 }
