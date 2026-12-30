@@ -1,6 +1,7 @@
 //! Connects the engine to the sound card. Messages go in and samples come out through ring buffers.
 
 use crate::midi::{Incoming, Links};
+use cpal::ErrorKind;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use rack::{Engine, Msg, Position, Remote, Song, Sound};
 use rtrb::{Consumer, Producer, RingBuffer};
@@ -60,8 +61,7 @@ impl Audio {
             player.fill(out, Instant::now(), at.playback.duration_since(at.callback));
         };
         let failed = move |e: cpal::Error| {
-            // A dropout passes, anything else ends the sound
-            if e.kind() != cpal::ErrorKind::Xrun {
+            if ends_the_sound(e.kind()) {
                 failure.lost.store(true, Relaxed);
             }
         };
@@ -69,6 +69,11 @@ impl Audio {
         stream.play()?;
         Ok(Audio { messages, samples, remotes, shared, _stream: stream })
     }
+}
+
+/// Dropouts pass. After a change of the default device the system plays on through the new one.
+fn ends_the_sound(kind: ErrorKind) -> bool {
+    !matches!(kind, ErrorKind::Xrun | ErrorKind::DeviceChanged | ErrorKind::RealtimeDenied)
 }
 
 /// What the audio callback owns.
@@ -228,6 +233,14 @@ mod tests {
 
     const RATE: f64 = 48000.0;
     const BLOCK: usize = 512;
+
+    #[test]
+    fn a_new_default_device_does_not_end_the_sound() {
+        assert!(!ends_the_sound(ErrorKind::DeviceChanged));
+        assert!(!ends_the_sound(ErrorKind::Xrun));
+        assert!(ends_the_sound(ErrorKind::DeviceNotAvailable));
+        assert!(ends_the_sound(ErrorKind::StreamInvalidated));
+    }
 
     /// Plays while messages arrive after the given number of samples.
     fn play(messages: &[(usize, Incoming)], samples: usize) -> Vec<f32> {
