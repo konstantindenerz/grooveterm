@@ -58,3 +58,4 @@ body{grid-template:auto minmax(0,42fr) minmax(0,58fr)/minmax(0,1fr);grid-templat
 @media (max-width:620px){.bar>a{display:none!important}.bar h1{margin-right:4px}#version{display:none}#play b{display:none}#chapters{flex:1;justify-content:space-between}}
 @media (max-height:520px) and (min-aspect-ratio:1/1){
 body{grid-template-columns:minmax(0,1fr) minmax(300px,44%)}.card{padding:10px 14px 14px 4px}.card h2,.intro .card h1{font-size:24px;margin-bottom:6px}.intro .card{justify-content:start}.knob{width:92px}#look{display:none}}
+.part{margin:14px 0 6px;color:var(--dim)}

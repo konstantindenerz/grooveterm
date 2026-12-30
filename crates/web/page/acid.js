@@ -21,7 +21,7 @@ const DRUMS = {
 const ROWS = [['Kick', 'BD'], ['Snare', 'SD'], ['Clap', 'CP'], ['Hats', 'OH'], ['Hats', 'CH']]
 const BASE = { tempo: 136, shuffle: 0, tune: 0, waveform: 0, cutoff: 99, reso: 0, envelope: 0, decay: 90, accent: 80, soft_attack: 0,
   normal_decay: 50, accent_decay: 42, tracking: 0, drive: 50, slide: 10, volume: 70, bd_tune: 36, bd_decay: 24, hi_hat: 52, snare: 56,
-  muffler: 0, distortion: 1, dist_drive: 22, dist_tone: 72, dist_level: 58 }
+  drum_volume: 72, muffler: 0, distortion: 1, dist_drive: 22, dist_tone: 72, dist_level: 58 }
 const PEDAL = 3
 const mine = { steps: LINE.map(s => ({ ...s })), drums: {}, waveform: 0 }
 
@@ -51,9 +51,14 @@ const chapter = () => CHAPTERS[order[at]]
 /* ---- Session */
 // High DRIVE is also much louder. Here that is taken back, so only the colour changes
 const even = v => ({ ...v, volume: Math.round(v.volume * 10 ** (-Math.max(0, v.drive - 50) * .0066)) })
+// Either machine can be switched off to hear the other alone, wherever both play
+const heard = { bass: true, drums: true }
+const alone = v => at >= 0 && !chapter().drums ? v : { ...v, ...!heard.bass && { volume: 0 }, ...!heard.drums && { drum_volume: 0 } }
+const parts = `<div class="pair" role="group" aria-label="What you hear"><button data-part="bass">Bassline</button><button data-part="drums">Drums</button></div>`
+const showParts = () => { for (const b of document.querySelectorAll('[data-part]')) b.setAttribute('aria-pressed', heard[b.dataset.part]) }
 const write = (values, notes, rows) => `curves = 2
 [knobs]
-${Object.entries(even(values)).map(([n, v]) => `${n} = ${v}`).join('\n')}
+${Object.entries(alone(even(values))).map(([n, v]) => `${n} = ${v}`).join('\n')}
 [bassline]
 pattern = 1
 patterns = ["${raised(notes)}"]
@@ -106,6 +111,7 @@ const refresh = () => {
   $('compare').hidden = !touched
   $('compare').textContent = before ? page.mine : page.start_sound
   $('compare').setAttribute('aria-pressed', before)
+  showParts()
   $('pedal')?.setAttribute('aria-pressed', (before ? start.knobs : knobs).muffler == PEDAL)
   for (const b of document.querySelectorAll('[data-wave]')) b.setAttribute('aria-pressed', b.dataset.wave == (before ? start.waveform : mine.waveform))
   for (const b of document.querySelectorAll('[data-drum]')) b.setAttribute('aria-pressed', !!mine.drums[b.dataset.drum] && !before)
@@ -137,7 +143,7 @@ const show = to => {
   before = touched = finished = false
   bar = 0
   $('card').innerHTML = `<h2 tabindex="-1">${html(t.title)}</h2><p>${html(t.lead)}</p><p class="task">${html(t.task)}</p>
-${controls(c)}${c.knobs.length ? `<div class="knobs">${c.knobs.map(k => `<div class="knob" id="k-${k}" role="slider" tabindex="0" aria-label="${KNOB[k]}" aria-valuemin="0" aria-valuemax="99">
+${controls(c)}${c.drums ? `<p class="part">Hear one alone</p>${parts}` : ''}${c.knobs.length ? `<div class="knobs">${c.knobs.map(k => `<div class="knob" id="k-${k}" role="slider" tabindex="0" aria-label="${KNOB[k]}" aria-valuemin="0" aria-valuemax="99">
 <svg viewBox="0 0 100 92" aria-hidden="true"><path class="track" d="${arc(0, TURN)}"/><path class="arc"/><circle class="cap" cx="50" cy="50" r="31"/><path class="hand" d="M50 36V23"/></svg>
 <div class="name">${KNOB[k]}</div><div class="value"></div></div>`).join('')}</div>` : ''}
 <p class="done" id="done" role="status"></p>
@@ -171,6 +177,7 @@ document.addEventListener('click', e => {
   if (b.id == 'listen') return listen()
   if (d.go) show(+d.go)
   else if (b.id == 'compare') { before = !before; dirty = true; refresh() }
+  else if (d.part) { heard[d.part] = !heard[d.part]; dirty = true; showParts() }
   else if (b.id == 'pedal') edit(() => { knobs.muffler = knobs.muffler == PEDAL ? 0 : PEDAL })
   else if (d.wave) edit(() => { mine.waveform = +d.wave })
   else if (d.drum) edit(() => { mine.drums[d.drum] = !mine.drums[d.drum] })
@@ -388,12 +395,15 @@ const listen = () => once(async () => {
   }
   play(playing)
   $('listen').textContent = playing ? page.listen_stop : page.listen
+  $('parts').hidden = !playing
+  showParts()
 })
 const begin = () => once(async () => {
   await ready()
   if (playing) play(false)
   playing = false
   document.body.classList.remove('intro')
+  heard.bass = heard.drums = true
   $('play').hidden = $('chapters').hidden = false
   show(0)
   sound.load(session())
@@ -405,6 +415,7 @@ $('version').textContent = VERSION
 $('l-guide').textContent = page.link_guide
 $('l-panel').textContent = page.link_panel
 $('card').innerHTML = `<h1>${html(page.title)}</h1><p>${html(page.intro)}</p><p><button id="go" class="go">${html(page.start)}</button> <button id="listen">${html(page.listen)}</button></p>
+<div id="parts" hidden>${parts}</div>
 <p class="dim">${html(page.sound_hint)} ${html(page.speaker_hint)}</p><p class="dim">${html(page.inspiration)}</p><p class="dim small">${html(page.notice)}</p>`
 try {
   stage = Stage($('stage'))
