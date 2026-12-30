@@ -182,7 +182,7 @@ ${c.rows ? `<p><button id="fill">${html(page.fill)}</button></p>` : ''}${last ? 
   $('look').textContent = t.look
   $('chapters').innerHTML = COPY.chapters.map((x, i) => `<li><button data-go="${i}" class="${been.has(i) ? 'been' : ''}" aria-label="${i + 1}: ${html(x.title)}" title="${html(x.title)}" ${i == at ? 'aria-current="step"' : ''}>${i + 1}</button></li>`).join('')
   stage.clear(c.view == 'wave' ? .5 : 0)
-  stage.camera({ tones: { turn: -.42, tilt: .5, far: 8.3, y: .7 }, wave: { turn: -.5, tilt: .42, far: 7.8, y: -.1 }, steps: { turn: -.3, tilt: .62, far: 7, y: .2 }, drums: { turn: -.3, tilt: .8, far: 7.2, y: 0 } }[c.view])
+  stage.camera({ tones: { turn: -.2, tilt: .26, far: 9.6, y: 1.05 }, wave: { turn: -.5, tilt: .42, far: 7.8, y: -.1 }, steps: { turn: -.3, tilt: .62, far: 7, y: .2 }, drums: { turn: -.3, tilt: .8, far: 7.2, y: 0 } }[c.view])
   showParts()
   showTasks()
   // The spots of the new chapter are there after the next frame
@@ -350,18 +350,18 @@ const face = time => FACE.forEach((r, y) => [...r].forEach((c, x) => {
 
 /* A simple curve of the filter on the front edge. It follows each note, as the filter does */
 const pen = $('lines').getContext('2d')
-const mark = (n, text, x, y, z, hot, shift = 0) => {
+const mark = (n, text, x, y, z, hot, shift = 0, up = 0) => {
   const m = $('m' + n), p = stage.project(x, y, z), wide = $('stage').clientWidth
   m.textContent = text
   m.className = hot ? 'hot' : ''
-  m.style.transform = `translate(${clamp(p[0] - m.offsetWidth * shift, 6, wide - m.offsetWidth - 6)}px,${p[1]}px)`
+  m.style.transform = `translate(${clamp(p[0] - m.offsetWidth * shift, 6, wide - m.offsetWidth - 6)}px,${p[1] - up}px)`
 }
 const curve = k => {
   const c = $('lines'), d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight
   if (c.width != Math.round(w * d) || c.height != Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d) }
   pen.setTransform(d, 0, 0, d, 0, 0)
   pen.clearRect(0, 0, w, h)
-  for (let i = 0; i < 4; i++) $('m' + i).textContent = ''
+  for (let i = 0; i < 5; i++) $('m' + i).textContent = ''
   if (at < 0) return
   const view = chapter().view
   if (view == 'tones') {
@@ -386,9 +386,21 @@ const curve = k => {
     pen.lineWidth = 2
     pen.stroke()
     mark(0, 'low tones', -W / 2, -.18, D / 2 + .3)
-    mark(1, 'high tones', W / 2, -.18, D / 2 + .3, false, 1)
-    mark(2, 'filter', x, y(clamp(edge, 0, OCT)) + .55, D / 2 + .05, true, .5)
-    mark(3, 'a moment ago', -W / 2 - .15, 1.6, -D / 2, false, 1)
+    mark(1, 'high tones', W / 2, -.18, D / 2 + .3, false, .8)
+    mark(2, 'filter', x, y(clamp(edge, 0, OCT)), D / 2 + .05, true, .5, 30)
+    mark(3, 'a moment ago', W / 2 + 1.1, .7, D / 4)
+    // The height is how loud a tone is
+    const foot = stage.project(-W / 2 - .2, 0, D / 2 + .05), tip = stage.project(-W / 2 - .2, 2.7, D / 2 + .05)
+    pen.lineWidth = 2
+    pen.strokeStyle = '#b5a9a6'
+    pen.beginPath()
+    pen.moveTo(foot[0], foot[1])
+    pen.lineTo(tip[0], tip[1])
+    pen.moveTo(tip[0] - 5, tip[1] + 8)
+    pen.lineTo(tip[0], tip[1])
+    pen.lineTo(tip[0] + 5, tip[1] + 8)
+    pen.stroke()
+    mark(4, 'louder', -W / 2 - .2, 2.7, D / 2 + .05, false, .5, 20)
   } else if (view == 'wave') {
     mark(0, 'now', -W / 2, -1.4, D / 2, true)
     mark(3, 'a moment ago', -W / 2 - .15, .2, -D / 2, false, 1)

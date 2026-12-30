@@ -55,7 +55,7 @@ const COPY = {
    "title": "Turn down the filter",
    "lead": "CUTOFF decides how much of the top end gets through. All the way up you hear everything, all the way down only the bass is left.",
    "done": "That one knob does most of the work in acid.",
-   "look": "Bass is on the left, treble on the right. Watch the right side drop as you turn it down.",
+   "look": "Bass is on the left, treble on the right. The higher it goes, the louder that tone is. Watch the right side drop as you turn it down.",
    "more": [
     {
      "q": "What does it actually do?",
