@@ -7,8 +7,8 @@ Parts of the sound engine are based on the projects below. Both use the MIT Lice
 https://github.com/RobinSchmidt/Open303
 
 Used in `crates/rack/src/engine/bass.rs`: the structure of the diode ladder with a high pass in its feedback
-path, the shape of the square wave, the resonance curve, and how far the envelope pulls the resting
-cutoff down.
+path, the shape of the square wave, the corners of the coupling stages, and how far the envelope pulls the
+resting cutoff down.
 
 The MIT License
 

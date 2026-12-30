@@ -30,6 +30,7 @@ that day. Alternatives without a result were weighed on paper or added while wri
 23. [The program is called grooveterm](0023-name.md)
 24. [MIT licence, releases built by GitHub](0024-licence-and-releases.md)
 25. [Fit the drums to recordings of a 606 and an RD-6](0025-drums-fitted-to-recordings.md)
+26. [Bassline fitted to recordings of an x0xb0x](0026-bassline-fitted-to-an-x0xb0x.md)
 27. [A step looks at what really follows it](0027-what-follows-a-step.md)
 28. [The pattern in view can differ from the one that plays](0028-view-apart-from-playback.md)
 29. [Save while it runs, never replace what others wrote](0029-saving-while-it-runs.md)

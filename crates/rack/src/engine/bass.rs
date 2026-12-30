@@ -10,9 +10,18 @@ use std::f64::consts::{LN_2, PI, SQRT_2, TAU};
 /// Feedback at which the ladder starts to whistle
 const FULL_FEEDBACK: f64 = 17.0;
 /// Takes the feedback out of the low notes and keeps their bottom end
-const FEEDBACK_HIGH_PASS_HZ: f64 = 150.0;
-const COUPLING_HZ: [f64; 2] = [30.0, 15.0];
+const FEEDBACK_HIGH_PASS_HZ: f64 = 50.0;
+const COUPLING_HZ: [f64; 2] = [44.5, 24.2];
 
+// Values of a knob at 0, 1/2, 3/4 and at the end. The middle two are fitted to recordings of an
+// x0xb0x. Its full turn is reached at about 84 (CUTOFF) and 92 (ENVELOPE), the rest is extra range
+/// Resting cutoff in octaves above 1 Hz
+const CUTOFF_OCTAVES: [f64; 4] = [6.64, 7.65, 8.1, 12.24];
+const ENVELOPE_OCTAVES: [f64; 4] = [0.0, 1.1, 1.5, 5.5];
+/// Feedback, 1 starts to whistle high up. Low cutoffs need more
+const RESO_FEEDBACK: [f64; 4] = [0.0, 0.4, 0.66, 1.04];
+/// End of the curve above on the plain machine
+const PLAIN_FEEDBACK: f64 = 0.93;
 /// DRIVE at which nothing reaches the ladder, in octaves
 const SILENT: f64 = -20.0;
 
@@ -123,6 +132,42 @@ fn shaped_square(p: f64, d: f64) -> f64 {
     (69.98 * (2.0 * p - 1.0) + 4.37).tanh() - blep(p, d)
 }
 
+/// Value of a curve that runs straight between the positions 0, 1/2, 3/4 and 1 of a knob.
+fn through(curve: [f64; 4], k: f64) -> f64 {
+    let (i, part) = match k {
+        k if k < 0.5 => (0, k * 2.0),
+        k if k < 0.75 => (1, k * 4.0 - 2.0),
+        _ => (2, k * 4.0 - 3.0),
+    };
+    curve[i] + (curve[i + 1] - curve[i]) * part
+}
+
+/// DRIVE is normal in the middle. Below it the level fades to nothing, above it grows by the 66.6
+/// times of the Devil Fish.
+fn drive_octaves(k: f64) -> f64 {
+    let normal = 50.0 / 99.0;
+    match k {
+        k if k <= 0.0 => SILENT,
+        k if k < normal => 2.0 * (k / normal).log2(),
+        k => (66.6 * k.powf(6.15)).log2().max(0.0),
+    }
+}
+
+/// Position that sounds like the given one did when the curves of CUTOFF, RESO, ENVELOPE and DRIVE
+/// were not yet fitted to an x0xb0x. For sessions from that time.
+pub fn from_first_curves(control: usize, value: i32) -> i32 {
+    let k = value as f64 / 99.0;
+    let (before, now): (f64, fn(f64) -> f64) = match control {
+        CUTOFF => (100f64.log2() + 5.6 * k, |k| through(CUTOFF_OCTAVES, k)),
+        ENVELOPE => (5.5 * k, |k| through(ENVELOPE_OCTAVES, k)),
+        RESO => (1.01 * (1.0 - (-3.0 * k).exp()) / (1.0 - (-3f64).exp()), |k| through(RESO_FEEDBACK, k)),
+        DRIVE if value > 0 => ((66.6 * k.powf(6.15)).log2(), drive_octaves),
+        _ => return value,
+    };
+    let off = |v: i32| (now(v as f64 / 99.0) - before).abs();
+    (0..=99).min_by(|a, b| off(*a).total_cmp(&off(*b))).unwrap_or(value)
+}
+
 /// Keeps the output about as loud when more goes into the ladder.
 fn makeup(drive: f64) -> f64 {
     1.0 / NORMAL_DRIVE / (0.5 * drive.max(0.0)).exp2()
@@ -164,16 +209,19 @@ impl Bass {
         let k = |i: usize| knobs[i] as f64 / 99.0;
         let fall = |seconds: f64| (-1.0 / (seconds * self.rate)).exp();
         let rise = |seconds: f64| 1.0 - fall(seconds);
-        let octaves = k(ENVELOPE) * 5.5;
+        let octaves = through(ENVELOPE_OCTAVES, k(ENVELOPE));
         // The last position is the plain machine, the other two let the filter whistle
-        let top = if knobs[ACCENT_SWEEP] == 2 { 0.99 } else { 1.1 };
+        let mut feedback = RESO_FEEDBACK;
+        if knobs[ACCENT_SWEEP] == 2 {
+            feedback[3] = PLAIN_FEEDBACK;
+        }
         self.knobs.target = Settings {
             // The envelope also pulls the resting point down, as in the original circuit
-            base: 100f64.log2() + k(CUTOFF) * 5.6 - 0.294 * octaves,
+            base: through(CUTOFF_OCTAVES, k(CUTOFF)) - 0.294 * octaves,
             octaves,
-            reso: top * (1.0 - (-3.0 * k(RESO)).exp()) / (1.0 - (-3f64).exp()),
+            reso: through(feedback, k(RESO)),
             reso_knob: k(RESO),
-            drive: if knobs[DRIVE] > 0 { (66.6 * k(DRIVE).powf(6.15)).log2() } else { SILENT },
+            drive: drive_octaves(k(DRIVE)),
             accent: k(ACCENT),
             tracking: k(TRACKING),
             fm: k(FILTER_FM).powi(2) * 14.0,
@@ -275,7 +323,7 @@ impl Bass {
         let cutoff = (cutoff * fm).clamp(20.0, 18000_f64.min(0.45 * self.rate));
         // Wide open it would only whistle above everything else
         let reso = k.reso.min(1.1 - 0.08 * ((cutoff - 3000.0) / 7000.0).clamp(0.0, 1.0));
-        let filtered = self.ladder.run(wave, cutoff, reso * FULL_FEEDBACK) * makeup * (1.0 + k.reso);
+        let filtered = self.ladder.run(wave, cutoff, reso * FULL_FEEDBACK) * makeup * (1.0 + 3.0 * k.reso);
         let filtered = self.coupling[1].run(filtered);
 
         self.punch += (accent - self.punch) * c.punch_rise;
@@ -515,7 +563,10 @@ mod tests {
         let bottom = |cutoff: f64| ladder_gain(cutoff, 0.98 * FULL_FEEDBACK, cutoff / 5.0);
         let rise = |cutoff: f64| 20.0 * (peak(cutoff) / bottom(cutoff)).log10();
         assert!((14.0..26.0).contains(&rise(2000.0)), "{}", rise(2000.0));
-        assert!(rise(2000.0) > rise(500.0) + 6.0);
+        // The low mids of an x0xb0x need it at 200 Hz as well
+        assert!(rise(200.0) > 6.0, "{}", rise(200.0));
+        // Not on a bass note, where it would only boom
+        assert!(rise(2000.0) > rise(100.0) + 10.0, "{} {}", rise(2000.0), rise(100.0));
         assert!(peak(2000.0) > 1.5 * ladder_gain(2000.0, 0.98 * FULL_FEEDBACK, 1500.0));
     }
 
@@ -526,7 +577,7 @@ mod tests {
                 (ACCENT_SWEEP, switch),
                 (RESO, 99),
                 (DRIVE, 0),
-                (CUTOFF, 80),
+                (CUTOFF, 94),
                 (ENVELOPE, 0),
                 (DECAY, 99),
             ]);
@@ -651,6 +702,33 @@ mod tests {
     }
 
     #[test]
+    fn drive_is_heard_from_the_bottom_up() {
+        let loud = |drive: i32| {
+            // Without the filter whistling along
+            let mut b = bass(&[(DRIVE, drive), (RESO, 50)]);
+            b.note_on(65.4, 0, false, false);
+            20.0 * rms(&play(&mut b, STEP)).log10()
+        };
+        assert!(loud(0) < -100.0, "{}", loud(0));
+        assert!(loud(10) > loud(50) - 32.0, "{} {}", loud(10), loud(50));
+        assert!(loud(30) > loud(50) - 12.0, "{} {}", loud(30), loud(50));
+    }
+
+    #[test]
+    fn old_positions_find_their_sound_again() {
+        for value in 0..100 {
+            let k = value as f64 / 99.0;
+            let now = |i: usize| from_first_curves(i, value) as f64 / 99.0;
+            let cutoff = through(CUTOFF_OCTAVES, now(CUTOFF)) - 100f64.log2() - 5.6 * k;
+            assert!(cutoff.abs() < 0.1, "cutoff {value} is {cutoff} octaves off");
+            let envelope = through(ENVELOPE_OCTAVES, now(ENVELOPE)) - 5.5 * k;
+            assert!(envelope.abs() < 0.1, "envelope {value} is {envelope} octaves off");
+        }
+        assert_eq!((from_first_curves(DRIVE, 0), from_first_curves(DRIVE, 50)), (0, 50));
+        assert_eq!(from_first_curves(VOLUME, 33), 33);
+    }
+
+    #[test]
     fn turning_a_knob_does_not_step_the_filter() {
         let mut b = bass(&[(CUTOFF, 40)]);
         play(&mut b, 100);
@@ -726,7 +804,7 @@ mod tests {
     #[test]
     fn high_notes_do_not_fold_back() {
         assert!(folded(50) < -75.0, "{}", folded(50));
-        assert!(folded(99) < -55.0, "{}", folded(99));
+        assert!(folded(99) < -60.0, "{}", folded(99));
     }
 
     #[test]
@@ -757,6 +835,69 @@ mod tests {
                     assert!(y.is_finite() && y.abs() <= 1.0, "{y} at {rate} Hz");
                 }
             }
+        }
+    }
+
+    /// CUTOFF that rests closest to a frequency with ENVELOPE at 0.
+    fn cutoff_at(hz: f64) -> i32 {
+        let off = |v: i32| (through(CUTOFF_OCTAVES, v as f64 / 99.0) - hz.log2()).abs();
+        (0..=99).min_by(|a, b| off(*a).total_cmp(&off(*b))).unwrap()
+    }
+
+    /// Height of the resonance in dB above the harmonics below a third of the cutoff. Measured on a
+    /// held C with the fall of the saw taken out.
+    fn resonance(hz: f64, reso: i32) -> f64 {
+        let mut b = bass(&[(CUTOFF, cutoff_at(hz)), (RESO, reso), (ENVELOPE, 0), (TRACKING, 0), (DECAY, 99)]);
+        b.note_on(65.4, 0, false, false);
+        play(&mut b, RATE as usize);
+        let sound = play(&mut b, RATE as usize);
+        let harmonic = |n: usize| 20.0 * (n as f64 * level(&sound, 65.4 * n as f64, RATE)).log10();
+        let count = |hz: f64| (hz / 65.4) as usize;
+        let low: Vec<f64> = (1..=count((hz / 3.0).max(140.0))).map(harmonic).collect();
+        let peak = (count(hz / 2.0) + 1..=count(hz * 2.0)).map(harmonic).fold(f64::MIN, f64::max);
+        peak - low.iter().sum::<f64>() / low.len() as f64
+    }
+
+    /// Milliseconds until a slide has covered 90 % of the interval in pitch.
+    fn slide_time(slide: i32) -> f64 {
+        let mut b = bass(&[(SLIDE, slide)]);
+        b.note_on(65.4, 0, false, false);
+        b.note_on(130.8, 12, false, true);
+        let samples = (0..RATE as usize).take_while(|_| {
+            b.tick();
+            (b.freq / 65.4).log2() < 0.9
+        });
+        samples.count() as f64 / RATE * 1000.0
+    }
+
+    /// The figures in docs/adr/0022 and 0026:
+    /// `cargo test -p rack --release measure_the_bass -- --ignored --nocapture`
+    #[test]
+    #[ignore = "prints figures, checks nothing"]
+    fn measure_the_bass() {
+        for hz in [100.0, 200.0, 500.0, 1000.0, 2000.0] {
+            let height = [50, 75, 92, 99].map(|reso| format!("{reso}: {:.1}", resonance(hz, reso)));
+            println!("Resonance at {hz} Hz above the bass in dB, RESO {}", height.join("  "));
+        }
+        let start = |settings: &[(usize, i32)], accent: bool| {
+            let mut b = bass(settings);
+            b.note_on(65.4, 0, accent, false);
+            20.0 * rms(&play(&mut b, STEP)).log10()
+        };
+        println!("Accent louder by {:.1} dB, start values, 125 ms", start(&[], true) - start(&[], false));
+        for slide in [0, start_values()[SLIDE], 50, 99] {
+            println!("SLIDE {slide}: 90 % of the pitch after {:.0} ms", slide_time(slide));
+        }
+        let quiet = start(&[(RESO, 0)], false);
+        for reso in [10, 25, 50, 75, 92, 99] {
+            println!("RESO {reso}: {:+.1} dB against RESO 0", start(&[(RESO, reso)], false) - quiet);
+        }
+        let normal = start(&[], false);
+        for drive in [10, 20, 30, 40, 60, 80, 99] {
+            println!("DRIVE {drive}: {:+.1} dB against 50", start(&[(DRIVE, drive)], false) - normal);
+        }
+        for drive in [50, 80, 90, 99] {
+            println!("DRIVE {drive}: folds back at {:.0} dB", folded(drive));
         }
     }
 }

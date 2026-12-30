@@ -345,7 +345,7 @@ fn the_pinned_value_is_always_on_screen() {
         for keys in ["", "0", "7", "i"] {
             let mut app = app();
             press(&mut app, keys);
-            assert!(text(&draw(&mut app, width, height)).contains("[ ] RESO 92"), "{width}x{height}");
+            assert!(text(&draw(&mut app, width, height)).contains("[ ] RESO 96"), "{width}x{height}");
         }
     }
 }
@@ -382,7 +382,7 @@ fn a_running_sweep_is_recorded_step_by_step() {
     let base = start.knobs[CUTOFF];
     assert_eq!(
         [0, 1, 2, 3].map(|s| cutoff(&app, s)),
-        [Some(base + 10), Some(base + 20), Some(base + 30), None]
+        [Some(base + 10), Some((base + 20).min(99)), Some((base + 30).min(99)), None]
     );
     assert_eq!(app.song.knobs, start.knobs);
     press(&mut app, "\x1bz");

@@ -2,7 +2,7 @@
 
 use crate::app::App;
 use crate::controls::{CONTROLS, Machine};
-use crate::engine::{Engine, Msg};
+use crate::engine::{Engine, Msg, from_first_curves};
 use crate::skin::{Choice, Emblem};
 use crate::song::*;
 use panelkit::{Look, Palette};
@@ -10,9 +10,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use toml::Spanned;
 
+/// Files without this number hold knob positions from before the curves followed an x0xb0x
+const CURVES: u32 = 2;
+
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
 struct File {
+    curves: u32,
     look: String,
     case: String,
     /// Key of the pinned control, empty for none
@@ -177,6 +181,7 @@ impl App {
             machines.map(Part::Machine).chain(voices.map(|((s, _), _)| Part::Voice(Voice(s.to_string()))));
         let emblems = self.skin.cases().into_iter().zip(&self.skin.choice.emblems);
         let file = File {
+            curves: CURVES,
             look: self.skin.choice.look.name().into(),
             case: self.skin.case_to_save().into(),
             pinned: Some(self.pinned.map_or("", |i| CONTROLS[i].key).into()),
@@ -235,14 +240,18 @@ impl App {
                 self.skin.choice.emblems[i] = emblem;
             }
         }
+        let position = |i: usize, value: i32| {
+            let value = value.clamp(CONTROLS[i].min, CONTROLS[i].max);
+            if file.curves < CURVES { from_first_curves(i, value) } else { value }
+        };
         let song = &mut self.song;
         song.machine_muted = Machine::ALL.map(|m| file.muted.contains(&Part::Machine(m)));
         song.voice_muted =
             VOICES.map(|(short, _)| file.muted.contains(&Part::Voice(Voice(short.to_string()))));
         song.accent_all = file.accent_all;
-        for (c, value) in CONTROLS.iter().zip(&mut song.knobs) {
-            if let Some(v) = file.knobs.get(c.key) {
-                *value = (*v).clamp(c.min, c.max);
+        for (i, value) in song.knobs.iter_mut().enumerate() {
+            if let Some(v) = file.knobs.get(CONTROLS[i].key) {
+                *value = position(i, *v);
             }
         }
         for (pattern, notes) in song.bass.iter_mut().zip(bass) {
@@ -263,9 +272,8 @@ impl App {
             let steps = song.locks.get_mut(lock.pattern.wrapping_sub(1));
             let Some(step) = steps.and_then(|s| s.get_mut(lock.step.wrapping_sub(1))) else { continue };
             for i in LOCKABLE {
-                let k = &CONTROLS[i];
-                if let Some(v) = lock.knobs.get(k.key) {
-                    step.set(i, (*v).clamp(k.min, k.max));
+                if let Some(v) = lock.knobs.get(CONTROLS[i].key) {
+                    step.set(i, position(i, *v));
                 }
             }
         }
@@ -300,7 +308,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::controls::CUTOFF;
+    use crate::controls::{CUTOFF, start_values};
 
     #[test]
     fn a_session_survives_saving_and_loading() {
@@ -344,6 +352,22 @@ mod tests {
         assert_eq!((app.song.machine_muted, app.song.voice_muted), ([false; 2], [false; VOICES.len()]));
         assert_eq!(app.song.timing, Song::default().timing);
         assert_eq!(app.song.locks, Song::default().locks);
+    }
+
+    #[test]
+    fn an_old_session_moves_its_knobs_to_the_new_curves() {
+        let old = "[knobs]\ncutoff = 42\nenvelope = 80\nreso = 92\ndrive = 50\ndecay = 78\n\n\
+                   [[bassline.locks]]\npattern = 1\nstep = 1\ncutoff = 42\n";
+        let mut app = App::new(Song::default(), 1);
+        app.restore(old).unwrap();
+        // These were the start values, and they still are
+        assert_eq!(app.song.knobs, start_values());
+        assert_eq!(app.song.locks[0][0].get(CUTOFF), Some(start_values()[CUTOFF]));
+
+        // Once saved, the positions stay where they are
+        let mut again = App::new(Song::default(), 1);
+        again.restore(&app.session()).unwrap();
+        assert_eq!(again.song, app.song);
     }
 
     #[test]

@@ -7,6 +7,7 @@ mod sync;
 use crate::controls::{Machine, SHUFFLE, TEMPO, TUNE};
 use crate::song::{Gate, Locks, Song, Timing};
 use bass::Bass;
+pub use bass::from_first_curves;
 use drums::Drums;
 pub use drums::kick_shape;
 pub use sync::Event;

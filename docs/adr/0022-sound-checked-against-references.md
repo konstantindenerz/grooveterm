@@ -1,6 +1,7 @@
 # 22. Check the sound by measurement against references
 
-Status: Accepted
+Status: Accepted. The filter and knob curves of the bassline were fitted again in
+[26](0026-bassline-fitted-to-an-x0xb0x.md)
 Date: 2026-12-29
 
 ## Context
@@ -24,12 +25,23 @@ Some of the results, in the order before, after, Open303:
 
 | | before | after | Open303 |
 |---|---|---|---|
-| Resonance above the bass, RESO 92, 500 Hz | 33 dB | 10 dB | 8 dB |
-| the same at 2 kHz | 36 dB | 34 dB | 21 dB |
+| Resonance above the bass, RESO 92, 500 Hz | 33 dB | 9.5 dB | 9.4 dB |
+| the same at 2 kHz | 36 dB | 27 dB | 22 dB |
 | Accent is louder by | 6.9 dB | 9.8 dB | 10.1 dB |
-| Slide to 90 % | 58 ms | 58 ms | 36 ms |
+| Slide to 90 % at SLIDE 0 | 51 ms | 51 ms | 24 ms |
+
+The rows for resonance and slide were measured again on 2026-12-30, except for the resonance before
+the change. The first version of this table said 34 dB at 2 kHz, which could not be reproduced, and
+58 ms for the slide without its conditions. These are:
+
+- Resonance: held C at 65 Hz, saw, ENVELOPE 0, DRIVE 50, with the fall of the saw taken out. The
+  highest harmonic within an octave of the cutoff against the mean of those below a third of it.
+- Slide: time until 90 % of an octave upwards is covered, in pitch. In hertz it is 58 ms. With the
+  start value of SLIDE, 10, it takes 76 ms, or 87 ms in hertz. Open303 was set to 60 ms.
 
 The slide stays longer on purpose, the Devil Fish manual gives 60 ms.
+[Record 26](0026-bassline-fitted-to-an-x0xb0x.md) changed the filter and the knobs again and has the
+figures from then on, with the command that prints them.
 
 A second review from the same point of view measured the result again. These changes followed:
 

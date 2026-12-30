@@ -13,7 +13,7 @@ produced no such peak. Too much drive hid what was left of it.
 
 - Four pole ladder with saturation in the feedback path. The feedback is solved within the sample
   instead of using the previous output. The output mixes three and four poles.
-- Twice oversampled, band limited steps in the oscillator.
+- Twice oversampled, four times since [26](0026-bassline-fitted-to-an-x0xb0x.md), band limited steps in the oscillator.
 - Exponential envelopes for filter and volume.
 - A model of the accent capacitor: it charges from the envelope and drains slowly, so accents in a
   row climb.
