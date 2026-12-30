@@ -6,14 +6,12 @@ const keys = s => html(s).replace(/`([^`]+)`/g, '<kbd>$1</kbd>')
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const page = COPY.page
 
-/* ---- The track, in A. Notes as the program writes them */
-const ROOT = 9, FINAL = '9a 9 9_ 12a - 9 9a 4 9 9a 7_ - 9a 9_ 7 4a', LINE = FINAL.replaceAll('a', ''), HELD = '9 ~ ~ ~ ~ ~ - - 9 ~ ~ ~ ~ ~ - -'
-/* The finished track of the first page */
-const BARS = 24
+/* ---- The track: Confusion by New Order, in G sharp. Notes as the program writes them */
+const ROOT = 8, FINAL = '8a ~ ~ 8a - 8_a 8 - 11a - 11_a ~ 11_a 11a - 11_a', LINE = FINAL.replaceAll('a', ''), HELD = '8 ~ ~ ~ ~ ~ - - 8 ~ ~ ~ ~ ~ - -'
 /* The bassline sound the chapters lead to. The pedal comes after the filter, so its dirt stays */
 const SOUND = { cutoff: 38, reso: 67, envelope: 40, normal_decay: 50, accent_decay: 40, drive: 50, muffler: 3 }
 /* The drums as they are filled in for those who ask */
-const DRUMS = { BD: 'x...x...x...x...', OH: '..x...x...x...x.', CH: 'xxxxxxxxxxxxxxxx', CP: '....x.......x...' }
+const DRUMS = { BD: 'x...x...x...x...', OH: '..x...x...x..xx.', CH: 'x.xxx.xxx.xxx..x', CP: '....x.......x...' }
 const ROWS = ['BD', 'SD', 'CP', 'OH', 'CH'], VOICES = ['AC', 'BD', 'SD', 'LT', 'HT', 'CY', 'CP', 'OH', 'CH']
 const BASE = { tempo: 136, shuffle: 0, tune: 0, waveform: 1, cutoff: 99, reso: 0, envelope: 0, decay: 80, accent: 60, soft_attack: 0,
   normal_decay: 50, accent_decay: 40, tracking: 0, drive: 50, slide: 20, volume: 67, bass_drum: 84, bd_tune: 16, bd_decay: 50, hi_hat: 52, snare: 50, cymbal_clap: 50, hat_decay: 22, snappy: 55, drum_accent: 40,
@@ -23,10 +21,11 @@ const BASE = { tempo: 136, shuffle: 0, tune: 0, waveform: 1, cutoff: 99, reso: 0
 const PEDAL = 3
 const hits = voice => (now.rows[voice]?.match(/x/g) ?? []).length
 const missing = (voice, steps) => steps.filter(i => now.rows[voice]?.[i - 1] != 'x')
+const extra = (voice, steps) => steps.filter(i => now.rows[voice]?.[i - 1] == 'x')
 const knob = (...names) => names.map(n => ['control', index[n]])
 const row16 = voice => [['voice', VOICES.indexOf(voice)]]
 const count = what => now.notes.filter(n => n[what]).length
-const others = () => now.notes.filter((n, i) => n.note != first.notes[i]?.note).length
+const others = () => now.notes.filter((n, i) => !n.tie && n.note != first.notes[i]?.note).length
 const ACID = { ...SOUND, muffler: 0 }
 const CHAPTERS = {
   note: { view: 'wave', held: true, set: { decay: 99 }, tasks: [
@@ -51,8 +50,9 @@ const CHAPTERS = {
     { at: () => row16('BD'), ask: { BD: [1, 5, 9, 13] }, done: () => !missing('BD', [1, 5, 9, 13]).length },
     { at: () => knob('BD DECAY'), done: s => s.bd_decay >= 45 }] },
   hats: { view: 'drums', part: 1, solo: true, drums: true, rows: ['OH', 'CH'], set: {}, tasks: [
-    { at: () => row16('CH'), done: () => hits('CH') == 16 },
-    { at: () => row16('OH'), ask: { OH: [3, 7, 11, 15] }, done: () => !missing('OH', [3, 7, 11, 15]).length }] },
+    { at: () => row16('CH'), done: () => hits('CH') == 16 || now.rows.CH == DRUMS.CH },
+    { at: () => row16('CH'), drop: { CH: [2, 6, 10, 14, 15] }, done: () => !extra('CH', [2, 6, 10, 14, 15]).length },
+    { at: () => row16('OH'), ask: { OH: [3, 7, 11, 14, 15] }, done: () => !missing('OH', [3, 7, 11, 14, 15]).length }] },
   clap: { view: 'drums', part: 1, solo: true, drums: true, rows: ['CP'], set: {}, tasks: [
     { at: () => row16('CP'), ask: { CP: [5, 13] }, done: () => !missing('CP', [5, 13]).length }] },
   line: { view: 'steps', part: 2, set: SOUND, tasks: [
@@ -89,18 +89,17 @@ patterns = ["${notes}"]
 pattern = 1
 patterns = [{${rows.map(([n, r]) => `${n} = "${r}"`).join(', ')}}]
 `
-const demo = bar => {
-  // The knobs stay where the chapters leave them. Only the kick and the clap leave for four bars
-  const b = bar % BARS, out = b >= 16 && b < 20
-  const drums = Object.entries(DRUMS).filter(([d]) => !out || d == 'CH' || d == 'OH')
+/* The finished track of the first page, with the knobs where the chapters leave them */
+const demo = () => {
   const values = { ...BASE, ...SOUND }
   if (!heard.bass) values.volume = 0
   if (!heard.drums) values.drum_volume = 0
-  return write(values, FINAL, drums)
+  return write(values, FINAL, Object.entries(DRUMS))
 }
 
 const parse = word => {
   const m = /^(\d+)([_^]*)([as]*)$/.exec(word)
+  if (word == '~') return { note: null, tie: true }
   return m ? { note: +m[1] - ROOT + (m[2] == '^' ? 12 : m[2] == '_' ? -12 : 0), accent: m[3].includes('a'), slide: m[3].includes('s') } : { note: null }
 }
 /* The patterns as the program would save them */
@@ -108,6 +107,8 @@ const read = () => {
   const text = panel.save()
   now.line = /\[bassline\][^]*?patterns = \["([^"]*)"/.exec(text)?.[1] ?? ''
   now.notes = now.line.split(' ').map(parse)
+  // A held step keeps the note before it
+  now.notes.forEach((n, i) => { if (n.tie) n.note = now.notes[i - 1]?.note ?? null })
   now.rows = Object.fromEntries([...(text.split('[[drums.patterns]]')[1] ?? '').matchAll(/^(\w\w) = "(.*)"$/gm)].map(m => [m[1], m[2]]))
   now.s = Object.fromEntries(panel.tell(2).map(([k, v]) => [k, v !== '' && !isNaN(v) ? +v : v]))
 }
@@ -246,8 +247,9 @@ const aim = () => {
     }
   }
   if (!about) aim.about = ''
-  // Outlines on the steps that are still missing
-  const cells = Object.entries(task < (c?.tasks.length ?? 0) && t?.ask || {}).flatMap(([v, steps]) => missing(v, steps).map(i => all.filter(s => s.kind == 'voice' && s.n == VOICES.indexOf(v) && s.w < 10 && s.h == 1)[i - 1])).filter(Boolean)
+  // Outlines on the steps that are still missing, or still too many
+  const open = task < (c?.tasks.length ?? 0) && t, wrong = t?.drop ? extra : missing
+  const cells = Object.entries(open && (t.ask ?? t.drop) || {}).flatMap(([v, steps]) => wrong(v, steps).map(i => all.filter(s => s.kind == 'voice' && s.n == VOICES.indexOf(v) && s.w < 10 && s.h == 1)[i - 1])).filter(Boolean)
   const key = cells.map(s => s.x + ',' + s.y).join()
   if (key != aim.key) {
     aim.key = key
@@ -320,7 +322,7 @@ const blocks = () => {
   steps.forEach((s, i) => {
     const x = (i + .5) * w - W / 2, on = now.running && now.step == i, next = steps[(i + 1) % 16]
     const h = height(s), to = s.slide && next.note != null && i < 15 ? height(next) : h
-    stage.box(x, 0, s.slide ? w : w * .8, 1.1, -.9, h - .9 + (on ? .1 : 0), s.accent ? [1, .3, .26, on ? 1 : .55] : [...(on ? [.95, .55, .45] : [.42, .3, .33]), on ? .5 : 0], to - .9 + (on ? .1 : 0))
+    stage.box(x, 0, s.slide || next.tie && i < 15 ? w : w * .8, 1.1, -.9, h - .9 + (on ? .1 : 0), s.accent ? [1, .3, .26, on ? 1 : .55] : [...(on ? [.95, .55, .45] : [.42, .3, .33]), on ? .5 : 0], to - .9 + (on ? .1 : 0))
     stage.box(x, 1.2, w * .8, .3, -.95, -.9, [...(i % 4 ? DIM : COLD).slice(0, 3), on ? 1 : 0])
   })
 }
@@ -406,7 +408,7 @@ const watch = () => {
   if (step != now.step) {
     if (step == 0) bar = (bar + 1) % 8
     // A slide does not strike the filter again
-    if (!chapter().held && step >= 0 && now.notes[step]?.note != null && !now.notes[(step + 15) % 16]?.slide) { struck = performance.now(); accented = now.notes[step].accent }
+    if (!chapter().held && step >= 0 && now.notes[step]?.note != null && !now.notes[step].tie && !now.notes[(step + 15) % 16]?.slide) { struck = performance.now(); accented = now.notes[step].accent }
     now.step = step
     if ($('bars')) [...$('bars').children].forEach((b, i) => b.classList.toggle('on', now.running && i <= bar))
   }
@@ -423,7 +425,7 @@ const watch = () => {
   }
   aim()
 }
-let shown = 0, failed = false, playing = false, began = 0, sent = ''
+let shown = 0, failed = false, playing = false, sent = ''
 const frame = time => {
   requestAnimationFrame(frame)
   if (time - shown < 15) return
@@ -431,7 +433,7 @@ const frame = time => {
   shown = time
   if (at < 0) {
     if (playing) {
-      const text = demo((performance.now() - began) / 60000 * BASE.tempo / 4)
+      const text = demo()
       if (text != sent) { sent = text; sound.load(text) }
       tones()
       if (still++ % 10 == 0) aim()
@@ -474,8 +476,7 @@ const listen = () => once(async () => {
   await ready()
   playing = !playing
   if (playing) {
-    began = performance.now()
-    sound.load(sent = demo(0))
+    sound.load(sent = demo())
     row.fill(0)
   }
   play(playing)

@@ -2,7 +2,7 @@ const COPY = {
  "page": {
   "title": "Build an acid track",
   "intro": "This walks you through making an acid track on two machines: B4SS for the bassline and B34T for the drums. It's the same panel you get in the terminal, with the same keys.",
-  "inspiration": "We're going for the dark, distorted acid you'd have heard in a warehouse in the nineties. The riff and the beat are our own.",
+  "inspiration": "We're rebuilding the acid version of \"Confusion\" by New Order, the one from the club scene in Blade. By the end you'll have the riff, the beat and all that dirt.",
   "start": "Start",
   "sound_hint": "Sound starts when you hit Start, so check your volume first.",
   "speaker_hint": "Use headphones or decent speakers. You won't hear much of this on a laptop.",
@@ -125,7 +125,7 @@ const COPY = {
    "title": "Accents and slides",
    "lead": "An accent makes a note louder and opens the filter more. A slide ties a note to the next one, so there's no gap between them. This line gets its push from the accents.",
    "done": "Much better already.",
-   "look": "Taller blocks are higher notes. The bright ones have an accent, the ramps are slides.",
+   "look": "Taller blocks are higher notes, and wide ones are held. The bright ones have an accent, the ramps are slides.",
    "more": [
     {
      "q": "What are the 16 steps?",
@@ -137,7 +137,7 @@ const COPY = {
     },
     {
      "q": "Where do I put the accents?",
-     "a": "Try steps 1, 5, 9 and 13 first, then move one or two off the beat. If every step has one, none of them stand out."
+     "a": "In this riff nearly every note has one, which is why it hits so hard. Only step 7 goes without. In your own lines, try fewer and see which notes jump out."
     },
     {
      "q": "How many slides do I need?",
@@ -208,9 +208,9 @@ const COPY = {
   {
    "id": "hats",
    "title": "Add the hats",
-   "lead": "The closed hat plays on every step, quietly, and keeps things moving. The open hat goes between the kicks.",
+   "lead": "The closed hat keeps things moving, with a few gaps in it. The open hat goes between the kicks, plus one extra hit near the end of the bar.",
    "done": "Now it's rolling.",
-   "look": "Closed hats on every step, open hats between the kicks.",
+   "look": "Open hats between the kicks, closed hats around them.",
    "more": [
     {
      "q": "How loud should they be?",
@@ -227,7 +227,8 @@ const COPY = {
    ],
    "tasks": [
     "Put the CLOSED HAT on all 16 steps. The quick way is to press `e` three times.",
-    "Put the OPEN HAT on steps 3, 7, 11 and 15."
+    "Now take it off steps 2, 6, 10, 14 and 15.",
+    "Put the OPEN HAT on steps 3, 7, 11, 14 and 15."
    ]
   },
   {
@@ -267,7 +268,7 @@ const COPY = {
     },
     {
      "q": "What key is this in?",
-     "a": "A minor. The notes that fit are A, B, C, D, E, F and G. The ones in between can sound great too, just don't stay on them."
+     "a": "G sharp minor. The notes that fit are G#, A#, B, C#, D#, E and F#. The riff only uses G# and B. The ones in between can sound great too, just don't stay on them."
     }
    ],
    "tasks": [

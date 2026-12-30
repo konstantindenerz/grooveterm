@@ -14,7 +14,7 @@ sit after it, but clip softly and take the top off.
 - MUFFLER gets a third position: bass cut at 500 Hz, hard clipping that is not symmetrical, a low pass at
   5.2 kHz, a high pass at the output against rumble, and a little clean bottom end past the clipping.
 - It is off at the start, so nothing that exists sounds different.
-- The tutorial track uses it, in A minor at 136 BPM. Riff and beat are our own.
+- The tutorial track uses it: the riff and beat of Confusion by New Order, in G sharp minor at 136 BPM.
 
 ## Alternatives considered
 
