@@ -14,6 +14,7 @@ use sync::{Follower, Outbox};
 
 // Boxing the song would mean freeing memory on the audio thread
 #[allow(clippy::large_enum_variant)]
+#[derive(Clone, Copy)]
 pub enum Msg {
     Song(Song),
     /// Start with these patterns
@@ -57,6 +58,20 @@ pub enum Msg {
 const HEADROOM: f64 = 0.75;
 /// In beats, far less than a sample
 const ROUNDING: f64 = 1e-7;
+/// How much of its step a note lasts that is not held
+const NOTE_LENGTH: f64 = 0.55;
+
+/// What keeps the gate of the bassline open.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Sounding {
+    Nothing,
+    /// A step that started at this beat
+    Step(f64),
+    /// A note auditioned for this many more samples
+    Audition(f64),
+    /// A key on another device
+    Key,
+}
 
 pub struct Engine {
     rate: f64,
@@ -75,8 +90,10 @@ pub struct Engine {
     /// Beat of the next step before shuffle
     due: [f64; 2],
     locks: Locks,
-    /// Samples until the bass note ends
-    gate: Option<f64>,
+    sounding: Sounding,
+    /// The latest note slides on, also after ties
+    glides: bool,
+    /// The note lasts until the next step
     held: bool,
     skip: Option<(usize, usize)>,
     gain: [f64; 2],
@@ -104,7 +121,8 @@ impl Engine {
             next: [0; 2],
             due: [0.0; 2],
             locks: Locks::default(),
-            gate: None,
+            sounding: Sounding::Nothing,
+            glides: false,
             held: false,
             skip: None,
             gain: [1.0; 2],
@@ -125,6 +143,7 @@ impl Engine {
         }
         self.bass.set(&self.locks.apply(song.knobs));
         self.drums.set(&self.song.knobs);
+        self.look_ahead();
     }
 
     fn lock(&mut self, locks: Locks) {
@@ -151,13 +170,14 @@ impl Engine {
                 self.beat = 0.0;
                 self.step = [None; 2];
                 self.lock(Locks::default());
-                self.held = false;
+                self.silence();
                 self.skip = None;
                 self.running = true;
             }
             Msg::Stop => {
+                // Nothing may slide out of this note after the next start
+                self.silence();
                 if self.running {
-                    self.outbox.push(Event::NoteOff);
                     self.outbox.push(Event::Stop);
                 }
                 self.armed = None;
@@ -165,13 +185,14 @@ impl Engine {
                 self.step = [None; 2];
                 self.queued = [None; 2];
                 self.lock(Locks::default());
-                self.gate = None;
-                self.bass.note_off();
             }
             Msg::Cue(pattern) if !self.running => self.pattern = pattern,
             Msg::Cue(_) => {}
             Msg::Arm { from_start } => self.armed = Some(from_start),
-            Msg::Queue(machine, pattern) => self.queued[machine as usize] = pattern,
+            Msg::Queue(machine, pattern) => {
+                self.queued[machine as usize] = pattern;
+                self.look_ahead();
+            }
             Msg::Hold(locks) => {
                 if !self.running {
                     self.lock(locks);
@@ -179,14 +200,21 @@ impl Engine {
             }
             Msg::Audition { semitone, accent } => {
                 self.bass.note_on(self.pitch(semitone), semitone, accent, false);
-                self.gate = Some(0.16 * self.rate);
+                self.sounding = Sounding::Audition(0.16 * self.rate);
                 self.outbox.push(Event::Note { semitone, accent, slide: false });
             }
             Msg::Play { semitone, accent, slide } => {
-                self.gate = None;
+                // The key before may have ended with a stop
+                let slide = slide && self.sounding != Sounding::Nothing;
                 self.bass.note_on(self.pitch(semitone), semitone, accent, slide);
+                self.sounding = Sounding::Key;
             }
-            Msg::Release => self.bass.note_off(),
+            Msg::Release => {
+                if self.sounding == Sounding::Key {
+                    self.sounding = Sounding::Nothing;
+                    self.bass.note_off();
+                }
+            }
             Msg::Hit { voice, accent } => self.drums.hit(voice, accent),
             Msg::Strike { voice, accent, skip } => {
                 self.outbox.push(Event::Drum { voice, accent });
@@ -236,13 +264,20 @@ impl Engine {
             }
             self.beat += self.song.knobs[TEMPO] as f64 / 60.0 / self.rate * speed;
         }
-        if let Some(left) = &mut self.gate {
-            *left -= speed;
-            if *left <= 0.0 {
-                self.gate = None;
-                self.bass.note_off();
-                self.outbox.push(Event::NoteOff);
+        let over = match &mut self.sounding {
+            Sounding::Step(start) => {
+                let start = *start;
+                let length = (self.start_of_next(Machine::Bass) - start) * NOTE_LENGTH;
+                !self.held && self.beat + ROUNDING >= start + length
             }
+            Sounding::Audition(left) => {
+                *left -= 1.0;
+                *left <= 0.0
+            }
+            Sounding::Nothing | Sounding::Key => false,
+        };
+        if over {
+            self.silence();
         }
         let mut y = 0.0;
         for (m, sound) in [self.bass.tick(), self.drums.tick()].into_iter().enumerate() {
@@ -289,42 +324,82 @@ impl Engine {
 
     fn start_pattern(&mut self, machine: Machine) {
         let m = machine as usize;
+        self.pattern[m] = self.following(machine);
         if self.song.in_track_mode(machine) {
-            let chain = self.song.chains[m].as_slice();
-            self.chain_pos[m] = self.chain_pos[m].wrapping_add(1) % chain.len();
-            self.pattern[m] = chain[self.chain_pos[m]] as usize;
-        } else if let Some(p) = self.queued[m].take() {
-            self.pattern[m] = p;
+            self.chain_pos[m] = self.next_link(machine);
+        } else {
+            self.queued[m] = None;
+        }
+    }
+
+    fn next_link(&self, machine: Machine) -> usize {
+        let m = machine as usize;
+        self.chain_pos[m].wrapping_add(1) % self.song.chains[m].len
+    }
+
+    /// Pattern that plays when the current one ends.
+    fn following(&self, machine: Machine) -> usize {
+        let m = machine as usize;
+        if self.song.in_track_mode(machine) {
+            self.song.chains[m].slots[self.next_link(machine)] as usize
+        } else {
+            self.queued[m].unwrap_or(self.pattern[m])
         }
     }
 
     fn play_bass(&mut self, step: usize) {
-        let timing = self.timing(Machine::Bass);
         self.lock(self.song.locks[self.pattern[0]][step]);
-        let pattern = &self.song.bass[self.pattern[0]];
-        let (now, next) = (pattern[step], pattern[(step + 1) % timing.steps]);
-        if now.gate == Gate::Rest {
-            self.held = false;
-            self.gate = None;
-            self.bass.note_off();
-            self.outbox.push(Event::NoteOff);
-            return;
+        let now = self.song.bass[self.pattern[0]][step];
+        match now.gate {
+            Gate::Rest => self.silence(),
+            Gate::Tie => {
+                if let Sounding::Step(start) = &mut self.sounding {
+                    *start = self.beat;
+                }
+            }
+            Gate::Note => {
+                let semitone = now.semitone();
+                let accent = now.accent || self.song.accent_all;
+                let slide = self.held && self.sounding != Sounding::Nothing;
+                self.bass.note_on(self.pitch(semitone), semitone, accent, slide);
+                self.sounding = Sounding::Step(self.beat);
+                // A muted machine is silent on other devices too
+                self.outbox.push(match self.song.machine_muted[0] {
+                    false => Event::Note { semitone, accent, slide },
+                    true => Event::NoteOff,
+                });
+            }
         }
-        if now.is_note() {
-            let semitone = now.semitone();
-            let accent = now.accent || self.song.accent_all;
-            self.bass.note_on(self.pitch(semitone), semitone, accent, self.held);
-            // A muted machine is silent on other devices too
-            self.outbox.push(match self.song.machine_muted[0] {
-                false => Event::Note { semitone, accent, slide: self.held },
-                true => Event::NoteOff,
-            });
-        }
-        self.held = next.gate == Gate::Tie || (now.is_note() && now.slide && next.is_note());
-        self.gate = (!self.held).then(|| {
-            let samples = timing.beats() * 60.0 / self.song.knobs[TEMPO] as f64 * self.rate;
-            samples * 0.55
-        });
+        self.look_ahead();
+    }
+
+    /// Finds out whether the note lasts until the next step. That depends on what comes next, so
+    /// call it whenever that may have changed.
+    fn look_ahead(&mut self) {
+        let Some(step) = self.step[0] else { return };
+        let now = self.song.bass[self.pattern[0]][step];
+        let goes_on = self.next[0] < self.timing(Machine::Bass).steps;
+        let next = match goes_on {
+            true => self.song.bass[self.pattern[0]][self.next[0]],
+            false => self.song.bass[self.following(Machine::Bass)][0],
+        };
+        self.glides = match now.gate {
+            Gate::Note => now.slide,
+            Gate::Tie => self.glides,
+            Gate::Rest => false,
+        };
+        self.held = match next.gate {
+            Gate::Note => self.glides,
+            Gate::Tie => true,
+            Gate::Rest => false,
+        };
+    }
+
+    fn silence(&mut self) {
+        self.sounding = Sounding::Nothing;
+        self.held = false;
+        self.bass.note_off();
+        self.outbox.push(Event::NoteOff);
     }
 
     fn play_drums(&mut self, step: usize) {
@@ -749,5 +824,169 @@ mod tests {
         let first = plain.iter().zip(&locked).position(|(a, b)| a != b).unwrap();
         let step = 15.0 / song.knobs[TEMPO] as f64 * RATE;
         assert!((first as f64 - step * 4.0).abs() < 200.0, "{first}");
+    }
+
+    fn song(patterns: &[&str]) -> Song {
+        let mut song = Song::default();
+        (song.knobs[TEMPO], song.knobs[SHUFFLE]) = (120, 0);
+        song.machine_muted[1] = true;
+        for (pattern, text) in song.bass.iter_mut().zip(patterns) {
+            *pattern = parse_bass(text);
+        }
+        song
+    }
+
+    /// Level of each of the next steps of 6000 samples.
+    fn levels(e: &mut Engine, steps: usize) -> Vec<f64> {
+        let mut tick = || {
+            let _ = e.outbox.drain();
+            e.tick() as f64
+        };
+        (0..steps).map(|_| rms(&std::array::from_fn::<_, 6000, _>(|_| tick()))).collect()
+    }
+
+    const LAST: &str = "- - - - - - - - - - - - - - - ";
+
+    /// Notes sent to other devices, with whether they slide.
+    fn notes(e: &mut Engine, samples: usize) -> Vec<(i32, bool)> {
+        let mut found = vec![];
+        for _ in 0..samples {
+            e.tick();
+            found.extend(e.events().filter_map(|event| match event {
+                Event::Note { semitone, slide, .. } => Some((semitone, slide)),
+                _ => None,
+            }));
+        }
+        found
+    }
+
+    #[test]
+    fn a_note_goes_on_into_the_next_pattern_of_the_chain() {
+        let last = |text: &str| format!("{LAST}{text}");
+        for (first, second, expected) in [
+            ("0s", "12", vec![(0, false), (12, true)]),
+            ("0", "12", vec![(0, false), (12, false)]),
+            ("0", "~", vec![(0, false)]),
+            ("~", "5", vec![(5, false)]),
+        ] {
+            let mut song = song(&[&last(first), second]);
+            song.knobs[MODE] = 1;
+            song.chains[0] = Chain::new(&[0, 1]);
+            let mut e = running(song);
+            assert_eq!(notes(&mut e, 6000 * 17), expected, "{first} then {second}");
+            e.handle(Msg::Run([0, 0]));
+            let heard = levels(&mut e, 18);
+            assert!(heard[16] > 0.01, "{first} then {second}: {heard:?}");
+            assert!(heard[17] < heard[16] / 5.0, "{first} then {second}: {heard:?}");
+        }
+    }
+
+    #[test]
+    fn a_pattern_queued_at_the_last_moment_counts() {
+        let first = format!("0 {}0s", &LAST[2..]);
+        let song = song(&[&first, "- 3", "7"]);
+        // Until then the note would have gone on into the same pattern, or into the third
+        for before in [None, Some(2)] {
+            let mut e = running(song);
+            levels(&mut e, 1);
+            e.handle(Msg::Queue(Machine::Bass, before));
+            levels(&mut e, 14);
+            notes(&mut e, 5900);
+            assert!(e.held);
+            e.handle(Msg::Queue(Machine::Bass, Some(1)));
+            notes(&mut e, 2);
+            assert_eq!(e.sounding, Sounding::Nothing);
+        }
+        // The other way round the note has ended already, so the next one starts afresh
+        let mut e = running(song);
+        levels(&mut e, 1);
+        e.handle(Msg::Queue(Machine::Bass, Some(1)));
+        levels(&mut e, 14);
+        notes(&mut e, 5900);
+        e.handle(Msg::Queue(Machine::Bass, Some(2)));
+        assert_eq!(notes(&mut e, 200), [(7, false)]);
+        assert!(levels(&mut e, 1)[0] > 0.01);
+        // Early enough it slides
+        let mut e = running(song);
+        levels(&mut e, 1);
+        e.handle(Msg::Queue(Machine::Bass, Some(1)));
+        levels(&mut e, 14);
+        notes(&mut e, 1000);
+        e.handle(Msg::Queue(Machine::Bass, Some(2)));
+        assert_eq!(notes(&mut e, 5100), [(7, true)]);
+    }
+
+    #[test]
+    fn track_mode_switched_at_the_last_moment_counts() {
+        let mut song = song(&[&format!("{LAST}0s"), "7"]);
+        song.chains[0] = Chain::new(&[1]);
+        let mut e = running(song);
+        levels(&mut e, 15);
+        notes(&mut e, 1000);
+        assert!(!e.held);
+        song.knobs[MODE] = 1;
+        e.handle(Msg::Song(song));
+        assert_eq!(notes(&mut e, 5100), [(7, true)]);
+    }
+
+    #[test]
+    fn a_held_note_slides_on() {
+        assert_eq!(notes(&mut running(song(&["0s ~ ~ 12 3"])), 30_000), [(0, false), (12, true), (3, false)]);
+        assert_eq!(notes(&mut running(song(&["0 ~ 12"])), 18_000), [(0, false), (12, false)]);
+    }
+
+    #[test]
+    fn nothing_slides_out_of_a_note_that_was_stopped() {
+        let mut e = running(song(&["0s 12"]));
+        notes(&mut e, 3000);
+        e.handle(Msg::Stop);
+        levels(&mut e, 2);
+        e.handle(Msg::Arm { from_start: false });
+        e.pulse(0.0);
+        assert_eq!(notes(&mut e, 3100), [(12, false)]);
+        assert!(levels(&mut e, 1)[0] > 0.01);
+    }
+
+    #[test]
+    fn a_key_held_across_a_stop_does_not_silence_the_next() {
+        let mut e = Engine::new(RATE, song(&[]));
+        let key = |semitone, slide| Msg::Play { semitone, accent: false, slide };
+        e.handle(key(0, false));
+        levels(&mut e, 1);
+        e.handle(Msg::Stop);
+        assert!(levels(&mut e, 2)[1] < 1e-4);
+        e.handle(key(12, true));
+        assert!(levels(&mut e, 1)[0] > 0.01);
+    }
+
+    #[test]
+    fn letting_go_of_a_key_does_not_end_a_step() {
+        let mut e = running(song(&["- 0 ~ ~"]));
+        e.handle(Msg::Play { semitone: 0, accent: false, slide: false });
+        levels(&mut e, 2);
+        e.handle(Msg::Release);
+        assert!(levels(&mut e, 1)[0] > 0.01);
+    }
+
+    #[test]
+    fn a_note_ends_well_before_the_next_at_any_shuffle() {
+        for shuffle in [0, 45, 60] {
+            let mut song = song(&["0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"]);
+            (song.knobs[TEMPO], song.knobs[SHUFFLE]) = (240, shuffle);
+            let mut e = running(song);
+            let mut ended = 0;
+            for i in 0..48_000 {
+                let before = e.sounding;
+                e.tick();
+                match (before, e.sounding) {
+                    (Sounding::Step(_), Sounding::Nothing) => ended = i,
+                    (Sounding::Nothing, Sounding::Step(_)) if i > 0 => {
+                        assert!(i - ended > 500, "shuffle {shuffle}: {} samples", i - ended)
+                    }
+                    (Sounding::Step(a), Sounding::Step(b)) => assert_eq!(a, b, "shuffle {shuffle}"),
+                    _ => {}
+                }
+            }
+        }
     }
 }
