@@ -3,7 +3,6 @@
 import {open} from './lib.mjs';import {writeFileSync,mkdirSync} from 'node:fs'
 const J=JSON.stringify,FPS=30,only=process.argv[2],quick=process.argv[3]=='quick',sketch=process.argv[3]=='sketch',[CW,CH]=sketch?[14,29]:[30,62]
 const sweep=(from,bars,keys)=>keys.map((k,i)=>[from+bars*i/keys.length,k]),x=(n,k)=>Array(n).fill(k)
-const cell=(c,r)=>({click:[c,r]})
 // What is typed on a step of a bar. A bit late, as a person would, so the program takes it for this step
 const on=(bar,step,keys)=>[...keys].map((k,i)=>[bar+(step-1+.12+i*.16)/16,k])
 export const FILMS={
@@ -18,7 +17,7 @@ export const FILMS={
    // the filter, then more level into it
    ...sweep(3.02,.93,x(30,'Up')),...sweep(4,.93,x(35,']')),
    // written into the steps
-   [4.98,'i'],...sweep(5,.5,x(3,'SUp')),...sweep(5.5,.5,x(5,'SDown')),[6,'Esc'],[6.02,{click:[44,27]}],
+   [4.98,'i'],...sweep(5,.5,x(3,'SUp')),...sweep(5.5,.5,x(5,'SDown')),[6,'Esc'],[6.02,{click:[43,27]}],
    // the beat, key by key, each just before it plays
    [7,'0'],[7.02,'7'],...[0,1,2,3].flatMap(i=>[...x(4,'Right').map((k,j)=>[7.04+i*.25+j*.02,k]),[7.17+i*.25,'Enter']]),
    ...x(7,'Down').map((k,j)=>[8.02+j*.02,k]),[8.22,'e'],[8.47,'e'],[8.72,'e'],
@@ -30,25 +29,13 @@ export const FILMS={
    [15.86,{click:[19,31]}],[15.9,'Enter'],[15.92,'1'],
    [17,'T'],[17,'Down'],[17,'Enter'],[17,'v'],[18,'T'],[18,'Down'],[18,'Enter'],[18,'v'],[18,'v'],[19,'T'],[19,'Down'],[19,'Enter'],[19,'v'],
    [20,'T'],[20,'Down'],[20,'Enter'],...sweep(20,.95,x(12,'Up')),
-   [21,'0'],[22,'0'],[22.02,'1'],...sweep(22,1,x(14,'Down')),...sweep(23,1,x(14,'Up')),...sweep(24,1.9,x(48,'Down')),[26,' ']]},
- studio:{bpm:128,start:3,bars:24,tail:4.6,
-  session:'curves = 2\ncase = "silver"\nlook = "night"\nmuted = ["drums"]\n[knobs]\ntempo = 128\n',
-  events:[[0,' '],[2,'M'],
-   ...sweep(4,1.1,x(30,'Up')),...sweep(5.1,.8,x(36,'Down')),
-   ...sweep(6,.95,x(34,'[')),...sweep(6.05,.9,x(16,'Up')),...sweep(7,.9,x(34,']')),...sweep(7.05,.9,x(12,'Down')),
-   [9,'F1'],[10,'F1'],
-   [9.98,'i'],...sweep(10,.5,x(4,'SUp')),...sweep(10.5,.5,x(5,'SDown')),[11,'Esc'],
-   [12,cell(85,13)],[12.02,'1'],[13.96,cell(76,13)],[13.97,'1'],
-   [14,'F1'],...sweep(14,.3,x(24,'Down')),...sweep(14.4,1.55,x(40,'Up')),[16,'F1'],...sweep(16,.3,x(14,'Down')),
-   [16,'T'],[16,'Down'],[16,'Enter'],[16,'v'],[17,'T'],[17,'Down'],[17,'Enter'],[17,'v'],[17,'v'],[18,'T'],[18,'Down'],[18,'Enter'],[18,'v'],
-   [19,'T'],[19,'Down'],[19,'Enter'],[19,'v'],[19.25,'v'],[19.5,'v'],[19.75,'v'],
-   [19.9,{click:[19,31]}],[19.95,'Enter'],[19.96,'1'],
-   ...sweep(20,1.7,x(40,'Up')),...sweep(22,.5,x(30,'Down')),...sweep(22.5,1.4,x(34,'Up')),[24,' ']]},
- blackout:{bpm:132,start:1.6,bars:12,tail:3.4,
-  session:'curves = 2\ncase = "modded"\nlook = "night"\nmuted = ["drums"]\n[badge]\nmodded = "evil"\n[knobs]\ntempo = 132\ncutoff = 6\nreso = 88\nenvelope = 34\nmuffler = 0\naccent = 88\ndrive = 58\nwaveform = 0\n[bassline]\npattern = 5\ntrack = [5]\npatterns = ["","","","","0a 0s 12 0 1as 0 0^ - 0a 6s 7 0 1 0^as 0 -"]\n[drums]\npattern = 5\ntrack = [5]\npatterns = [{},{},{},{},{BD="x...x...x...x...",SD="....x.......x...",CP="....x.......x...",CH="xxxxxxxxxxxxxxxx",OH="..x...x...x...x.",AC="..x...x...x...x."}]\n',
-  events:[[0,' '],...sweep(1,3,x(22,'Up')),[4,'M'],[4,'F1'],...sweep(4,3,x(20,'Up')),...sweep(6,1.7,x(10,'[')),
-   [7,'M'],...sweep(7,.74,x(36,'Up')),[7.75,{click:[2,14]}],[7.76,'1'],
-   [8,'M'],[8,'F1'],[8,cell(85,13)],[8.01,'1'],...sweep(8,.6,x(30,'Down')),...sweep(9,1,x(24,'Up')),...sweep(10,1,x(24,'Down')),...sweep(11,.95,x(34,'Up')),[12,' ']]}}
+   [21,'0'],[23,'0'],[23.02,'1'],...sweep(24,1.9,x(48,'Down')),[26,' ']]},
+ // The teaser: the bassline alone in the dark, hats without a kick, a breath, and Drum 6 comes up with the drop
+ dark:{bpm:138,start:3.2,bars:14,tail:1.6,
+  session:'curves = 2\ncase = "modded"\nlook = "night"\npinned = "drive"\nmuted = ["drums"]\n[badge]\nmodded = "evil"\n[knobs]\ntempo = 138\nshuffle = 0\nwaveform = 1\ncutoff = 8\nreso = 62\nenvelope = 34\ndecay = 80\naccent = 66\nsoft_attack = 0\nnormal_decay = 46\naccent_decay = 40\ntracking = 0\ndrive = 70\nslide = 20\nmuffler = 3\nvolume = 62\nbass_drum = 92\nbd_tune = 14\nbd_decay = 52\nhi_hat = 60\nsnare = 56\ncymbal_clap = 62\nhat_decay = 26\ndrum_volume = 84\n[bassline]\npatterns = ["4a 4 - 4^a - 4 7a - 4as 4 - 2a - 4^a 3a 2"]\n[drums]\npatterns = [{BD = "x...x...x...x...", CP = "....x.......x...", OH = "..x...x...x...x.", CH = "xxxxxxxxxxxxxxxx", LT = "...........x..x.", AC = "..x...x...x...x."}]\n',
+  events:[[0,' '],...sweep(1,3,x(26,'Up')),[3.98,'F1'],[4,'M'],...sweep(4,3,x(22,'Up')),
+   [7,'M'],...sweep(7,.35,x(30,'Down')),...sweep(7.4,.58,x(44,'Up')),
+   [8,'M'],[8,'F1'],[8.01,'0'],[8.03,'7'],[10,'0'],[10.02,'1'],...sweep(10,.9,x(24,'Down')),...sweep(11,.95,x(34,'Up')),...sweep(12,1.9,x(56,'Down')),[14,' ']]}}
 if(import.meta.main){
  const b=await open()
  for(const [name,f] of Object.entries(FILMS)){ if(only&&only!='all'&&only!=name)continue

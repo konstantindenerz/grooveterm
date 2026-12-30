@@ -149,14 +149,18 @@ def build(font_dir=WEB+'/fonts'):
         bmesh.ops.recalc_face_normals(bm,faces=bm.faces)
         o=obj('glass',bm,[m],root,False); planar_uv(o); o.location.z=.004
         be=o.modifiers.new('b','BEVEL'); be.width=.012; be.segments=3; return o
-    glass(37,9,65,14); glass(0,32,136,34)
+    glass(0,32,136,34)
+    # Two sets of knobs, keys and lamps: b with Bass 3 in front, d with Drum 6. Only one is out at a time
+    R['decks']={'b':[],'d':[]}; R['deck']='b'
+    R['decks']['b'].append(glass(37,9,53,13)); R['decks']['d'].append(glass(61,9,80,13))
 
     # ---- knobs
-    knobs=[(0,5,4.45,.262),(1,14,4.45,.262),(2,23,4.45,.262),(3,32,4.45,.262),(4,41,4.45,.262),(5,50,4.45,.262),
-           (6,71,4.45,.262),(7,80,4.45,.262),(8,89,4.45,.262),(9,98,4.45,.262),(10,107,4.45,.262),
-           (17,19.5,11.45,.335),(18,31,11.45,.335),(11,70,11.45,.27),(12,93,11.45,.27),(21,104,11.45,.345)]
+    knobs=[('b',i,c,4.45,.262) for i,c in((0,5),(1,14),(2,23),(3,32),(4,41),(5,50),(6,71),(7,80),(8,89),(9,98),(10,107))]
+    knobs+=[('b',17,19.5,11.45,.335),('b',18,31,11.45,.335),('b',11,59,11.45,.335),('b',12,83,11.45,.27),('b',21,93,11.45,.345)]
+    knobs+=[('d',i,c,4.45,.262) for i,c in((30,29),(31,38),(32,47),(33,56),(34,65),(35,74),(36,95),(37,104),(38,113),(39,122),(40,131))]
+    knobs+=[('d',41,43.5,11.45,.335),('d',42,55,11.45,.335),('d',43,98,11.45,.27),('d',44,107,11.45,.27),('d',45,116,11.45,.27),('d',46,128,11.45,.345)]
     R['knobs']={}
-    for (cid,c,r,rad) in knobs:
+    for (deck,cid,c,r,rad) in knobs:
         h=.36 if rad<.3 else .42
         e=bpy.data.objects.new('knob%d'%cid,None); s.collection.objects.link(e); e.parent=root; e.location=(X(c),Y(r),.006)
         prof=[(rad*1.13,0),(rad*1.13,.05),(rad*1.09,.075),(rad*1.0,.085),(rad*.965,h-.035),(rad*.95,h-.014),(rad*.925,h-.003),(rad*.9,h)]
@@ -175,15 +179,16 @@ def build(font_dir=WEB+'/fonts'):
         d=obj('top',bm,[M_cap],e,False); planar_uv(d,(X(c),Y(r)))
         bm=bmesh.new(); bmesh.ops.create_cube(bm,size=1); bmesh.ops.scale(bm,vec=(.034,.03,h-.09),verts=bm.verts); bmesh.ops.translate(bm,vec=(0,rad*.985,h/2+.036),verts=bm.verts)
         p=obj('ptr',bm,[M_ptr],o,False)
-        R['knobs'][cid]=(e,o)
+        R['knobs'][cid]=(e,o); R['decks'][deck].append(e)
 
     # ---- keys: name, columns and rows
-    keys=[('run',3,19,14,22.05)]
-    keys+=[('n%d'%n,19.0+7*i,21,22.05+7*i,23.02) for i,n in enumerate([0,2,4,5,7,9,11,12])]
-    keys+=[('b%d'%n,c,18,c+3.05,20.02) for n,c in((1,23),(3,30),(6,44),(8,51),(10,58))]
-    keys+=[('down',77,20,80.05,22.02),('up',82,20,85.05,22.02),('acc',88,20,91.05,22.02),('slide',93,20,96.05,22.02),('back',101,17,108.05,19),('next',101,20,108.05,25)]
+    keys=[('b','run',3,18,14,22.05)]
+    keys+=[('b','n%d'%n,19.0+7*i,21,22.05+7*i,23.02) for i,n in enumerate([0,2,4,5,7,9,11,12])]
+    keys+=[('b','b%d'%n,c,18,c+3.05,20.02) for n,c in((1,23),(3,30),(6,44),(8,51),(10,58))]
+    keys+=[('b','down',77,20,80.05,22.02),('b','up',82,20,85.05,22.02),('b','acc',88,20,91.05,22.02),('b','slide',93,20,96.05,22.02),('b','back',101,17,108.05,19),('b','next',101,20,108.05,25)]
+    keys+=[('d','drun',26,18,37,21.02)]+[('d','p%d'%i,40+6*i,17,44.05+6*i+(i==15),20.0) for i in range(16)]
     R['keys']={}
-    for (name,c0,r0,c1,r1) in keys:
+    for (deck,name,c0,r0,c1,r1) in keys:
         g=.02; w,hh=(c1-c0)*.1+g*2,(r1-r0)*RH+g*2; cx,cy=(X(c0)+X(c1))/2,(Y(r0)+Y(r1))/2
         bm=bmesh.new(); bmesh.ops.create_cube(bm,size=1); bmesh.ops.scale(bm,vec=(w,hh,.2),verts=bm.verts); bmesh.ops.translate(bm,vec=(0,0,.05),verts=bm.verts)
         up=[e for e in bm.edges if abs(e.verts[0].co.z-e.verts[1].co.z)>.1]; bmesh.ops.bevel(bm,geom=up,offset=.045,segments=4,profile=.5,affect='EDGES')
@@ -196,17 +201,18 @@ def build(font_dir=WEB+'/fonts'):
         R['keys'][name]=o
         # the slot the key sits in
         bm=bmesh.new(); bmesh.ops.create_grid(bm,x_segments=1,y_segments=1,size=.5); bmesh.ops.scale(bm,vec=(w+.035,hh+.035,1),verts=bm.verts)
-        q=obj('slot',bm,[M_hole],root,False); q.location=(cx,cy,.0085)
+        q=obj('slot',bm,[M_hole],root,False); q.location=(cx,cy,.0085); R['decks'][deck]+=[o,q]
 
     # ---- LED domes, all of them look at the picture below
-    sites=[(95,14)]+[(x,17) for x in(24,31,45,52,59,76,84,91)]+[(12,18)]+[(x,19) for x in(78,83,89,94)]+[(20+7*i,20) for i in range(8)]
-    sites+=[(x,26) for x in(11,17,23,29,36,42,48,54,61,67,73,79,86,92,98,104)]
+    sites=[(107,11),(12,17)]+[(x,17) for x in(24,31,45,52,59,76,84,91)]+[(x,19) for x in(78,83,89,94)]+[(20+7*i,20) for i in range(8)]+[(x,26) for x in(12,17,23,29,36,42,48,54,61,67,73,79,86,92,98,104)]
     grid=[(118+i,r) for i in range(16) for r in range(11,20)]
-    def domes(name,sites,rad,h):
+    dsites=[(35,17)]+[(40+6*i,16) for i in range(16)]+[(37,r) for r in range(22,31)]
+    R['sites']={'b':sites,'d':dsites}
+    def domes(name,sites,rad,h,off=.028):
         bm=bmesh.new(); uvs=[]
         for (c,r) in sites:
             x,y=X(c+.5),Y(r+.5); prev=None; Ns=20
-            u=((x+.028+W/2)/W,(y+H/2)/H)
+            u=((x+off+W/2)/W,(y+H/2)/H)
             for j in range(6):
                 a=j/5*math.pi/2; rr=rad*math.cos(a); z=h*math.sin(a)
                 ring=[bm.verts.new((x+rr*math.cos(2*math.pi*i/Ns),y+rr*math.sin(2*math.pi*i/Ns),z)) for i in range(Ns)] if j<5 else [bm.verts.new((x,y,h))]
@@ -220,7 +226,24 @@ def build(font_dir=WEB+'/fonts'):
         for p in o.data.polygons:
             for li in p.loop_indices: uv.data[li].uv=uvs[p.index]
         o.location.z=.006; return o
-    R['leds']=domes('leds',sites,.056,.05); R['grid']=domes('grid',grid,.05,.032)
+    R['leds']=domes('leds',sites,.056,.05); R['grid']=domes('grid',grid,.05,.032,.031); R['dleds']=domes('leds',dsites,.056,.05)
+    # the beat: a bar of light for every step of every voice
+    bm=bmesh.new(); uvs=[]
+    for i in range(16):
+        for r in range(22,31):
+            x,y=X(41.55+6*i+(.5 if i==15 else 0)),Y(r+.5); u=((X(41.25+6*i)+W/2)/W,(Y(r+.375)+H/2)/H); prev=None; Ns=28; hw,rr0=.15,.052
+            for j in range(6):
+                t=j/5*math.pi/2; rr=rr0*math.cos(t); z=.045*math.sin(t); ring=[]
+                for k in range(Ns):
+                    q=2*math.pi*k/Ns; ring.append(bm.verts.new((x+(hw if math.cos(q)>0 else -hw)+max(rr,.0008)*math.cos(q),y+max(rr,.0008)*math.sin(q),z)))
+                if prev:
+                    for k in range(Ns): bm.faces.new((prev[k],prev[(k+1)%Ns],ring[(k+1)%Ns],ring[k])); uvs.append(u)
+                prev=ring
+            bm.faces.new(prev); uvs.append(u)
+    o=obj('grid',bm,[M_led],root); uv=o.data.uv_layers.new(name='ui'); o.location.z=.006
+    for p in o.data.polygons:
+        for li in p.loop_indices: uv.data[li].uv=uvs[p.index]
+    R['dgrid']=o; R['decks']['b']+=[R['leds'],R['grid']]; R['decks']['d']+=[R['dleds'],o]
 
     # ---- screws in the corners of the shell would crowd the panel: two on each side cheek instead
     font=bpy.data.fonts.load(font_dir+'/JetBrainsMono-Bold.woff')
@@ -294,9 +317,15 @@ def build(font_dir=WEB+'/fonts'):
     for w_ in('yellow','c64','modded','silver'):
         o=text(w_,8.6 if len(w_)<4 else 6.4,(0,0,0),(0,0,0),mw,.002,spacing=.92); o.parent=None; o.location=(0,9.2,-1.995); o.hide_render=True; R['words'][w_]=o
     R['parts']=[(o,o.location.z) for o in root.children]
-    root.rotation_euler=(math.atan2(zb-zf,yb-lipy)*-1,0,0)
     root.rotation_euler=(math.radians(4.0),0,0)
-    return R
+    front(R,'b'); return R
+
+def front(R,deck):
+    # which machine is out
+    R['deck']=deck
+    for k,l in R['decks'].items():
+        for o in l:
+            for q in(o,*o.children_recursive): q.hide_render=k!=deck
 
 def rgb(h):
     h=h.lstrip('#'); f=lambda v:(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4)
