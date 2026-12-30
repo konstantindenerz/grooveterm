@@ -26,12 +26,13 @@ Playing:
 - The machines are called Bass 3 and Drum 6 now. The panel shows a large 3 with a wave and a large 6 with
   four beats, and the 6 lights up with the bass drum. Old sessions and themes with `303` still load
 - An icon: a prompt that winks
-- The tutorial runs on the real panel and teaches both machines, bassline and drums
+- The tutorial runs on the real panel and teaches both machines, bassline and drums. Back and Next stay in
+  one place
 - The pedal on MUFFLER 3 is denser and leaves less bass and no rumble
 - The tutorial builds Confusion by New Order: square wave, accents, and the pedal after the filter. It plays
   exactly what the panel shows, with no reverb or level correction on top
 - On the page a knob turns evenly while you drag it, also past the edge of the panel
-- An evil smiley for the panel. `b` goes through the emblems
+- An evil smiley with fangs for the panel. `b` goes through the emblems
 - The program runs [in the browser](https://konstantin-denerz.com/grooveterm/), with a
   [guide](https://konstantin-denerz.com/grooveterm/guide.html)
 
