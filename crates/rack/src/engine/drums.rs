@@ -1,8 +1,8 @@
 //! Eight drum voices: ringing sines for the skins, six squares for the metal, filtered noise.
 //!
-//! Frequencies and filters follow from the component values in the TR-606 service notes, as worked
-//! out in the 606 kit of Phosphor. Where the schematic leaves a time open it is chosen by hand.
-//! The clap is not part of a 606.
+//! Structure, kick and filters follow the TR-606 service notes, as worked out in the 606 kit of
+//! Phosphor. Pitch of snare and toms, decay times and the colour of the metal are fitted to
+//! recordings of two TR-606 and two RD-6, see ADR 25. The clap is not part of a 606.
 
 use super::{HalfBand, Noise, one_pole, square};
 use crate::controls::*;
@@ -11,9 +11,11 @@ use std::f64::consts::{PI, TAU};
 
 /// Six Schmitt triggers with 330k to 560k and 10 to 15 nF
 const METAL_HZ: [f64; 6] = [245.0, 306.0, 365.0, 415.0, 437.0, 619.0];
-const METAL_BANDS_HZ: [f64; 2] = [3450.0, 7120.0];
-const METAL_BAND_Q: f64 = 6.0;
-/// Seconds until the closed hat has cut the open one to a third
+/// Frequency and Q. The lower one is only heard in the cymbal
+const METAL_BANDS: [(f64, f64); 2] = [(3450.0, 6.0), (8400.0, 2.0)];
+/// Seconds until the noise in the snare has fallen to a third
+const SNARE_WIRES: f64 = 0.03;
+/// The same for an open hat that is cut by the closed one
 const CHOKE: f64 = 0.0083;
 /// Noise is as loud in the audible range at any sample rate if it is right at this one
 const NOISE_RATE: f64 = 48000.0;
@@ -50,6 +52,7 @@ pub struct Drums {
     choke: f64,
     kick_knock: Filter,
     snare_hp: Filter,
+    snare_lp: Filter,
     tom_lp: Filter,
     clap_bp: Filter,
     metal_bands: [Filter; 2],
@@ -165,6 +168,11 @@ fn fall(t: f64, seconds: f64) -> f64 {
     (-t / seconds).exp()
 }
 
+/// Below -120 dB.
+fn silent(t: f64, seconds: f64) -> bool {
+    t > 14.0 * seconds
+}
+
 fn sine(phase: f64) -> f64 {
     (TAU * phase).sin()
 }
@@ -184,16 +192,18 @@ impl Drums {
             mix: Mix::default(),
             mix_target: Mix::default(),
             smooth: one_pole(20.0, rate),
-            hits: [Hit { t: 9.0, gain: 0.0, phase: 0.0, last: 0.0, rest: 0.0 }; 9],
-            metal: [0.0; 6],
+            hits: [Hit { t: f64::INFINITY, gain: 0.0, phase: 0.0, last: 0.0, rest: 0.0 }; 9],
+            // Apart, since edges that fall together would make the first hit a click
+            metal: [0.0, 0.37, 0.71, 0.13, 0.55, 0.89],
             choke: 1.0,
             kick_knock: Filter::new(192.0, 3.5, rate),
             snare_hp: Filter::new(1900.0, 0.7, rate),
+            snare_lp: Filter::new(8000.0, 0.7, rate),
             tom_lp: Filter::new(405.0, 0.7, rate),
             clap_bp: Filter::new(1150.0, 1.6, rate),
-            metal_bands: METAL_BANDS_HZ.map(|hz| Filter::new(hz, METAL_BAND_Q, rate)),
-            hat_hp: Filter::new(3600.0, 0.7, rate),
-            cymbal_hp: [2200.0, 4100.0].map(|hz| Filter::new(hz, 0.7, rate)),
+            metal_bands: METAL_BANDS.map(|(hz, q)| Filter::new(hz, q, rate)),
+            hat_hp: Filter::new(6500.0, 0.7, rate),
+            cymbal_hp: [2200.0, 6500.0].map(|hz| Filter::new(hz, 0.7, rate)),
             shaper: Shaper::new(),
             tone: 0.0,
             noise: Noise::new(0x606),
@@ -253,7 +263,7 @@ impl Drums {
     /// A 60 Hz resonator into a second one, which adds the knock.
     fn kick(&mut self) -> f64 {
         let h = &mut self.hits[BD];
-        if h.t >= 1.5 {
+        if silent(h.t, self.c.bd_decay) {
             return 0.0;
         }
         let hz = self.c.bd_hz * (1.0 + 0.55 * fall(h.t, 0.007));
@@ -263,25 +273,27 @@ impl Drums {
         self.mix.levels[0] * h.gain * (body + 0.25 * pulse + 1.6 * knock)
     }
 
-    /// One resonator at 358 Hz for the drum, noise for the wires.
+    /// One resonator for the drum, noise for the wires. The parts in the schematic give 358 Hz, but
+    /// all recordings are between 201 and 208 Hz.
     fn snare(&mut self, noise: f64) -> f64 {
         let h = &mut self.hits[SD];
-        if h.t >= 0.8 {
+        if silent(h.t, SNARE_WIRES) {
             return 0.0;
         }
-        h.phase += 358.0 * (1.0 + 0.1 * fall(h.t, 0.004)) / self.rate;
+        h.phase += 204.0 * (1.0 + 0.1 * fall(h.t, 0.004)) / self.rate;
         let click = if h.t < 0.0004 { 0.35 } else { 0.0 };
-        let body = 0.6 * (sine(h.phase) + click) * fall(h.t, 0.03);
-        let wires = 0.55 * self.c.snappy * self.snare_hp.high(noise) * fall(h.t, 0.075);
+        let body = 0.75 * (sine(h.phase) + click) * fall(h.t, 0.021);
+        let wires =
+            0.95 * self.c.snappy * self.snare_lp.low(self.snare_hp.high(noise)) * fall(h.t, SNARE_WIRES);
         self.mix.levels[1] * h.gain * (body + wires)
     }
 
-    /// An octave apart, behind one dark filter.
+    /// Behind one dark filter.
     fn toms(&mut self) -> f64 {
         let mut y = 0.0;
-        for (voice, hz, seconds) in [(LT, 150.0, 0.113), (HT, 300.0, 0.083)] {
+        for (voice, hz, seconds) in [(LT, 138.0, 0.049), (HT, 209.0, 0.034)] {
             let h = &mut self.hits[voice];
-            if h.t < 1.2 {
+            if !silent(h.t, seconds) {
                 let hz = hz * self.c.tom_ratio * (1.0 + 0.22 * fall(h.t, 0.01));
                 let knock = if h.t < 0.0015 { 0.5 } else { 0.0 };
                 y += h.gain * (h.ring(hz, seconds, self.rate) + knock);
@@ -303,7 +315,9 @@ impl Drums {
     /// Hats and cymbal share the oscillators and both bands.
     fn metals(&mut self) -> f64 {
         let (cy, oh, ch) = (self.hits[CY], self.hits[OH], self.hits[CH]);
-        if cy.t >= 3.0 && oh.t >= 1.5 && ch.t >= 0.5 {
+        let length = self.c.hat_length;
+        let (open, closed) = (0.25 * length, 0.021 * length);
+        if silent(cy.t, 0.35) && silent(oh.t, open) && silent(ch.t, closed) {
             return 0.0;
         }
         let mut metal = 0.0;
@@ -317,14 +331,16 @@ impl Drums {
         if ch.t < oh.t {
             self.choke *= fall(1.0 / self.rate, CHOKE);
         }
-        let length = self.c.hat_length;
-        let open = oh.gain * fall(oh.t, 0.14 * length) * self.choke;
-        let closed = ch.gain * fall(ch.t, 0.026 * length);
-        let hats = self.hat_hp.high(0.5 * low + 0.92 * high) * (open + closed);
+        let open = oh.gain * fall(oh.t, open) * self.choke;
+        let closed = ch.gain * fall(ch.t, closed);
+        let hats = self.hat_hp.high(0.15 * low + high) * (open + closed);
 
+        // A short strike on top of a long quiet ring
         let [body, strike] = &mut self.cymbal_hp;
-        let cymbal = body.high(low * fall(cy.t, 0.35)) + 1.8 * strike.high(high * fall(cy.t, 0.11));
-        1.6 * self.mix.levels[4] * hats + self.mix.levels[3] * cy.gain * cymbal
+        let ring = fall(cy.t, 0.35);
+        let cymbal =
+            0.3 * body.high(low * ring) + 2.1 * strike.high(high * (0.75 * fall(cy.t, 0.03) + 0.25 * ring));
+        1.4 * self.mix.levels[4] * hats + self.mix.levels[3] * cy.gain * cymbal
     }
 }
 
@@ -360,12 +376,86 @@ mod tests {
         (from..to).max_by(|a, b| at(a).total_cmp(&at(b))).unwrap()
     }
 
+    /// Milliseconds from the loudest moment until the sound is 20 dB quieter.
+    fn decay(sound: &[f64], rate: f64) -> f64 {
+        let window = (0.005 * rate) as usize;
+        let loud: Vec<f64> = sound.windows(window).step_by(window / 10).map(rms).collect();
+        let top = (0..loud.len()).max_by(|a, b| loud[*a].total_cmp(&loud[*b])).unwrap();
+        let steps = loud[top..].iter().position(|l| *l < 0.1 * loud[top]).unwrap();
+        1000.0 * (steps * (window / 10)) as f64 / rate
+    }
+
+    /// Middle of the spectrum in Hz.
+    fn brightness(sound: &[f64], rate: f64) -> f64 {
+        let (mut sum, mut all) = (0.0, 0.0);
+        for hz in (100..20000).step_by(100).map(f64::from) {
+            let pieces = sound.chunks((0.01 * rate) as usize);
+            let power: f64 = pieces.map(|piece| level(piece, hz, rate).powi(2)).sum();
+            sum += power * hz;
+            all += power;
+        }
+        sum / all
+    }
+
     #[test]
-    fn skins_are_tuned_like_the_circuit() {
-        assert!((57..63).contains(&strongest(&strike(BD, 0.3)[2400..], 30, 400)));
-        assert!((350..366).contains(&strongest(&strike(SD, 0.1), 250, 600)));
-        let toms = [LT, HT].map(|v| strongest(&strike(v, 0.3)[1200..], 80, 500));
-        assert!((146..154).contains(&toms[0]) && (292..308).contains(&toms[1]), "{toms:?}");
+    fn skins_are_tuned_like_recordings() {
+        for (voice, hz) in [(BD, 57..61), (SD, 201..209), (LT, 134..144), (HT, 205..219)] {
+            let found = strongest(&strike(voice, 0.12)[960..], 30, 500);
+            assert!(hz.contains(&found), "voice {voice}: {found} Hz");
+        }
+    }
+
+    #[test]
+    fn voices_ring_as_long_as_in_recordings() {
+        for rate in RATES {
+            for (voice, ms) in
+                [(BD, 66.0..75.0), (SD, 47.0..78.0), (LT, 94.0..103.0), (HT, 63.0..78.0), (OH, 450.0..1300.0)]
+            {
+                let found = decay(&strike_at(rate, &[voice], 1.5), rate);
+                assert!(ms.contains(&found), "voice {voice} at {rate} Hz: {found} ms");
+            }
+        }
+    }
+
+    #[test]
+    fn the_kick_can_still_ring_long() {
+        let mut knobs = start_values();
+        knobs[BD_DECAY] = 42;
+        assert!((kick_shape(&knobs).1 - 0.076).abs() < 0.001);
+    }
+
+    #[test]
+    fn metal_is_as_bright_as_in_recordings() {
+        for rate in RATES {
+            for (voice, hz) in [(CY, 7600.0..8500.0), (OH, 8100.0..9000.0)] {
+                let found = brightness(&strike_at(rate, &[voice], 0.5), rate);
+                assert!(hz.contains(&found), "voice {voice} at {rate} Hz: {found} Hz");
+            }
+        }
+    }
+
+    #[test]
+    fn noise_is_as_loud_at_any_sample_rate() {
+        for voice in [SD, CP] {
+            let loud = RATES.map(|rate| {
+                let sound = strike_at(rate, &[voice], 0.3);
+                let bins = (1000..8000).step_by(5).map(|hz| level(&sound, hz as f64, rate).powi(2));
+                10.0 * bins.sum::<f64>().log10()
+            });
+            assert!(loud.iter().all(|l| (l - loud[1]).abs() < 0.7), "voice {voice}: {loud:?} dB");
+        }
+    }
+
+    #[test]
+    fn the_open_hat_is_cut_as_fast_at_any_sample_rate() {
+        for rate in RATES {
+            let mut drums = kit(rate);
+            drums.hit(OH, false);
+            drums.tick();
+            drums.hit(CH, false);
+            (0..(CHOKE * rate) as usize).for_each(|_| _ = drums.tick());
+            assert!((drums.choke - (-1f64).exp()).abs() < 0.01, "{rate} Hz: {}", drums.choke);
+        }
     }
 
     #[test]
@@ -405,30 +495,6 @@ mod tests {
         for (before, after) in [(0, 1), (1, 0)] {
             let switched = largest_step(before, after);
             assert!(switched < 1.5 * steady, "{switched} instead of {steady}");
-        }
-    }
-
-    #[test]
-    fn noise_is_as_loud_at_any_sample_rate() {
-        for voice in [SD, CP] {
-            let loud = RATES.map(|rate| {
-                let sound = strike_at(rate, &[voice], 0.3);
-                let bins = (1000..8000).step_by(5).map(|hz| level(&sound, hz as f64, rate).powi(2));
-                10.0 * bins.sum::<f64>().log10()
-            });
-            assert!(loud.iter().all(|l| (l - loud[1]).abs() < 0.7), "voice {voice}: {loud:?} dB");
-        }
-    }
-
-    #[test]
-    fn the_open_hat_is_cut_as_fast_at_any_sample_rate() {
-        for rate in RATES {
-            let mut drums = kit(rate);
-            drums.hit(OH, false);
-            drums.tick();
-            drums.hit(CH, false);
-            (0..(CHOKE * rate) as usize).for_each(|_| _ = drums.tick());
-            assert!((drums.choke - (-1f64).exp()).abs() < 0.01, "{rate} Hz: {}", drums.choke);
         }
     }
 
