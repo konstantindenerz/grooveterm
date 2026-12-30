@@ -90,22 +90,31 @@ impl App {
         self.hear_step();
     }
 
+    /// A new note is plain. Only a click on the keyboard changes the pitch of one that is there.
     pub(super) fn write_note(&mut self, note: i8) {
         self.focus(Section::Steps);
         self.save();
+        let writing = self.is_writing();
         let step = self.bass_step();
-        step.note = note;
-        step.gate = Gate::Note;
+        *step = match step.is_note() && !writing {
+            true => Step { note, ..*step },
+            false => Step { note, gate: Gate::Note, ..Step::REST },
+        };
         self.hear_step();
-        if self.is_writing() {
+        if writing {
             self.move_step(1);
         }
     }
 
+    /// Only a note has octave, accent and slide. Otherwise they would come back with the next one.
     pub(super) fn set_gate(&mut self, gate: Gate) {
         self.focus(Section::Steps);
         self.save();
-        self.bass_step().gate = gate;
+        let step = self.bass_step();
+        *step = match gate {
+            Gate::Note => Step { gate, ..*step },
+            _ => Step { gate, note: step.note, ..Step::REST },
+        };
         self.hear_step();
     }
 

@@ -30,7 +30,7 @@ impl App {
     /// Mostly the root, the rest from the minor pentatonic scale.
     fn random_line(&mut self) -> BassPattern {
         const NOTES: [i8; 9] = [0, 0, 0, 0, 3, 5, 7, 10, 12];
-        std::array::from_fn(|i| Step {
+        let line = std::array::from_fn(|i| Step {
             note: if i == 0 { 0 } else { NOTES[self.pick(NOTES.len())] },
             octave: match self.pick(100) {
                 0..16 => 1,
@@ -44,7 +44,8 @@ impl App {
                 16..21 if i > 0 => Gate::Tie,
                 _ => Gate::Note,
             },
-        })
+        });
+        line.map(|s: Step| if s.is_note() { s } else { Step { gate: s.gate, ..Step::REST } })
     }
 
     fn random_beat(&mut self) -> DrumPattern {

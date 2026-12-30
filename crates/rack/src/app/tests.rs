@@ -531,3 +531,31 @@ fn one_wrong_key_does_not_end_the_set() {
     press(&mut app, "q");
     assert!(app.quit);
 }
+
+#[test]
+fn new_notes_do_not_inherit_what_was_there() {
+    let mut app = app();
+    press(&mut app, &format!("i{}{}", ".".repeat(16), "a".repeat(16)));
+    let plain = Step { gate: Gate::Note, ..Step::REST };
+    assert_eq!(app.song.bass[0], [plain; STEPS]);
+    // Straight over notes with accents and slides
+    app.song.bass[0] = parse_bass("5^as 5^as 5^as 5^as");
+    press(&mut app, "aaaa");
+    assert_eq!(app.song.bass[0][..4], [plain; 4]);
+    // A rest and a tie forget as well, on and off does not
+    app.song.bass[0] = parse_bass("5^as 5^as 5^as");
+    app.run(Command::PickStep(0));
+    press(&mut app, "\x1bx\nlt\nl\n\n");
+    assert_eq!(app.song.bass[0][..3], parse_bass("5 5 5^as")[..3]);
+}
+
+#[test]
+fn random_rests_hide_nothing() {
+    let mut app = app();
+    for _ in 0..50 {
+        press(&mut app, "7r");
+        for step in app.song.bass[0].iter().filter(|s| !s.is_note()) {
+            assert_eq!(*step, Step { gate: step.gate, ..Step::REST });
+        }
+    }
+}

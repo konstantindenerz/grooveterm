@@ -359,8 +359,11 @@ impl App {
             ClearAllLocks => self.clear_all_locks(),
             Pitch(by) => self.shift_pitch(by),
             ToggleNote => {
-                let gate = if self.bass_step().is_note() { Gate::Rest } else { Gate::Note };
-                self.set_gate(gate);
+                // Keeps accent and slide, so the second press brings the same note back
+                self.save();
+                let step = self.bass_step();
+                step.gate = if step.is_note() { Gate::Rest } else { Gate::Note };
+                self.hear_step();
             }
             ToggleSlide => self.edit_note(|s| s.slide = !s.slide),
             NextOctave => self.edit_note(|s| s.octave = if s.octave == 1 { -1 } else { s.octave + 1 }),
