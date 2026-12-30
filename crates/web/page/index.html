@@ -1,10 +1,13 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>grooveterm</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,400..700&family=JetBrains+Mono:wght@400;700&display=swap">
+<meta name="description" content="A 303 and a 606 in your terminal. Play it here in the browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23d2203a'/><path d='M8 8V2' stroke='white' stroke-width='2'/></svg>">
 <style>
+@font-face{font-family:"JetBrains Mono";font-weight:400;src:url(fonts/JetBrainsMono-Regular.woff)}
+@font-face{font-family:"JetBrains Mono";font-weight:700;src:url(fonts/JetBrainsMono-Bold.woff)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;color-scheme:dark;background:#232120;color:#eeece6;font:16px/1.55 Archivo,"Helvetica Neue",sans-serif;font-stretch:112%;overflow-x:clip}
+body{margin:0;color-scheme:dark;background:#232120;color:#eeece6;font:16px/1.55 "Helvetica Neue",Arial,sans-serif;overflow-x:clip}
 header,.notes{max-width:1240px;margin:auto;padding:22px 16px 16px}
 header{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}
 h1{font-size:clamp(32px,5vw,42px);line-height:1.05;margin:0;font-weight:650;letter-spacing:-.02em}
@@ -13,6 +16,7 @@ h2{font-size:21px;line-height:1.2;margin:0 0 8px;font-weight:650}
 .buttons{display:flex;gap:8px;flex-wrap:wrap}
 button,select{font:inherit;min-height:44px;padding:0 18px;border:0;border-radius:4px;background:#d3d4cf;color:#1b1c1e;cursor:pointer}
 #play{background:#d2203a;color:#fff;min-width:84px}
+a{color:inherit}
 :focus-visible{outline:3px solid #fff;outline-offset:3px}
 .screen{overflow-x:auto;padding:0 8px}
 #screen{display:block;margin:auto;outline:0;touch-action:pan-x}
@@ -24,7 +28,7 @@ dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px}
 dt{font:700 14px/1.75 "JetBrains Mono",monospace}dd{margin:0}
 </style></head><body>
 <header>
-<div><h1>grooveterm</h1><p>A 303 and a 606 in your terminal. This is the program itself, running in the page. Click the panel and use the keys, or the mouse.</p></div>
+<div><h1>grooveterm</h1><p>A 303 and a 606 in your terminal. This is the program itself, running in the page. Click the panel and use the keys, or the mouse. <a href="https://github.com/konstantindenerz/grooveterm">Get it for macOS and Linux</a>, or <a href="demo.mp4">watch the demo</a>.</p></div>
 <div class="buttons">
 <button id="play">Play</button>
 <button data-key="0">Other machine</button>

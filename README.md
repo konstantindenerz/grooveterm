@@ -4,6 +4,9 @@ A 303 and a 606 in your terminal.
 
 https://github.com/user-attachments/assets/6b973733-8f20-4cab-afa8-0b7e48ad28bf
 
+**[Play it in your browser](https://konstantin-denerz.com/grooveterm/)**, nothing to install. If the video
+doesn't load, [watch it here](https://konstantin-denerz.com/grooveterm/demo.mp4).
+
 - **Bassline**: saw or square into a diode ladder filter, with accents, slides and Devil Fish style
   mods such as filter drive, separate accent decay and a sub oscillator
 - **Drums**: the seven voices of a 606, plus a clap and distortion
@@ -97,7 +100,7 @@ They haven't been compared with real machines yet.
 | [`crates/panelkit`](crates/panelkit) | knobs, switches, keys and displays as [ratatui](https://ratatui.rs) widgets, no music inside |
 | [`crates/rack`](crates/rack) | both machines, sequencer, sound engine and panels, no terminal or sound card |
 | [`src`](src) | the terminal app: audio, MIDI, files, input |
-| [`crates/web`](crates/web) | the same machines in the browser, as WebAssembly |
+| [`crates/web`](crates/web) | the same machines [in the browser](https://konstantin-denerz.com/grooveterm/), as WebAssembly |
 | [`docs/adr`](docs/adr) | why things are the way they are |
 
     cargo run --release
