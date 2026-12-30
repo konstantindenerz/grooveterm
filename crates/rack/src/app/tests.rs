@@ -44,6 +44,18 @@ fn every_control_can_be_jumped_to() {
 }
 
 #[test]
+fn q_only_quits_where_it_means_nothing_else() {
+    let mut app = app();
+    assert!(app.quits(Key::Char('q')));
+    for before in ["f", "T"] {
+        press(&mut app, before);
+        assert!(!app.quits(Key::Char('q')), "after {before}");
+        press(&mut app, "q");
+    }
+    assert!(!app.quit);
+}
+
+#[test]
 fn every_control_belongs_to_a_machine() {
     let mut seen: Vec<_> = Machine::ALL.into_iter().flat_map(all_controls).collect();
     seen.sort();

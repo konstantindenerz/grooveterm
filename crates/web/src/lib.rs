@@ -152,13 +152,16 @@ extern "C" fn key(code: u32) {
         12 => Key::BackTab,
         13 => Key::Esc,
         14..=21 => Key::F(code as u8 - 13),
-        // There is nothing to quit to
         code => match char::from_u32(code) {
-            Some('q') | None => return,
             Some(c) => Key::Char(c),
+            None => return,
         },
     };
-    with(|p| p.app.key(key));
+    with(|p| {
+        if !p.app.quits(key) {
+            p.app.key(key);
+        }
+    });
 }
 
 #[unsafe(no_mangle)]

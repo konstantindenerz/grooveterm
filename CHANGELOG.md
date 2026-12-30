@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- In the browser, `f` and `q` jumps to TEMPO
+
 ## 0.1.0-alpha.2
 
 Sound:

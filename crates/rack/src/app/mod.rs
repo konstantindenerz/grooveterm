@@ -274,6 +274,11 @@ impl App {
         }
     }
 
+    /// True if this key would leave the program now. A page has nothing to leave to.
+    pub fn quits(&self, key: Key) -> bool {
+        keymap::find(self.context(), key) == Some(Command::Quit)
+    }
+
     pub fn run(&mut self, command: Command) {
         self.carry_out(command);
         self.quit_asked &= matches!(command, Command::Quit);
