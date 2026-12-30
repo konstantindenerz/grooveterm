@@ -138,7 +138,7 @@ impl Engine {
             held: false,
             skip: None,
             played: None,
-            gain: [1.0; 2],
+            gain: song.machine_muted.map(|muted| !muted as u8 as f64),
             pulses: 0,
             outside: Follower::new(rate),
             armed: None,
