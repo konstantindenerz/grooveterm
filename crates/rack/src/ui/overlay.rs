@@ -164,7 +164,12 @@ impl Panel<'_> {
                 (empty, "empty"),
             ];
             let states: Vec<_> = states.into_iter().filter(|(is, _)| *is).map(|(_, text)| text).collect();
-            let info = if states.is_empty() { "Enter loads it".into() } else { states.join(", ") };
+            let info = match (states.is_empty(), app.playback.running) {
+                (false, _) => states.join(", "),
+                (_, false) => "Enter loads it".into(),
+                (_, true) if app.song.in_track_mode(app.machine) => "The track picks the pattern now".into(),
+                (_, true) => "Enter plays it next".into(),
+            };
             return Some((format!("PATTERN {}", deck.slot + 1), info));
         }
         if app.context() == Context::Track {

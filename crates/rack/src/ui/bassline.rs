@@ -84,18 +84,24 @@ impl Panel<'_> {
         let (text, ink) = match app.is_writing() {
             true if app.plays_along(Machine::Bass) => ("RECORDING", Ink::new(WHITE).on(t.accent).bold()),
             true => ("WRITE MODE", Ink::new(WHITE).on(t.accent).bold()),
-            false => ("i = WRITE", Ink::new(block_ink.mix(block, 0.25))),
+            false => ("i = WRITE", Ink::new(block_ink.mix(block, 0.1))),
         };
         self.buf.text(write.x, write.y, text, ink);
         self.hits.add(write, Command::StartWriting);
 
         let deck = app.decks[Machine::Bass as usize];
-        let sounding = app.playhead(Machine::Bass).filter(|_| !app.is_writing());
         // The buttons show the step they change, the lamps above the keys what sounds
         let note = |step: Step| step.is_note().then_some(step.note);
         let pattern = app.song.bass[deck.pattern];
         let shown = pattern[deck.step];
-        self.keys(keys, note(shown), note(pattern[sounding.unwrap_or(deck.step)]));
+        let sounds = if app.playback.running && !app.is_writing() {
+            // A tie holds the note before it
+            let start = |at: usize| (0..=at).rev().map(|i| pattern[i]).find(|s| s.gate != Gate::Tie);
+            app.playhead(Machine::Bass).and_then(start).and_then(note)
+        } else {
+            note(shown)
+        };
+        self.keys(keys, note(shown), sounds);
         self.time_block(time, &shown);
 
         let transport = Rect { height: area.height, ..transport };
@@ -140,7 +146,7 @@ impl Panel<'_> {
                 self.buf.text(middle, line.y, &letter(note), Ink::new(t.emphasis()).bold());
             } else {
                 let current = self.app.decks[Machine::Bass as usize].pattern == i;
-                let ink = Ink::new(if current { t.emphasis() } else { t.dim }).bold();
+                let ink = Ink::new(if current { t.emphasis() } else { t.ink }).bold();
                 self.buf.text(middle, line.y, &(i + 1).to_string(), ink);
                 self.hits.add(line, Command::LoadSlot(i));
             }

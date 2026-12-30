@@ -1,6 +1,6 @@
 use super::App;
 use crate::controls::Machine;
-use crate::song::{STEPS, Song};
+use crate::song::Song;
 use std::collections::VecDeque;
 
 const DEPTH: usize = 200;
@@ -8,8 +8,9 @@ const DEPTH: usize = 200;
 /// Undo by keeping whole songs. They are small and plain data.
 #[derive(Default)]
 pub struct History {
-    undo: VecDeque<Song>,
-    redo: VecDeque<Song>,
+    /// Each with the step of the bassline that was selected
+    undo: VecDeque<(Song, usize)>,
+    redo: VecDeque<(Song, usize)>,
     /// Controls turned last, two if one is pinned. More turns belong to the same change
     turning: Vec<usize>,
     /// A song was saved and it is not known yet if it will change
@@ -19,11 +20,12 @@ pub struct History {
 impl App {
     /// Call before a change.
     pub(super) fn save(&mut self) {
+        let step = self.decks[Machine::Bass as usize].step;
         let h = &mut self.history;
         if h.undo.len() == DEPTH {
             h.undo.pop_front();
         }
-        h.undo.push_back(self.song);
+        h.undo.push_back((self.song, step));
         h.open = true;
         h.turning.clear();
         self.changed();
@@ -35,7 +37,7 @@ impl App {
         if !std::mem::take(&mut h.open) {
             return;
         }
-        if h.undo.back() == Some(&self.song) {
+        if h.undo.back().is_some_and(|(song, _)| *song == self.song) {
             h.undo.pop_back();
             h.turning.clear();
         } else {
@@ -60,21 +62,18 @@ impl App {
     }
 
     pub(super) fn step_back(&mut self, forward: bool) {
-        let step_entry = !forward
-            && self.is_writing()
-            && self.machine == Machine::Bass
-            && !self.plays_along(Machine::Bass);
+        let step_entry =
+            self.is_writing() && self.machine == Machine::Bass && !self.plays_along(Machine::Bass);
+        let deck = self.decks[Machine::Bass as usize];
         let h = &mut self.history;
         let (from, to) = if forward { (&mut h.redo, &mut h.undo) } else { (&mut h.undo, &mut h.redo) };
-        let Some(song) = from.pop_back() else {
+        let Some((song, step)) = from.pop_back() else {
             self.message = format!("Nothing to {}.", if forward { "redo" } else { "undo" });
             return;
         };
-        let deck = self.decks[Machine::Bass as usize];
-        let line = |song: &Song| song.bass[deck.pattern];
-        // Step entry goes on where the note was taken back
-        let undone = (0..STEPS).find(|i| step_entry && line(&self.song)[*i] != line(&song)[*i]);
-        to.push_back(self.song);
+        // Step entry goes on where it was at that moment
+        let moves = step_entry && self.song.bass[deck.pattern] != song.bass[deck.pattern];
+        to.push_back((self.song, deck.step));
         h.turning.clear();
         self.written = None;
         // Mutes are part of playing, not of editing
@@ -84,7 +83,7 @@ impl App {
             accent_all: self.song.accent_all,
             ..song
         };
-        if let Some(step) = undone {
+        if moves {
             self.deck_mut().step = step;
         }
         self.keep_cursors_inside();

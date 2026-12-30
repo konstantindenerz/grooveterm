@@ -18,25 +18,25 @@ the wrong number.
 - The buttons of the keyboard and the time block show the step under the cursor, and the block says which
   one that is. The lamps above the keys follow what sounds. The lamps of the drum steps are the running light.
 - A lamp is a ring while it is off and filled while it is on. On bright cases it uses the accent colour.
-- Names and grey text have a contrast of at least 4.5 to 1 in every case and look, lamps 3 to 1. A test
-  checks it.
+- Names and grey text on the panel have a contrast of at least 4.5 to 1 in every case and look, lit lamps
+  3 to 1. A test checks it. On the block with RUN/STOP a lit lamp has less, but its shape changes too.
 - With `NO_COLOR` the cursor and the switches are shown inverted.
 
 **Names and places**
 
 - The bassline follows the TD-3-MO. The knob SLIDE is SLIDE TIME. MUFFLER and the ACCENT that accents every
   note stand right of VOLUME, so section 5 holds only the two SWEEP switches. Sessions still load.
-- SLIDE TIME and FILTER FM stay where the hardware has them and get a second sign for section 2.
-- The number 7 of the bassline stands at the steps. LAST and TRIPLET stand behind the patterns.
-- DISTORTION moves next to its knobs. In that section left and right walk over the switch as well.
+- SLIDE TIME and FILTER FM stay where the hardware has them and get a second label for section 2.
+- The 7 of the bassline is now next to the steps. LAST and TRIPLET come after the patterns.
+- DISTORTION moves next to its knobs. Left and right reach the switch as well, as they do with MUFFLER.
 - The numbers below the keys pick a pattern, as on the hardware. In write mode the letters of the keys are
   there instead.
 
 **Keys and mouse**
 
-- Keys with Option or Alt do nothing. Before, Option with `q` quit.
+- In the terminal, keys with Option or Alt do nothing. Before, Option with `q` quit.
 - `Ctrl+Z` and `Ctrl+Y` undo and redo everywhere, also while the letters play.
-- The keys in the key bar and in the help can be clicked. The wheel also turns switches, the patterns of the
+- Single keys in the key bar and in the help can be clicked, ranges like `1-9` can not. The wheel also turns switches, the patterns of the
   track and the length.
 - A click on the name of a drum picks it, a click on its lamp mutes it.
 

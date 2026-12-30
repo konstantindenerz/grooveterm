@@ -68,7 +68,7 @@ impl App {
                 Command::SetGate(_) => ("gate", 0),
                 Command::SetOctave(_) => ("octave", 0),
                 Command::AccentAll => ("accents", 0),
-                Command::ToggleTriplets => ("timing", 0),
+                Command::ToggleTriplets | Command::ChangeLength(_) => ("timing", 0),
                 Command::LoadSlot(i) => ("pattern", i),
                 Command::PickLink(i) => ("track", i),
                 Command::Swap => ("other", 0),
