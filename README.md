@@ -4,7 +4,7 @@
 
 Acid bassline and drum machine for your terminal.
 
-https://github.com/user-attachments/assets/6b973733-8f20-4cab-afa8-0b7e48ad28bf
+https://github.com/user-attachments/assets/bdebdffe-6a5e-421f-aef1-0e82cdc3d400
 
 **[Play it in your browser](https://konstantin-denerz.com/grooveterm/)**
 
