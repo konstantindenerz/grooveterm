@@ -1,7 +1,7 @@
 const COPY = {
  "page": {
   "title": "Build an acid track",
-  "intro": "This walks you through making an acid track on two machines: B4SS for the bassline and B34T for the drums. It's the same panel you get in the terminal, with the same keys.",
+  "intro": "This walks you through making an acid track on two machines: Bass 3 for the bassline and Drum 6 for the beat. It's the same panel you get in the terminal, with the same keys.",
   "inspiration": "We're rebuilding the acid version of \"Confusion\" by New Order, the one from the club scene in Blade. By the end you'll have the riff, the beat and all that dirt.",
   "start": "Start",
   "sound_hint": "Sound starts when you hit Start, so check your volume first.",
@@ -22,8 +22,8 @@ const COPY = {
   "notice": "Inspired by the Roland TB-303 and TR-606. grooveterm is an independent project, not affiliated with or endorsed by Roland. Product names belong to their owners and are only used for comparison.",
   "fill": "Do it for me",
   "parts": [
-   "B4SS, the bassline",
-   "B34T, the drums",
+   "Bass 3, the bassline",
+   "Drum 6, the beat",
    "Both together"
   ],
   "keys": "`Space` starts and stops. `PgUp` and `PgDn` switch chapters. Every other key goes to the panel.",

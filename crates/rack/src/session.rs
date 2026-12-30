@@ -26,7 +26,7 @@ struct File {
     /// Plays every note of the bassline with an accent
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     accent_all: bool,
-    /// `b4ss`, `smiley` or `evil` for each case
+    /// `number`, `smiley` or `evil` for each case
     badge: BTreeMap<String, String>,
     knobs: BTreeMap<String, i32>,
     bassline: Tracks<Spanned<String>>,

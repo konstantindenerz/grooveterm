@@ -2,7 +2,7 @@ use panelkit::{Look, Palette, Theme};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Emblem {
-    /// The name of the machine
+    /// The number of the machine
     Name,
     Smiley,
     /// The smiley after midnight
@@ -13,12 +13,12 @@ impl Emblem {
     pub const ALL: [Emblem; 3] = [Emblem::Name, Emblem::Smiley, Emblem::Evil];
 
     pub fn name(self) -> &'static str {
-        ["b4ss", "smiley", "evil"][self as usize]
+        ["number", "smiley", "evil"][self as usize]
     }
 
     pub fn find(name: &str) -> Option<Self> {
         // Files from before the machines had names of their own say 303
-        let name = if name == "303" { "b4ss" } else { name };
+        let name = if name == "303" { "number" } else { name };
         Self::ALL.into_iter().find(|e| e.name() == name)
     }
 
@@ -153,7 +153,7 @@ mod tests {
         let mut skin = Skin::default();
         let count = skin.cases().len();
         let text = include_str!("../themes/silver.toml");
-        skin.add(toml::from_str(&text.replace("\"b4ss\"", "\"smiley\"")).unwrap());
+        skin.add(toml::from_str(&text.replace("\"number\"", "\"smiley\"")).unwrap());
         assert_eq!(skin.cases().len(), count);
         skin.pick_case_named("silver");
         assert_eq!(skin.emblem(), Emblem::Smiley);
@@ -174,7 +174,7 @@ mod tests {
     #[test]
     fn the_old_name_of_the_emblem_is_still_read() {
         assert!(Emblem::find("303") == Some(Emblem::Name));
-        assert!(Emblem::find("b4ss") == Some(Emblem::Name));
+        assert!(Emblem::find("number") == Some(Emblem::Name));
         assert!(Emblem::find("909").is_none());
     }
 }

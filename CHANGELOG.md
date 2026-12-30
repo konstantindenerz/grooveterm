@@ -23,9 +23,8 @@ Playing:
 - Clear a pattern with `C`, bring both machines back together with `R`. A pattern that drifts against the
   bar says so
 - Help in write mode, and all keys fit at 80x24
-- The machines are called B4SS and B34T now, also on the panel. Old sessions and themes with
-  `303` still load
-- Both names are in large letters on the panel, and B34T lights up with the bass drum
+- The machines are called Bass 3 and Drum 6 now. The panel shows a large 3 with a wave and a large 6 with
+  four beats, and the 6 lights up with the bass drum. Old sessions and themes with `303` still load
 - An icon: a prompt that winks
 - The tutorial runs on the real panel and teaches both machines, bassline and drums
 - The pedal on MUFFLER 3 is denser and leaves less bass and no rumble
