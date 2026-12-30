@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>grooveterm: zwei Filme</title>
-<meta name="claude:search" content="Zwei Werbefilme für grooveterm, die Acid-Bassline und Drum Machine fürs Terminal, mit vollständigem Drehbuch. Man spielt die Filme ab, springt über das Storyboard zu jeder Einstellung und lädt die MP4-Dateien für das README herunter. Silbergraue Seite mit schwarzem zweitem Teil, Rot als Akzent. Auch: Trailer, Produktvideo, Storyboard, Shotlist.">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>grooveterm: two films</title>
+<meta name="claude:search" content="Two promo films for grooveterm, the acid bassline and drum machine for the terminal, with the full screenplay. Watch the films, click a shot on the storyboard to jump to it, and save the MP4 files for a README. Silver grey page with a black second part and red accents. Also: trailer, product video, storyboard, shot list.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Instrument+Sans:wght@400;600&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
@@ -39,47 +39,47 @@ button:hover{background:#c0142a;color:#fff}
 @media(max-width:700px){.head{grid-template-columns:minmax(0,1fr)}.arc{height:auto;flex-direction:column}.arc span{width:auto!important;padding:8px}}
 </style></head><body>
 <section>
-<div class="head"><h1>Aus dem Terminal wird ein Gerät</h1><p>Film 1, „Studio“, <span id="d1"></span>. Die Oberfläche beginnt flach wie im Terminal. Mit dem ersten Beat wachsen Knöpfe, Tasten und LEDs aus dem Bild.</p></div>
+<div class="head"><h1>From the terminal to the table</h1><p>Film 1, “Studio”, <span id="d1"></span>. The panel starts out flat, as in the terminal. Then knobs, keys and LEDs grow out of the picture on the beat.</p></div>
 <video id="v1" controls playsinline preload="metadata" poster="studio-poster.jpg" src="grooveterm-studio.mp4"></video>
-<div class="row"><button data-f="grooveterm-studio-readme.mp4" hidden>README-Fassung laden</button><button data-f="grooveterm-studio.mp4" hidden>Master laden</button><span class="note" id="s1"></span></div>
+<div class="row"><button data-f="grooveterm-studio-readme.mp4" hidden>Save README version</button><button data-f="grooveterm-studio.mp4" hidden>Save master</button><span class="note" id="s1"></span></div>
 </section>
 <section class="dark">
-<div class="head"><h2>Licht aus, Filter auf</h2><p>Film 2, „Blackout“, <span id="d2"></span>. Das schwarze Gerät im Dunkeln. Keine Erklärung, nur LEDs, eine Bassline und ein Drop. Für Social Media und als Teaser.</p></div>
+<div class="head"><h2>Lights off, filter open</h2><p>Film 2, “Blackout”, <span id="d2"></span>. The black machine in the dark. Nothing is explained, there are only LEDs, a bassline and a drop.</p></div>
 <video id="v2" controls playsinline preload="metadata" poster="blackout-poster.jpg" src="grooveterm-blackout.mp4"></video>
-<div class="row"><button data-f="grooveterm-blackout-readme.mp4" hidden>README-Fassung laden</button><button data-f="grooveterm-blackout.mp4" hidden>Master laden</button><span class="note" id="s2"></span></div>
+<div class="row"><button data-f="grooveterm-blackout-readme.mp4" hidden>Save README version</button><button data-f="grooveterm-blackout.mp4" hidden>Save master</button><span class="note" id="s2"></span></div>
 </section>
 <section>
-<h2>Drehbuch: Studio</h2>
+<h2>Screenplay: Studio</h2>
 <div class="arc" id="a1"></div>
-<p style="margin-top:22px">128 BPM, ein Takt dauert 1,875 Sekunden. Jeder Schnitt liegt auf einer Eins oder einem Beat. Ein Klick auf ein Bild springt im Film an diese Stelle.</p>
+<p style="margin-top:22px">128 BPM, so a bar takes 1.875 seconds. Every cut lands on a beat. Click a picture to jump there in the film.</p>
 <ol class="board" id="b1"></ol>
 </section>
 <section class="dark">
-<h2>Drehbuch: Blackout</h2>
+<h2>Screenplay: Blackout</h2>
 <div class="arc" id="a2"></div>
-<p style="margin-top:22px">132 BPM, ein Takt dauert 1,818 Sekunden. Bis zum Drop wird jeden Takt geschnitten, danach jeden halben, kurz vor Schluss jeden Beat.</p>
+<p style="margin-top:22px">132 BPM, so a bar takes 1.818 seconds. There is a cut every bar until the drop, then every half bar, and near the end on single beats.</p>
 <ol class="board" id="b2"></ol>
 </section>
 <section class="red">
-<h2>Was echt ist</h2>
+<h2>What is real</h2>
 <div class="facts">
-<div><h3>Die Oberfläche</h3><p>Jedes Bild auf dem Panel ist eine Aufnahme des laufenden Programms, Bild für Bild. Nichts ist nachgezeichnet.</p></div>
-<div><h3>Der Ton</h3><p>Beide Spuren kommen komplett aus grooveterm. Nachträglich wurde nur die Lautstärke angepasst.</p></div>
-<div><h3>Die Bewegung</h3><p>Knöpfe drehen mit den echten Werten, Tasten senken sich mit den gespielten Noten, das rote Licht folgt der Bassdrum.</p></div>
-<div><h3>Das Gehäuse</h3><p>3D-Modell mit den Proportionen eines TD-3-MO und dessen roter, von LEDs beleuchteter Bodenwanne. Ohne fremde Logos und Namen auf dem Gerät.</p></div>
+<div><h3>The panel</h3><p>Every picture on it was recorded from the running program, frame by frame. Nothing was redrawn.</p></div>
+<div><h3>The sound</h3><p>Both tracks come from grooveterm. Only the volume was changed afterwards.</p></div>
+<div><h3>The movement</h3><p>Knobs turn with their real values, keys go down with the notes, and the red light follows the low end or the beat.</p></div>
+<div><h3>The case</h3><p>A 3D model. The shape and the red tub lit by LEDs are inspired by the Behringer TD-3-MO. This is an independent project with no connection to Behringer, and you can’t buy this machine.</p></div>
 </div>
 </section>
 <script src="shots.js"></script>
 <script>{
 const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))
-const tc=t=>{const s=Math.max(0,t);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0').replace('.',',')}
+const tc=t=>{const s=Math.max(0,t);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0')}
 FILMS.forEach((f,k)=>{const v=$('v'+(k+1)),b=$('b'+(k+1));$('d'+(k+1)).textContent=f.length;$('s'+(k+1)).textContent=f.size
  $('a'+(k+1)).innerHTML=f.arc.map(([n,w,c])=>`<span style="width:${w}%;background:${c}">${esc(n)}</span>`).join('')
- b.innerHTML=f.shots.map((s,i)=>`<li><button data-t="${s.t}" aria-label="Zu Einstellung ${i+1} springen, ${tc(s.t)}"><img loading="lazy" alt="" src="${f.id}-${String(i+1).padStart(2,'0')}.jpg"></button><div class="meta"><time>${tc(s.t)}</time><span class="bar">${esc(s.bar)}</span></div><h3>${esc(s.h)}</h3><p>${esc(s.p)}</p>${s.x?`<p class="txt"><span class="key">${esc(s.x)}</span></p>`:''}</li>`).join('')
+ b.innerHTML=f.shots.map((s,i)=>`<li><button data-t="${s.t}" aria-label="Jump to shot ${i+1}, ${tc(s.t)}"><img loading="lazy" alt="" src="${f.id}-${String(i+1).padStart(2,'0')}.jpg"></button><div class="meta"><time>${tc(s.t)}</time><span class="bar">${esc(s.bar)}</span></div><h3>${esc(s.h)}</h3><p>${esc(s.p)}</p>${s.x?`<p class="txt"><span class="key">${esc(s.x)}</span></p>`:''}</li>`).join('')
  b.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;v.currentTime=+x.dataset.t+.02;v.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});v.play().catch(()=>{})})
  v.addEventListener('timeupdate',()=>{let n=-1;f.shots.forEach((s,i)=>{if(s.t<=v.currentTime+.01)n=i});[...b.children].forEach((l,i)=>l.classList.toggle('on',i==n&&!v.paused))})
  v.addEventListener('play',()=>{const o=$('v'+(2-k));o.pause()})})
 const dl=async()=>{const d=await window.claude?.use?.('downloads');if(!d)return
- for(const x of document.querySelectorAll('[data-f]')){x.hidden=false;const name=x.textContent;x.onclick=async()=>{x.disabled=true;x.textContent='Lädt …';try{const r=await fetch(x.dataset.f);await d.save({filename:x.dataset.f,data:await r.blob()});x.textContent=name}catch{x.textContent='Nicht gespeichert'}x.disabled=false}}}
+ for(const x of document.querySelectorAll('[data-f]')){x.hidden=false;const name=x.textContent;x.onclick=async()=>{x.disabled=true;x.textContent='Loading …';try{const r=await fetch(x.dataset.f);await d.save({filename:x.dataset.f,data:await r.blob()});x.textContent=name}catch{x.textContent='Not saved'}x.disabled=false}}}
 dl().catch(()=>{})
 }</script></body></html>

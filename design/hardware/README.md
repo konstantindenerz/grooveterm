@@ -23,7 +23,7 @@ are in `target/film/site`.
 - `film.py`: cameras, cuts and light, also on bars
 - `stage.py`: lamps, floor and the colours of the cases
 - `post.html`: glow, grading and the words on the picture
-- `shots.mjs`: the screenplay, in German
+- `shots.mjs`: the screenplay, shot by shot
 - `preview.sh`: small stills at chosen bars, to check a change within seconds
 - `export.py`: writes the two model files
 
