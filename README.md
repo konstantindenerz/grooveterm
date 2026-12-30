@@ -38,7 +38,8 @@ machines at once. If the knobs show up as empty boxes, start it with `--half-blo
 2. Turn CUTOFF with `↑` and `↓`, and RESO with `[` and `]`.
 3. For the chirp, keep RESO above 85 and ENVELOPE high, then sweep CUTOFF slowly.
 4. Press `0` to bring the drums to the front, and `F1` to `F8` to mute single voices.
-5. Press `i` and play notes on the letter keys. `Esc` gets you out.
+5. Press `0` again to go back to the bassline, then `i`, and play notes on the letter keys. `Esc` gets
+   you out.
 
 ## Keys
 
