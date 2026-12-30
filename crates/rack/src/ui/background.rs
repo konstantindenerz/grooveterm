@@ -2,7 +2,7 @@ use super::Panel;
 use crate::app::Command;
 use crate::controls::*;
 use crate::song::{STEPS, VOICES};
-use panelkit::layout::{below, columns, even_rows, inset, row, rows};
+use panelkit::layout::{columns, even_rows, inset, row, rows};
 use panelkit::{Ink, Meter, Paint, Rgb, WHITE};
 use ratatui_core::layout::Rect;
 
@@ -29,7 +29,8 @@ impl Panel<'_> {
         let t = self.theme;
         let song = &self.app.song;
         let muted = song.machine_muted[machine as usize];
-        let [top, fold_1, middle, fold_2, bottom] = rows(area, [(7, 1), (1, 0), (13, 2), (1, 0), (10, 1)]);
+        // The shares add up to six as in front, so the upper strips are equally high
+        let [top, fold_1, middle, fold_2, bottom] = rows(area, [(7, 1), (1, 0), (13, 3), (1, 0), (10, 2)]);
         for strip in [top, middle, bottom] {
             self.strip(strip);
         }
@@ -38,7 +39,7 @@ impl Panel<'_> {
 
         self.buf.text(area.x + 1, area.y, " 0 ", Ink::new(t.hi).on(t.ink).bold());
         self.buf.text(area.x + 5, area.y, &machine.name().to_uppercase(), Ink::new(t.ink).bold());
-        self.emblem(below(top, 1), machine);
+        self.emblem(top, machine);
 
         let line = row(middle, 1);
         let title = if song.in_track_mode(machine) { "TRACK" } else { "PATTERN" };

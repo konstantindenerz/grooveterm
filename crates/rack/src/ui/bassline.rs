@@ -27,7 +27,7 @@ impl Panel<'_> {
         self.tag(mods, Section::Mods);
         self.knobs(below(sound, 1), [TUNE, CUTOFF, RESO, ENVELOPE, DECAY, ACCENT]);
         self.knobs(below(mods, 1), [SOFT_ATTACK, NORMAL_DECAY, ACCENT_DECAY, TRACKING, DRIVE]);
-        self.emblem(below(emblem, 2), Machine::Bass);
+        self.emblem(emblem, Machine::Bass);
 
         // The names are below the controls here, next to the keys
         let [upper, names] = rows(middle, [(6, 1), (1, 0)]);
