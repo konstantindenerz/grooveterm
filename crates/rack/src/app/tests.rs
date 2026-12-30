@@ -1018,3 +1018,18 @@ fn the_status_line_says_what_enter_does_to_a_pattern() {
         assert!(text(&draw(&mut app, 136, 34)).contains(says), "{says}");
     }
 }
+
+#[test]
+fn every_section_has_one_label() {
+    for (width, height) in [(80, 24), (112, 34), (136, 34)] {
+        for keys in ["", "0"] {
+            let mut app = app();
+            press(&mut app, keys);
+            draw(&mut app, width, height);
+            for s in Section::ALL {
+                let labels = app.hits.iter().filter(|(_, c)| *c == Command::Section(s as usize)).count();
+                assert_eq!(labels, 1, "{} at {width}x{height}", s.name(app.machine));
+            }
+        }
+    }
+}

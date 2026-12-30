@@ -98,7 +98,7 @@ const explain = (kind, n) => {
   if (kind == 'control') {
     const c = controls[n], sw = !/ to /.test(c.values)
     return `<h2>${html(c.name)}</h2><p>${html(c.text)}.</p><p class="dim">${sw ? 'Positions: ' + html(c.values.replaceAll(' ', ', ')) : 'Goes from ' + html(c.values)}</p>
-<h3>Keys</h3>${list([[c.section[0], 'go to ' + c.section.slice(2)], ...sw && /DIST|OUT/.test(c.section) ? [['Enter', 'next position'], ...keysOf('Knobs')] : keysOf(sw ? 'Switches' : 'Knobs')])}
+<h3>Keys</h3>${list([[c.section[0], 'go to ' + c.section.slice(2)], ...sw && /DIST|OUT|MODS II/.test(c.section) ? [['Enter', 'next position'], ...keysOf('Knobs')] : keysOf(sw ? 'Switches' : 'Knobs')])}
 <h3>Mouse</h3><p>${sw ? 'Click a position, or use the wheel.' : 'Drag up and down, or use the wheel. The right button pins it, so <kbd>[</kbd> and <kbd>]</kbd> turn it from anywhere.'}</p>`
   }
   const a = ABOUT[kind]
@@ -116,7 +116,7 @@ const lookup = e => {
   if (!hit || !explain(hit.kind, hit.n)) return
   const id = hit.kind + hit.n
   // A whole row of steps is one thing, a knob is its own
-  target = ['control', 'section'].includes(hit.kind) ? [hit.kind, hit.n, hit.y, hit.x] : hit.kind == 'pattern' ? [hit.kind, null, hit.y] : [hit.kind]
+  target = ['control', 'section'].includes(hit.kind) ? [hit.kind, hit.n] : hit.kind == 'pattern' ? [hit.kind, null, hit.y] : [hit.kind]
   if (id != shown) showPoint(hit.kind, hit.n)
   shown = id
 }
@@ -155,11 +155,8 @@ const state = () => Object.fromEntries(panel.tell(2))
 const spots = () => panel.tell(1).map(([kind, n, x, y, w, h]) => ({ kind, n: +n, x: +x, y: +y, w: +w, h: +h }))
 const place = () => {
   let all = target ? spots().filter(s => s.kind == target[0] && (target[1] == null || s.n == target[1])) : []
-  // MODS has three signs and the patterns are there twice, so only one of them is framed
-  if (target && ['section', 'pattern'].includes(target[0])) {
-    const y = target[2] ?? all[0]?.y, x = target[3]
-    all = all.filter(s => s.y == y && (x == null || s.x == x))
-  }
+  // The patterns are there twice, so only the row that was pointed at is framed
+  if (target?.[0] == 'pattern') all = all.filter(s => s.y == (target[2] ?? all[0].y))
   const spot = tab == 'tour' && !finished && all.length > 0
   mark.hidden = !all.length
   mark.classList.toggle('spot', spot)

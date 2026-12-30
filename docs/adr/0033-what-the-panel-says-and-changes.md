@@ -25,8 +25,9 @@ the wrong number.
 **Names and places**
 
 - The bassline follows the TD-3-MO. The knob SLIDE is SLIDE TIME. MUFFLER and the ACCENT that accents every
-  note stand right of VOLUME, so section 5 holds only the two SWEEP switches. Sessions still load.
-- SLIDE TIME and FILTER FM stay where the hardware has them and get a second label for section 2.
+  note stand right of VOLUME, and sessions still load.
+- SLIDE TIME, SWEEP SPD, ACC SWEEP and FILTER FM are one field on the hardware, so they are section 5, MODS II.
+  Before, section 2 was in two places with SWEEP in between.
 - The 7 of the bassline is now next to the steps. LAST and TRIPLET come after the patterns.
 - DISTORTION moves next to its knobs. Left and right reach the switch as well, as they do with MUFFLER.
 - The numbers below the keys pick a pattern, as on the hardware. In write mode the letters of the keys are
@@ -48,6 +49,9 @@ the wrong number.
 - **MODE next to the track**: easier to find, but the hardware has it with the switches, and Enter in the
   track does the same.
 - **Lower level for MUFFLER 3**: it is louder than the others, but the tutorial track is mixed with it.
+
+- **A second and third label for section 2**: nothing changes its key, but it looks like three sections.
+- **All nine mods in section 2**: one name less, but a long way with the arrows and no section 5.
 
 ## Consequences
 

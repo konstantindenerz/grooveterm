@@ -265,7 +265,7 @@ impl App {
             (Section::Patterns, _) => Context::Patterns,
             (Section::Track, _) => Context::Track,
             // A switch stands next to knobs here, so left and right walk there as well
-            (Section::Shape, Machine::Drums) | (Section::Out, Machine::Bass) => Context::Knobs,
+            (Section::Shape, _) | (Section::Out, Machine::Bass) => Context::Knobs,
             _ if self.selected_control().is_some_and(|i| CONTROLS[i].is_switch()) => Context::Switches,
             _ => Context::Knobs,
         }

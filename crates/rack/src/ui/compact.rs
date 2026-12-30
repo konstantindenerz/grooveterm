@@ -21,17 +21,9 @@ impl Panel<'_> {
         let rest = self.meters(inset(middle, 0, 2), Section::Mods);
         let side = self.meters(inset(right, 0, 1), Section::Select);
         let side = self.meters(side, Section::Shape);
-        // The bassline has more mods and two controls at the output, so they change places with RUN
-        let rest = match machine {
-            Machine::Bass => {
-                self.meters(side, Section::Out);
-                rest
-            }
-            Machine::Drums => {
-                self.meters(rest, Section::Out);
-                side
-            }
-        };
+        // The second mods of the bassline fill the right side, so RUN goes to the middle there
+        let middle = self.meters(rest, Section::Out);
+        let rest = if machine == Machine::Bass { middle } else { side };
         let run = match machine {
             // Its tag is at the steps
             Machine::Bass => row(rest, 0),
@@ -43,7 +35,7 @@ impl Panel<'_> {
         self.led(run.x, run.y, self.app.playback.beat());
         self.buf.text(run.x + 2, run.y, "RUN", Ink::new(t.ink).bold());
         self.hits.add(run, Command::RunStop);
-        let last = row(below(rest, 1), 0);
+        let last = if machine == Machine::Bass { row(side, 0) } else { row(below(rest, 1), 0) };
         self.timing_sign(Rect { width: last.width + 1, ..last });
         if machine == Machine::Bass {
             self.accent_all(inset(row(rest, 0), 13, 0));

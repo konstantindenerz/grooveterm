@@ -49,13 +49,10 @@ impl Panel<'_> {
         // Right of the volume, as on the hardware
         self.switches(muffler, [MUFFLER]);
         self.accent_all(row(below(muffler, muffler.height / 2), 0));
-        let [_, select, clock, _, slide, sweep, fm, out, _, _] = split(names);
+        let [_, select, clock, _, slide, _, _, out, _, _] = split(names);
         self.tag(select, Section::Select);
         self.tag(clock, Section::Clock);
-        self.tag(sweep, Section::Shape);
-        // These two belong to the mods above, whatever stands between them
-        self.tag(slide, Section::Mods);
-        self.tag(fm, Section::Mods);
+        self.tag(Rect { width: slide.width + 2, ..slide }, Section::Shape);
         self.tag(out, Section::Out);
 
         self.keyboard_bay(keys);
