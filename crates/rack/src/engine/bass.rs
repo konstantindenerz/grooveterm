@@ -1,19 +1,27 @@
-//! One voice: saw or square into a diode ladder with feedback, twice oversampled.
+//! One voice: saw or square into a diode ladder with feedback, four times oversampled.
 //!
 //! Times and ranges follow the TB-303 and its Devil Fish modification. The shape of the square,
 //! the coupled ladder and the high pass in its feedback path come from Open303.
 
 use super::{HalfBand, Noise, blep, one_pole, square};
 use crate::controls::*;
-use std::f64::consts::{PI, SQRT_2, TAU};
+use std::f64::consts::{LN_2, PI, SQRT_2, TAU};
 
 /// Feedback at which the ladder starts to whistle
 const FULL_FEEDBACK: f64 = 17.0;
 /// Takes the feedback out of the low notes and keeps their bottom end
 const FEEDBACK_HIGH_PASS_HZ: f64 = 150.0;
 const COUPLING_HZ: [f64; 2] = [30.0, 15.0];
+
+/// DRIVE at which nothing reaches the ladder, in octaves
+const SILENT: f64 = -20.0;
+
 /// Oscillator level that leaves the ladder nearly linear
 const NORMAL_DRIVE: f64 = 0.15;
+/// Samples calculated for each one played. High DRIVE folds back with less
+const OVERSAMPLING: usize = 4;
+/// Seconds a new note takes to replace what is left of the one before
+const HANDOVER: f64 = 0.002;
 
 pub struct Bass {
     rate: f64,
@@ -34,10 +42,14 @@ pub struct Bass {
     sweep: AccentSweep,
     punch: f64,
     ladder: Ladder,
+    makeup: f64,
     coupling: [HighPass; 2],
     out: f64,
-    muffled: f64,
-    decimator: HalfBand,
+    mufflers: [Muffler; 2],
+    /// Last output, and what a new note still has to hide of it
+    last: f64,
+    tail: f64,
+    decimators: [HalfBand; 2],
     noise: Noise,
 }
 
@@ -51,8 +63,8 @@ struct Settings {
     reso: f64,
     /// Position of the RESO knob, its second half sits in the accent circuit
     reso_knob: f64,
+    /// Level into the ladder in octaves above normal
     drive: f64,
-    makeup: f64,
     accent: f64,
     tracking: f64,
     fm: f64,
@@ -68,8 +80,7 @@ struct Smooth {
 
 impl Smooth {
     fn step(&mut self) {
-        let Settings { base, octaves, reso, reso_knob, drive, makeup, accent, tracking, fm, volume } =
-            &mut self.now;
+        let Settings { base, octaves, reso, reso_knob, drive, accent, tracking, fm, volume } = &mut self.now;
         let to = &self.target;
         for (now, to) in [
             (base, to.base),
@@ -77,7 +88,6 @@ impl Smooth {
             (reso, to.reso),
             (reso_knob, to.reso_knob),
             (drive, to.drive),
-            (makeup, to.makeup),
             (accent, to.accent),
             (tracking, to.tracking),
             (fm, to.fm),
@@ -101,7 +111,7 @@ struct Coefs {
     punch_rise: f64,
     square: bool,
     sub: Option<f64>,
-    muffler: Option<(f64, f64, f64)>,
+    tail_fall: f64,
 }
 
 fn saw(p: f64, d: f64) -> f64 {
@@ -113,9 +123,14 @@ fn shaped_square(p: f64, d: f64) -> f64 {
     (69.98 * (2.0 * p - 1.0) + 4.37).tanh() - blep(p, d)
 }
 
+/// Keeps the output about as loud when more goes into the ladder.
+fn makeup(drive: f64) -> f64 {
+    1.0 / NORMAL_DRIVE / (0.5 * drive.max(0.0)).exp2()
+}
+
 impl Bass {
     pub fn new(sample_rate: f64) -> Self {
-        let rate = sample_rate * 2.0;
+        let rate = sample_rate * OVERSAMPLING as f64;
         Bass {
             rate,
             c: Coefs::default(),
@@ -134,10 +149,13 @@ impl Bass {
             sweep: AccentSweep::default(),
             punch: 0.0,
             ladder: Ladder::new(rate),
+            makeup: 1.0 / NORMAL_DRIVE,
             coupling: COUPLING_HZ.map(|hz| HighPass::new(hz, rate)),
             out: 0.0,
-            muffled: 0.0,
-            decimator: HalfBand::new(),
+            mufflers: [Muffler::new(2.5, 1.6, 5000.0, rate), Muffler::new(6.0, 2.2, 2200.0, rate)],
+            last: 0.0,
+            tail: 0.0,
+            decimators: [HalfBand::new(), HalfBand::new()],
             noise: Noise::new(0x303),
         }
     }
@@ -147,7 +165,6 @@ impl Bass {
         let fall = |seconds: f64| (-1.0 / (seconds * self.rate)).exp();
         let rise = |seconds: f64| 1.0 - fall(seconds);
         let octaves = k(ENVELOPE) * 5.5;
-        let drive = NORMAL_DRIVE * 66.6 * k(DRIVE).powf(6.15);
         // The last position is the plain machine, the other two let the filter whistle
         let top = if knobs[ACCENT_SWEEP] == 2 { 0.99 } else { 1.1 };
         self.knobs.target = Settings {
@@ -156,14 +173,16 @@ impl Bass {
             octaves,
             reso: top * (1.0 - (-3.0 * k(RESO)).exp()) / (1.0 - (-3f64).exp()),
             reso_knob: k(RESO),
-            drive: if knobs[DRIVE] > 0 { drive } else { 0.0 },
-            makeup: 1.0 / NORMAL_DRIVE / (drive / NORMAL_DRIVE).max(1.0).sqrt(),
+            drive: if knobs[DRIVE] > 0 { (66.6 * k(DRIVE).powf(6.15)).log2() } else { SILENT },
             accent: k(ACCENT),
             tracking: k(TRACKING),
             fm: k(FILTER_FM).powi(2) * 14.0,
             volume: k(VOLUME).powi(2) * 1.1,
         };
-        self.sweep.set(knobs[SWEEP_SPEED] as usize, knobs[ACCENT_SWEEP] > 0, self.rate / 2.0);
+        self.sweep.set(knobs[SWEEP_SPEED] as usize, knobs[ACCENT_SWEEP] > 0, self.rate / OVERSAMPLING as f64);
+        for (i, muffler) in self.mufflers.iter_mut().enumerate() {
+            muffler.on = knobs[MUFFLER] == i as i32 + 1;
+        }
         self.c = Coefs {
             env_fall: fall(0.015 * 200f64.powf(k(NORMAL_DECAY))),
             env_fall_accent: fall(0.015 * 200f64.powf(k(ACCENT_DECAY))),
@@ -175,11 +194,7 @@ impl Bass {
             punch_rise: rise(0.00155),
             square: knobs[WAVEFORM] == 1,
             sub: (knobs[SUB_OSC] > 0).then(|| 2f64.powi(4 - knobs[SUB_OSC])),
-            muffler: match knobs[MUFFLER] {
-                1 => Some((2.5, 1.6, one_pole(5000.0, self.rate))),
-                2 => Some((6.0, 2.2, one_pole(2200.0, self.rate))),
-                _ => None,
-            },
+            tail_fall: fall(HANDOVER),
         };
         if self.knobs.now.base == 0.0 {
             self.knobs.now = self.knobs.target;
@@ -197,6 +212,7 @@ impl Bass {
             return;
         }
         // Locks count from the first sample. The note starts silent, so nothing clicks
+        self.tail = self.last;
         let volume = self.knobs.now.volume;
         self.knobs.now = Settings { volume, ..self.knobs.target };
         self.freq = freq;
@@ -213,18 +229,32 @@ impl Bass {
     pub fn tick(&mut self) -> f64 {
         self.knobs.step();
         let k = self.knobs.now;
-        self.env *= (if self.accented { self.c.env_fall_accent } else { self.c.env_fall }).powi(2);
+        self.env *=
+            (if self.accented { self.c.env_fall_accent } else { self.c.env_fall }).powi(OVERSAMPLING as i32);
         let accent = if self.accented { self.env * k.accent } else { 0.0 };
         let octaves = k.base
             + k.octaves * self.env
             + self.sweep.tick(accent, k.reso_knob)
             + k.tracking * self.semitone / 12.0;
         let cutoff = octaves.exp2();
-        let pair = [self.half_tick(cutoff, accent), self.half_tick(cutoff, accent)];
-        (self.decimator.run(pair) * k.volume).tanh()
+        let level = if k.drive > SILENT { NORMAL_DRIVE * k.drive.exp2() } else { 0.0 };
+        let makeup = makeup(k.drive);
+        // What still rings in the ladder was made with the old DRIVE and keeps its loudness
+        self.ladder.scale(self.makeup / makeup);
+        self.makeup = makeup;
+        // Costs a little resonance far up, so only where it is needed
+        self.ladder.averaged = (0.5 * k.drive).clamp(0.0, 1.0);
+        let (mut halves, mut whole) = ([0.0; 2], [0.0; 2]);
+        for half in &mut halves {
+            for y in &mut whole {
+                *y = self.sub_tick(cutoff, accent, level, makeup);
+            }
+            *half = self.decimators[0].run(whole);
+        }
+        (self.decimators[1].run(halves) * k.volume).tanh()
     }
 
-    fn half_tick(&mut self, cutoff: f64, accent: f64) -> f64 {
+    fn sub_tick(&mut self, cutoff: f64, accent: f64, level: f64, makeup: f64) -> f64 {
         let c = &self.c;
         let k = &self.knobs.now;
         if self.sliding {
@@ -239,13 +269,13 @@ impl Bass {
             self.sub_phase = (self.sub_phase + d).fract();
             wave = 0.7 * (wave + square(self.sub_phase, d));
         }
-        let wave = self.coupling[0].run(wave) * k.drive + self.noise.next() * 2e-6;
+        let wave = self.coupling[0].run(wave) * level + self.noise.next() * 2e-6;
 
         let fm = 1.0 + (k.fm * self.out).max(-0.9);
         let cutoff = (cutoff * fm).clamp(20.0, 18000_f64.min(0.45 * self.rate));
         // Wide open it would only whistle above everything else
         let reso = k.reso.min(1.1 - 0.08 * ((cutoff - 3000.0) / 7000.0).clamp(0.0, 1.0));
-        let filtered = self.ladder.run(wave, cutoff, reso * FULL_FEEDBACK) * k.makeup * (1.0 + k.reso);
+        let filtered = self.ladder.run(wave, cutoff, reso * FULL_FEEDBACK) * makeup * (1.0 + k.reso);
         let filtered = self.coupling[1].run(filtered);
 
         self.punch += (accent - self.punch) * c.punch_rise;
@@ -258,13 +288,39 @@ impl Bass {
         }
         self.out = filtered * self.attack * (0.7 * self.amp + 0.3 * self.env * self.amp + 2.4 * self.punch);
 
-        match c.muffler {
-            Some((gain, level, smooth)) => {
-                self.muffled += ((self.out * gain).tanh() / level - self.muffled) * smooth;
-                self.muffled
-            }
-            None => self.out,
+        let dry = self.out * (1.0 - self.mufflers[0].mix - self.mufflers[1].mix);
+        let [one, two] = &mut self.mufflers;
+        self.tail *= c.tail_fall;
+        self.last = dry + one.run(self.out) + two.run(self.out) + self.tail;
+        self.last
+    }
+}
+
+/// Clips softly and takes the top off. Fades in and out, so the switch does not click.
+struct Muffler {
+    gain: f64,
+    level: f64,
+    smooth: f64,
+    low: f64,
+    on: bool,
+    mix: f64,
+    speed: f64,
+}
+
+impl Muffler {
+    fn new(gain: f64, level: f64, hz: f64, rate: f64) -> Self {
+        let speed = one_pole(40.0, rate);
+        Muffler { gain, level, smooth: one_pole(hz, rate), low: 0.0, on: false, mix: 0.0, speed }
+    }
+
+    fn run(&mut self, x: f64) -> f64 {
+        if !self.on && self.mix < 1e-5 {
+            self.mix = 0.0;
+            return 0.0;
         }
+        self.mix += (self.on as i32 as f64 - self.mix) * self.speed;
+        self.low += ((x * self.gain).tanh() / self.level - self.low) * self.smooth;
+        self.low * self.mix
     }
 }
 
@@ -322,26 +378,46 @@ impl HighPass {
     }
 }
 
+/// Area under tanh.
+fn log_cosh(v: f64) -> f64 {
+    v.abs() + (-2.0 * v.abs()).exp().ln_1p() - LN_2
+}
+
 /// Four capacitors between two rows of diodes. Each stage loads the one before, which spreads the
 /// poles and gives the filter its shallow knee.
 struct Ladder {
     rate: f64,
+    /// Cutoff of the last sample, and the gain that belongs to it
+    cutoff: f64,
+    g: f64,
     s: [f64; 4],
     /// State and gain of the high pass in the feedback path
     low: f64,
     high_pass: f64,
+    /// Last input of the saturation, and how much of it is averaged over time
+    v: f64,
+    averaged: f64,
 }
 
 impl Ladder {
     fn new(rate: f64) -> Self {
-        let g = (TAU * FEEDBACK_HIGH_PASS_HZ / rate / 2.0).tan();
-        Ladder { rate, s: [0.0; 4], low: 0.0, high_pass: 1.0 / (1.0 + g) }
+        let high_pass = 1.0 / (1.0 + (TAU * FEEDBACK_HIGH_PASS_HZ / rate / 2.0).tan());
+        Ladder { rate, cutoff: 0.0, g: 0.0, s: [0.0; 4], low: 0.0, high_pass, v: 0.0, averaged: 0.0 }
+    }
+
+    fn scale(&mut self, by: f64) {
+        self.s = self.s.map(|s| s * by);
+        self.low *= by;
     }
 
     /// Solves the feedback loop for this sample instead of using the last output.
     fn run(&mut self, input: f64, cutoff: f64, feedback: f64) -> f64 {
         // The coupled stages resonate at the square root of two times their own frequency
-        let g = (PI * cutoff / self.rate).tan() / SQRT_2;
+        if cutoff != self.cutoff {
+            self.cutoff = cutoff;
+            self.g = (PI * cutoff / self.rate).tan() / SQRT_2;
+        }
+        let g = self.g;
         let [s1, s2, s3, s4] = self.s;
 
         // Every stage as offset plus gain times the stage before, from the last to the first
@@ -359,7 +435,16 @@ impl Ladder {
         let back = feedback * self.high_pass;
         let estimate = (gain * (input + back * self.low) + state) / (1.0 + gain * back);
 
-        let u = (input - back * (estimate - self.low)).tanh();
+        let v = input - back * (estimate - self.low);
+        let mut u = v.tanh();
+        if self.averaged > 0.0 {
+            // The mean between the last sample and this one. The edge of a loud saw is steeper than
+            // the samples can tell, and would fold back
+            let (area, dv) = (log_cosh(v), v - self.v);
+            let mean = if dv.abs() > 1e-4 { (area - log_cosh(self.v)) / dv } else { u };
+            u += self.averaged * (mean - u);
+        }
+        self.v = v;
         let y1 = a1 + b1 * u;
         let y2 = a2 + b2 * y1;
         let y3 = a3 + b3 * y2;
@@ -517,6 +602,54 @@ mod tests {
         assert!(rms(&play(&mut b, STEP / 2)) > 0.02);
     }
 
+    /// Largest step between two samples, before and after something changes in a held dark note.
+    fn steps(from: &[(usize, i32)], to: &[(usize, i32)], strike: bool) -> [f64; 3] {
+        let dark = [(CUTOFF, 30), (RESO, 0), (ENVELOPE, 0), (DECAY, 99), (SOFT_ATTACK, 60)];
+        let knobs = |extra: &[(usize, i32)]| {
+            let mut knobs = start_values();
+            for (control, value) in dark.iter().chain(extra) {
+                knobs[*control] = *value;
+            }
+            knobs
+        };
+        let largest = |sound: Vec<f64>| sound.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f64::max);
+        // Wherever in the period it happens
+        let mut worst = [0.0_f64; 3];
+        for at in 0..8 {
+            let mut b = Bass::new(RATE);
+            b.set(&knobs(from));
+            b.note_on(65.4, 0, false, false);
+            play(&mut b, STEP + at * 90);
+            let before = largest(play(&mut b, 1500));
+            b.set(&knobs(to));
+            if strike {
+                b.note_on(65.4, 0, false, false);
+            }
+            let change = largest(play(&mut b, 480));
+            play(&mut b, STEP);
+            let after = largest(play(&mut b, 1500));
+            worst = [worst[0].max(before), worst[1].max(change), worst[2].max(after)];
+        }
+        worst
+    }
+
+    #[test]
+    fn switches_and_locks_do_not_click() {
+        for (control, from, to, strike) in [
+            (MUFFLER, 0, 2, false),
+            (MUFFLER, 2, 0, false),
+            (MUFFLER, 1, 2, false),
+            (DRIVE, 30, 99, false),
+            (DRIVE, 99, 30, false),
+            (DRIVE, 99, 30, true),
+            (DRIVE, 30, 99, true),
+        ] {
+            let [before, change, after] = steps(&[(control, from)], &[(control, to)], strike);
+            let steady = before.max(after);
+            assert!(change < 2.0 * steady, "{control} {from} to {to}, {strike}: {change} not {steady}");
+        }
+    }
+
     #[test]
     fn turning_a_knob_does_not_step_the_filter() {
         let mut b = bass(&[(CUTOFF, 40)]);
@@ -565,18 +698,65 @@ mod tests {
         assert!(peak > 15.0 * sorted[100], "{}", peak / sorted[100]);
     }
 
-    #[test]
-    fn high_notes_do_not_fold_back() {
-        let mut b = bass(&[(CUTOFF, 99), (RESO, 0), (ENVELOPE, 0), (TRACKING, 0), (DECAY, 99)]);
-        // A whole number of periods, so the harmonics leave nothing in between
-        let hz = 500.0;
+    /// What lies between the harmonics of a loud note, in dB below it.
+    fn folded(drive: i32) -> f64 {
+        let mut b = bass(&[
+            (DRIVE, drive),
+            (CUTOFF, 99),
+            (RESO, 50),
+            (ENVELOPE, 0),
+            (TRACKING, 0),
+            (DECAY, 99),
+            (VOLUME, 30),
+        ]);
+        let hz = 523.0;
         b.note_on(hz, 0, false, false);
         play(&mut b, STEP);
         let sound = play(&mut b, RATE as usize);
-        let tone = level(&sound, hz, RATE);
-        for i in 1..40 {
-            let between = level(&sound, hz * i as f64 + 170.0, RATE);
-            assert!(between < tone * 1e-3, "{} at {}", between / tone, hz * i as f64 + 170.0);
+        // Where the harmonics above half the sample rate land
+        let mirrored = (46..400).map(|n| {
+            let hz = n as f64 * hz % RATE;
+            hz.min(RATE - hz)
+        });
+        let between = mirrored.filter(|f| *f < 16000.0 && (f % hz).min(hz - f % hz) > 8.0);
+        let loudest = between.map(|f| level(&sound, f, RATE)).fold(0.0, f64::max);
+        20.0 * (loudest / level(&sound, hz, RATE)).log10()
+    }
+
+    #[test]
+    fn high_notes_do_not_fold_back() {
+        assert!(folded(50) < -75.0, "{}", folded(50));
+        assert!(folded(99) < -55.0, "{}", folded(99));
+    }
+
+    #[test]
+    fn random_playing_stays_in_range_at_any_sample_rate() {
+        let mut dice = Noise::new(7);
+        let mut roll = |n: i32| ((dice.next() * 0.5 + 0.5) * n as f64) as i32;
+        for rate in [8000.0, 22050.0, 44100.0, 48000.0, 96000.0, 192000.0] {
+            let mut b = Bass::new(rate);
+            for _ in 0..60 {
+                b.set(&std::array::from_fn(|i| {
+                    let c = &CONTROLS[i];
+                    // Often at one of the ends
+                    match roll(4) {
+                        0 => c.min,
+                        1 => c.max,
+                        _ => c.min + roll(c.max - c.min + 1),
+                    }
+                }));
+                match roll(5) {
+                    0 => b.note_off(),
+                    n => {
+                        let semitone = roll(61) - 24;
+                        b.note_on(65.4 * (semitone as f64 / 12.0).exp2(), semitone, n == 1, n == 2);
+                    }
+                }
+                for _ in 0..(rate * 0.03) as usize {
+                    let y = b.tick();
+                    assert!(y.is_finite() && y.abs() <= 1.0, "{y} at {rate} Hz");
+                }
+            }
         }
     }
 }
