@@ -27,7 +27,7 @@ are in `target/film/site`. Films 1 and 2 show an older panel, their scripts are 
 - `shots.mjs`: the screenplay, shot by shot
 - `sketch.mjs`: a flat version of the track film with sound, done in a minute
 - `pics.mjs`: the pictures for the page, `site/index.html`
-- `still.py`, `still.mjs`: the poster `docs/demo/grooveterm-poster.jpg`, with the name standing behind the machine. The commands are at the top of `still.py`
+- `still.py`, `still.html`, `still.mjs`: the poster `docs/demo/grooveterm-poster.jpg` and the loop in the README, `grooveterm-loop.webp` on the branch `media`, so main stays small. The commands are in `still.py`
 - `preview.sh`: small stills at chosen bars, to check a change within seconds
 - `export.py`: writes the two model files
 

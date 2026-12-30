@@ -1,3 +1,4 @@
 /target
 *.wav
 /docs/demo/*.mp4
+/docs/demo/*.webp

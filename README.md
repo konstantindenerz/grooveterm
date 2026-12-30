@@ -4,7 +4,7 @@
 
 Acid bassline and drum machine for your terminal.
 
-![The grooveterm panel as a silver machine with red light under it](docs/demo/grooveterm-poster.jpg)
+![grooveterm starts in a terminal, turns into a 3D machine for a moment and quits back to the prompt](https://github.com/konstantindenerz/grooveterm/raw/media/grooveterm-loop.webp)
 
 ### A track in 51 seconds
 

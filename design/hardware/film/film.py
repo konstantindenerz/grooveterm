@@ -149,8 +149,8 @@ def light(setA,setB,w,dim=1):
     A,B=stage.SETS[setA],stage.SETS[setB]
     R['floor'].inputs['Base Color'].default_value=(*mix(rig.rgb(A[0]),rig.rgb(B[0]),w),1); R['world'].inputs[0].default_value=(*mix(rig.rgb(A[1]),rig.rgb(B[1]),w),1); R['world'].inputs[1].default_value=(A[2]+(B[2]-A[2])*w)*dim
     for k,x,y in zip(('top','key','front','rim','sun'),A[3:],B[3:]): R['lights'][k].data.energy=(x+(y-x)*w)*dim
-def state(fr_):
-    b=(fr_/FPS-T0)/BAR; st=D['states'][fr_]['state']; e=env[fr_]; deck=FRONT[fr_]
+def state(fr_,b=None,ends=True):
+    b=(fr_/FPS-T0)/BAR if b is None else b; st=D['states'][fr_]['state']; e=env[fr_]; deck=FRONT[fr_]
     if R['deck']!=deck: rig.front(R,deck)
     for cid,(k,*lh) in KN.items(): stage.turn(R,cid,float(st[k]),*(lh or (0,99)))
     down={}
@@ -162,6 +162,7 @@ def state(fr_):
     sink=1-ease(clamp((b-(FLAT-1 if NAME=='track' else FLAT-.6))/(.8 if NAME=='track' else .5)))
     first=NAME=='track' and SINCE[fr_]<0
     def out(kind,x):
+        if not ends: return 1
         if SINCE[fr_]<0: g=pop(b,1+.25*kind) if first else 1
         else: g=pop(b,SINCE[fr_]+.05+.10*(x+7)/14+.03*kind)
         return max(.015,g*sink)
@@ -227,6 +228,8 @@ def dead(fn,cam,b):
 if os.environ.get('STILL'):
     import still; state(frames[0]); stage.ui(R,f'{rig.WORK}/cap/{NAME}/{frames[0]:04d}.png'); still.shoot(s,R,os.environ['STILL'],f"{OUT}/{os.environ['STILL']}",SPP,PCT)
     os._exit(0)
+if os.environ.get('LOOP'):
+    import still; still.loop(s,R,D,env,state,frames,OUT,SPP,PCT); os._exit(0)
 if os.environ.get('ANCHOR'):
     # where the layers of the exploded view are in the picture, for the labels: left edge of panel, board and case
     o={}

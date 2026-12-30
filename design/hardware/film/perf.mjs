@@ -36,7 +36,11 @@ export const FILMS={
   // up to the drop the bass is the one of film 2: a deep saw without the pedal. The pedal comes with the drop
   events:[[0,' '],...sweep(1,3,x(22,'Up')),[4,'M'],[4,'F1'],...sweep(4,3,x(20,'Up')),...sweep(6,1.7,x(10,'[')),
    [7,'M'],...sweep(7,.95,x(36,'Up')),
-   [8,'M'],[8,'F1'],[8,{click:[109,9]}],[8.004,'1'],...x(3,'SDown').map(k=>[8.006,k]),[8.01,'0'],[8.03,'7'],[10,'0'],[10.02,'1'],...sweep(10,.9,x(14,'Up')),...sweep(11,.95,x(20,'Up')),...sweep(12,1.9,x(56,'Down')),[14,' ']]}}
+   [8,'M'],[8,'F1'],[8,{click:[109,9]}],[8.004,'1'],...x(3,'SDown').map(k=>[8.006,k]),[8.01,'0'],[8.03,'7'],[10,'0'],[10.02,'1'],...sweep(10,.9,x(14,'Up')),...sweep(11,.95,x(20,'Up')),...sweep(12,1.9,x(56,'Down')),[14,' ']]},
+ // The loop for the README, see still.py: the program runs from its second bar on, and CUTOFF turns while the key is held
+ loop:{bpm:134,start:.3,bars:5,tail:.3,
+  session:'curves = 2\ncase = "silver"\nlook = "night"\npinned = "drive"\n[knobs]\ntempo = 134\nshuffle = 0\nwaveform = 1\ncutoff = 22\nreso = 59\nenvelope = 40\ndecay = 80\naccent = 60\nsoft_attack = 0\nnormal_decay = 50\naccent_decay = 40\ntracking = 0\ndrive = 80\nslide = 20\nmuffler = 3\nvolume = 62\nbass_drum = 90\nbd_tune = 16\nbd_decay = 50\nhi_hat = 60\nsnare = 50\ncymbal_clap = 60\nhat_decay = 24\ndrum_volume = 84\n[bassline]\npatterns = ["9_as 9_ - 12a - 9_a 9 - 7as 7 5_a - 4_a 7a - 9a"]\n[drums]\npatterns = [{BD = "x...x...x...x...", CP = "....x.......x...", OH = "..x...x...x...x.", CH = "xxxxxxxxxxxxxxxx"}]\n',
+  events:[[-.1,'1'],[0,' '],...sweep(1.12,.75,x(52,'Up'))]}}
 if(import.meta.main){
  const b=await open()
  for(const [name,f] of Object.entries(FILMS)){ if(only&&only!='all'&&only!=name)continue
