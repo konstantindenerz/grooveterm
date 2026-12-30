@@ -35,8 +35,13 @@ THE SOFTWARE.
 
 https://github.com/joshjetson/phosphor
 
-Used in `crates/rack/src/engine/drums.rs`: frequencies, filters and decay times of the TR-606 voices, which
-that project worked out from the service notes.
+Used in `crates/rack/src/engine/drums.rs`: the structure of the TR-606 voices, the two resonators of the bass
+drum, the filters of snare and toms, the lower high pass of the cymbal, and the pulses and pitch drops at the
+start of a hit. That project worked out the frequencies from the service notes and chose the rest by hand.
+
+Not from Phosphor: the pitch of snare and toms, all decay times and the colour of the metal are fitted to
+recordings. The six oscillators of the metal use the same ratios as Phosphor, which has them at 145 to
+370 Hz, but run about 1.7 times as fast.
 
 MIT License
 

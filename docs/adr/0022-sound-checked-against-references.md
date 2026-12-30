@@ -16,7 +16,8 @@ RESO. People who know the hardware will judge the sound first.
   and slides.
 - Rebuild the bassline filter as a diode ladder with a high pass in the feedback, and the accent
   as a circuit with the second half of the RESO control.
-- Tune the drums to published values of the TR-606 parts.
+- Tune the drums to published values of the TR-606 parts. Recordings later showed that this is wrong
+  for the snare and the high tom, see [25](0025-drums-fitted-to-recordings.md).
 - Keep the properties that were found missing as tests.
 
 Some of the results, in the order before, after, Open303:
@@ -42,8 +43,8 @@ A second review from the same point of view measured the result again. These cha
   reach that range instead of 0.83 %.
 
 Left open until there are recordings of real machines: the drop in level when RESO is turned up,
-how much the plain position of ACC SWEEP may chirp, the range of DRIVE and FILTER FM, and the top end
-of the snare.
+how much the plain position of ACC SWEEP may chirp, and the range of DRIVE and FILTER FM. The top
+end of the snare was settled in 25.
 
 ## Alternatives considered
 
@@ -54,6 +55,6 @@ of the snare.
 ## Consequences
 
 - Old sessions load, but sound different because some knob curves changed.
-- Open303 is a model itself. How close this is to a real machine is not proven, and decay times,
-  the mix of the cymbal and the tuning of the toms are partly chosen by hand.
+- Open303 is a model itself. How close this is to a real machine is not proven. The drums have been
+  compared with recordings since.
 - Third party notices are in `THIRD_PARTY.md`.

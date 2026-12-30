@@ -29,4 +29,7 @@ that day. Alternatives without a result were weighed on paper or added while wri
 22. [Check the sound by measurement against references](0022-sound-checked-against-references.md)
 23. [The program is called grooveterm](0023-name.md)
 24. [MIT licence, releases built by GitHub](0024-licence-and-releases.md)
+25. [Fit the drums to recordings of a 606 and an RD-6](0025-drums-fitted-to-recordings.md)
+27. [A step looks at what really follows it](0027-what-follows-a-step.md)
 28. [The pattern in view can differ from the one that plays](0028-view-apart-from-playback.md)
+30. [The browser version is on GitHub Pages](0030-page-on-github-pages.md)
