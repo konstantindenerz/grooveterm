@@ -281,6 +281,7 @@ fn run(
     // The last key was a q that could not save
     let mut refused = false;
     let mut warning = String::new();
+    let no_colour = std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty());
     while !stop.load(Relaxed) {
         app.sync(start.elapsed());
         keeper.tick(app, start.elapsed());
@@ -294,6 +295,11 @@ fn run(
             rack::draw(app, frame.buffer_mut());
             if half_blocks {
                 panelkit::replace_sextants(frame.buffer_mut());
+            }
+            if no_colour {
+                let theme = app.skin.theme();
+                let papers = [theme.accent, theme.ink, panelkit::YELLOW];
+                panelkit::remove_colours(frame.buffer_mut(), &papers);
             }
         })?;
 

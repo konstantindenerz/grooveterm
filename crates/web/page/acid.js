@@ -236,12 +236,8 @@ const aim = () => {
   const about = wanted.length == 1 && wanted[0][0] == 'voice' && now.s.machine == 'Drums' ? order[at] + task : ''
   if (about && about != aim.about && performance.now() - arrow > 450) {
     const s = all.find(s => s.kind == 'voice' && s.n == wanted[0][1] && s.w > 10 && s.h == 1)
-    // A second click on the same name mutes the drum, so that is taken back
     if (s) {
-      const muted = () => String(panel.tell(2).find(([k]) => k == 'muted'))
-      const was = muted()
       panel.select(s.x + 2, s.y)
-      if (muted() != was) panel.select(s.x + 2, s.y)
       aim.about = about
     }
   }

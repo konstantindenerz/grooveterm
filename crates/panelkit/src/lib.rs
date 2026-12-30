@@ -12,6 +12,6 @@ mod widgets;
 
 pub use color::Rgb;
 pub use hits::HitMap;
-pub use paint::{Dot, Ink, Paint, replace_sextants};
+pub use paint::{Dot, Ink, Paint, remove_colours, replace_sextants};
 pub use theme::{BLACK, GREY, Look, Palette, RED, Theme, WHITE, YELLOW};
 pub use widgets::*;

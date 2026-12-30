@@ -1,0 +1,55 @@
+# 33. The panel shows what it changes, and names say what they do
+
+Status: Accepted
+Date: 2026-12-30
+
+## Context
+
+A check of all 93 features found that the sound does what it says, but the panel does not always. While a
+pattern ran, the keys and the block next to them showed the step that played, and a click changed the one
+under the cursor. Lamps differed only in colour, and on bright cases the lit one was harder to see. ACCENT
+and SLIDE each stood for several things, MUFFLER 3 made the sound brighter, and some controls stood next to
+the wrong number.
+
+## Decision
+
+**What is shown**
+
+- The buttons of the keyboard and the time block show the step under the cursor, and the block says which
+  one that is. The lamps above the keys follow what sounds. The lamps of the drum steps are the running light.
+- A lamp is a ring while it is off and filled while it is on. On bright cases it uses the accent colour.
+- Names and grey text on the panel have a contrast of at least 4.5 to 1 in every case and look, lit lamps
+  3 to 1. A test checks it. On the block with RUN/STOP a lit lamp has less, but its shape changes too.
+- With `NO_COLOR` the cursor and the switches are shown inverted.
+
+**Names and places**
+
+- The bassline follows the TD-3-MO. The knob SLIDE is SLIDE TIME. MUFFLER and the ACCENT that accents every
+  note stand right of VOLUME, so section 5 holds only the two SWEEP switches. Sessions still load.
+- SLIDE TIME and FILTER FM stay where the hardware has them and get a second label for section 2.
+- The 7 of the bassline is now next to the steps. LAST and TRIPLET come after the patterns.
+- DISTORTION moves next to its knobs. Left and right reach the switch as well, as they do with MUFFLER.
+- The numbers below the keys pick a pattern, as on the hardware. In write mode the letters of the keys are
+  there instead.
+
+**Keys and mouse**
+
+- In the terminal, keys with Option or Alt do nothing. Before, Option with `q` quit.
+- `Ctrl+Z` and `Ctrl+Y` undo and redo everywhere, also while the letters play.
+- Single keys in the key bar and in the help can be clicked, ranges like `1-9` can not. The wheel also turns switches, the patterns of the
+  track and the length.
+- A click on the name of a drum picks it, a click on its lamp mutes it.
+
+## Alternatives considered
+
+- **GLIDE, DIRT and ACC ALL**: they say more about the sound, and MUFFLER 3 is brighter, not duller. But who
+  knows the hardware looks for its names. The status line explains the rest.
+- **Clicks that change the step that plays**: nobody can aim at a step that is gone after 100 ms.
+- **MODE next to the track**: easier to find, but the hardware has it with the switches, and Enter in the
+  track does the same.
+- **Lower level for MUFFLER 3**: it is louder than the others, but the tutorial track is mixed with it.
+
+## Consequences
+
+- MUFFLER moves from section 5 to 6. DRIVE and WAVEFORM still differ from OVERDRIVE and WAVE.
+- Pictures and videos from before show the old panel.

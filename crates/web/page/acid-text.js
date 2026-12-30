@@ -119,7 +119,7 @@ const COPY = {
     },
     {
      "q": "Does a real 303 have these knobs?",
-     "a": "No, DRIVE and MUFFLER come from the Devil Fish mod, and we added the pedal. If you have a TD-3-MO, look for OVERDRIVE."
+     "a": "No, DRIVE and MUFFLER come from the Devil Fish mod, and we added the pedal. On a TD-3-MO, DRIVE is called OVERDRIVE."
     },
     {
      "q": "I can't hear anything",

@@ -23,7 +23,7 @@ const TOUR = [
   { title: 'Set a drum', text: 'Click a dot in the grid. With the keys: `7` for the steps, arrows to move, `Enter` to set or clear.',
     before: s => s.machine != 'Drums' ? ['0'] : [], at: ['voice'], done: changed('drums') },
   { title: 'Mute a drum', text: '`F1` to `F8` mute single drums. If your F keys control the Mac, press `,` and then a letter: `a` is the bass drum. The same keys bring it back.',
-    at: ['voice', 1], done: changed('muted') },
+    at: ['mute', 1], done: changed('muted') },
   { title: 'Play your own line', text: 'Back to the bassline with `0`, then `i` for write mode. The letters are a piano: `a` is C, `w` is C#, `s` is D and so on. While the pattern runs they are recorded in time. `v` accents the last note, `b` slides it.',
     at: ['note'], done: (s, a, seen) => seen.has('Piano') && s.bass != a.bass },
   { title: 'Lock a knob to a step', text: 'Stay in write mode and press `↑` or `↓`. The knob position now belongs to that step. While the pattern runs, this records the whole move. `Esc` leaves write mode.',
@@ -72,12 +72,12 @@ const ABOUT = {
   step: ['Steps', 'A pattern has up to 16 steps. The curve shows the pitch, below are note, accent, slide and locks. Click a step to edit it.', 'BassSteps'],
   accent: ['Accents', 'An accented step is louder and opens the filter more. Several in a row climb.', 'BassSteps'],
   slide: ['Slides', 'A slid step glides into the next one without a new attack.', 'BassSteps'],
-  note: ['Keyboard', 'Sets the pitch of the selected step. The small numbers show the pattern, as on the hardware.', 'Piano'],
+  note: ['Keyboard', 'Sets the pitch of the selected step. The lamps show the note that sounds. The numbers below the keys pick a pattern.', 'Piano'],
   gate: ['Note, tie, rest', 'A note starts, a tie holds the one before, a rest is silent.', 'BassSteps'],
   octave: ['Octave', 'Moves the note one octave down or up.', 'BassSteps'],
   voice: ['Drum steps', 'One row for each drum, one column for each step. Row AC accents everything on that step. Click a dot to set or clear it.', 'DrumSteps'],
-  mute: ['Mute a drum', 'Click a name to silence that drum, again to bring it back.', 'Live'],
-  accents: ['Accent lamp', 'Click it to accent all notes at once.', [['A', 'accent all notes']]],
+  mute: ['Mute a drum', 'Click the lamp next to a name to silence that drum, and again to bring it back. In the small view of the drums, click the name.', 'Live'],
+  accents: ['ACCENT', 'Click it to accent all notes at once. The knob ACCENT sets how hard they hit.', [['A', 'accent all notes']]],
   timing: ['Length and triplets', 'Patterns can be shorter than 16 steps. Triplets put three steps on a beat instead of four.', [['( )', 'last step'], ['%', 'triplets'], ['R', 'start both machines over at the next bar']]],
   pattern: ['Patterns', 'Eight for each machine. While running, the new one starts when the current one ends.', 'Patterns'],
   track: ['Track', 'A chain of patterns. Turn MODE to TRACK to play it.', 'Track'],
@@ -98,8 +98,8 @@ const explain = (kind, n) => {
   if (kind == 'control') {
     const c = controls[n], sw = !/ to /.test(c.values)
     return `<h2>${html(c.name)}</h2><p>${html(c.text)}.</p><p class="dim">${sw ? 'Positions: ' + html(c.values.replaceAll(' ', ', ')) : 'Goes from ' + html(c.values)}</p>
-<h3>Keys</h3>${list([[c.section[0], 'go to ' + c.section.slice(2)], ...keysOf(sw ? 'Switches' : 'Knobs')])}
-<h3>Mouse</h3><p>${sw ? 'Click a position.' : 'Drag up and down, or use the wheel. The right button pins it, so <kbd>[</kbd> and <kbd>]</kbd> turn it from anywhere.'}</p>`
+<h3>Keys</h3>${list([[c.section[0], 'go to ' + c.section.slice(2)], ...sw && /DIST|OUT/.test(c.section) ? [['Enter', 'next position'], ...keysOf('Knobs')] : keysOf(sw ? 'Switches' : 'Knobs')])}
+<h3>Mouse</h3><p>${sw ? 'Click a position, or use the wheel.' : 'Drag up and down, or use the wheel. The right button pins it, so <kbd>[</kbd> and <kbd>]</kbd> turn it from anywhere.'}</p>`
   }
   const a = ABOUT[kind]
   return a && `<h2>${a[0]}</h2><p>${a[1]}</p><h3>Keys</h3>${list(keysOf(a[2]))}`
@@ -116,7 +116,7 @@ const lookup = e => {
   if (!hit || !explain(hit.kind, hit.n)) return
   const id = hit.kind + hit.n
   // A whole row of steps is one thing, a knob is its own
-  target = ['control', 'section'].includes(hit.kind) ? [hit.kind, hit.n] : [hit.kind]
+  target = ['control', 'section'].includes(hit.kind) ? [hit.kind, hit.n, hit.y, hit.x] : hit.kind == 'pattern' ? [hit.kind, null, hit.y] : [hit.kind]
   if (id != shown) showPoint(hit.kind, hit.n)
   shown = id
 }
@@ -154,7 +154,12 @@ document.addEventListener('keydown', e => {
 const state = () => Object.fromEntries(panel.tell(2))
 const spots = () => panel.tell(1).map(([kind, n, x, y, w, h]) => ({ kind, n: +n, x: +x, y: +y, w: +w, h: +h }))
 const place = () => {
-  const all = target ? spots().filter(s => s.kind == target[0] && (target[1] == null || s.n == target[1])) : []
+  let all = target ? spots().filter(s => s.kind == target[0] && (target[1] == null || s.n == target[1])) : []
+  // MODS has three signs and the patterns are there twice, so only one of them is framed
+  if (target && ['section', 'pattern'].includes(target[0])) {
+    const y = target[2] ?? all[0]?.y, x = target[3]
+    all = all.filter(s => s.y == y && (x == null || s.x == x))
+  }
   const spot = tab == 'tour' && !finished && all.length > 0
   mark.hidden = !all.length
   mark.classList.toggle('spot', spot)

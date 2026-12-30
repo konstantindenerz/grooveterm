@@ -1,25 +1,51 @@
 //! Key bar, help and theme picker. All texts about keys come from the key tables.
 
 use super::Panel;
+use super::tracks::note_name;
 use crate::app::{Command, Mode};
-use crate::controls::{CONTROLS, Machine};
-use crate::keymap::{Binding, Context, EVERYWHERE, LIVE, bindings};
+use crate::controls::*;
+use crate::keymap::{Binding, Context, EVERYWHERE, Key, LIVE, bindings};
 use crate::skin::Emblem;
-use crate::song::VOICES;
+use crate::song::{Gate, Step, VOICES};
 use panelkit::layout::{below, center, columns, inset, row};
 use panelkit::{Choices, GREY, Ink, Look, Paint, Popup, WHITE};
 use ratatui_core::layout::Rect;
 
-fn key_bar(bindings: &[Binding], width: usize) -> String {
-    let mut bar = String::new();
-    for b in bindings.iter().filter(|b| !b.label.is_empty()) {
-        let entry = format!("{}{} {}", if bar.is_empty() { "" } else { "  " }, b.label, b.does);
-        if bar.chars().count() + entry.chars().count() > width {
-            break;
-        }
-        bar += &entry;
+/// The entries that fit, each with its place. Three dots at the end if that is not all.
+fn key_bar(bindings: &'static [Binding], width: usize) -> (String, Vec<(u16, &'static Binding)>) {
+    let shown: Vec<_> = bindings.iter().filter(|b| !b.label.is_empty()).collect();
+    let entries: Vec<_> = shown.iter().map(|b| format!("{} {}", b.label, b.does)).collect();
+    let len = |n: usize| entries[..n].iter().map(|e| e.chars().count() + 2).sum::<usize>();
+    let all = len(entries.len()).saturating_sub(2) <= width;
+    let n = if all { entries.len() } else { (0..entries.len()).rev().find(|n| len(*n) < width).unwrap_or(0) };
+    let mut bar = entries[..n].join("  ");
+    if !all && width > 0 {
+        bar += if n > 0 { "  …" } else { "…" };
     }
-    bar
+    (bar, (0..n).map(|i| (len(i) as u16, shown[i])).collect())
+}
+
+/// What is on a step, in words.
+fn describe(step: &Step) -> String {
+    match step.gate {
+        Gate::Rest => return "rest".into(),
+        Gate::Tie => return "tie, holds the note before".into(),
+        Gate::Note => {}
+    }
+    let mut text = note_name(step.note).to_string();
+    for (on, what) in [
+        (step.note == 12, "high"),
+        (step.octave > 0, "octave up"),
+        (step.octave < 0, "octave down"),
+        (step.accent, "accent"),
+        (step.slide, "slide"),
+    ] {
+        if on {
+            text += ", ";
+            text += what;
+        }
+    }
+    text
 }
 
 impl Panel<'_> {
@@ -67,12 +93,30 @@ impl Panel<'_> {
         }
         let mut end = lower.right() - hint.len() as u16;
         self.buf.text(end, lower.y, hint, Ink::new(GREY));
+        for (key, text) in [('f', "f jump"), ('T', "T themes"), ('?', "? help")] {
+            if let Some(at) = hint.find(text) {
+                let width = text.len() as u16;
+                self.hits.add(Rect { x: end + at as u16, width, ..lower }, Command::Press(Key::Char(key)));
+            }
+        }
         if let Some(pinned) = pinned {
             end -= pinned.len() as u16 + if hint.is_empty() { 0 } else { 2 };
             self.buf.text(end, lower.y, &pinned, Ink::new(self.theme.trace()).bold());
         }
-        let bar = key_bar(bindings(context), end.saturating_sub(lower.x + 2) as usize);
+        let (bar, entries) = key_bar(bindings(context), end.saturating_sub(lower.x + 2) as usize);
         self.buf.text(lower.x, lower.y, &bar, Ink::new(WHITE));
+        for (x, b) in entries {
+            self.key_spots(Rect { x: lower.x + x, ..lower }, b, b.label.chars().count() as u16 + 1);
+        }
+    }
+
+    /// A click on a key does the same as the key. One that is alone with its text takes that along.
+    fn key_spots(&mut self, area: Rect, b: &Binding, text: u16) {
+        let keys = b.named_keys();
+        for (x, width, key) in &keys {
+            let width = if keys.len() == 1 { text + b.does.chars().count() as u16 } else { *width };
+            self.hits.add(Rect { x: area.x + x, width, height: 1, ..area }, Command::Press(*key));
+        }
     }
 
     /// Says which pattern is in view and which one plays, as long as the view does not follow.
@@ -103,8 +147,40 @@ impl Panel<'_> {
             let locks = app.locks(step);
             let list: Vec<_> =
                 locks.iter().map(|(i, v)| format!("{} {}", CONTROLS[i].name, CONTROLS[i].show(v))).collect();
-            let info = if list.is_empty() { "no locks".into() } else { format!("locks {}", list.join(", ")) };
-            return Some((format!("STEP {}", step + 1), info));
+            let note = describe(&app.song.bass[app.decks[Machine::Bass as usize].pattern][step]);
+            let locks = if list.is_empty() { String::new() } else { format!("  Locks {}", list.join(", ")) };
+            return Some((format!("STEP {}", step + 1), note + &locks));
+        }
+        if app.context() == Context::Patterns {
+            let deck = app.deck();
+            let empty = match app.machine {
+                Machine::Bass => app.song.bass[deck.slot].iter().all(|s| s.gate == Gate::Rest),
+                Machine::Drums => app.song.drums[deck.slot].iter().all(|row| *row == 0),
+            };
+            let states = [
+                (app.playback.running && app.sounding(app.machine) == deck.slot, "plays"),
+                (deck.queued == Some(deck.slot), "comes next"),
+                (deck.pattern == deck.slot, "in view"),
+                (empty, "empty"),
+            ];
+            let states: Vec<_> = states.into_iter().filter(|(is, _)| *is).map(|(_, text)| text).collect();
+            let info = match (states.is_empty(), app.playback.running) {
+                (false, _) => states.join(", "),
+                (_, false) => "Enter loads it".into(),
+                (_, true) if app.song.in_track_mode(app.machine) => "The track picks the pattern now".into(),
+                (_, true) => "Enter plays it next".into(),
+            };
+            return Some((format!("PATTERN {}", deck.slot + 1), info));
+        }
+        if app.context() == Context::Track {
+            let (deck, chain) = (app.deck(), app.song.chains[app.machine as usize]);
+            let on = app.song.in_track_mode(app.machine);
+            let info = format!(
+                "plays pattern {}. Track mode is {}",
+                chain.slots[deck.link] + 1,
+                if on { "on" } else { "off" }
+            );
+            return Some((format!("SLOT {} of {}", deck.link + 1, chain.len), info));
         }
         if app.context() == Context::Piano {
             let k = &CONTROLS[app.lock_knob];
@@ -116,7 +192,14 @@ impl Panel<'_> {
         }
         let i = app.selected_control().filter(|_| app.mode == Mode::Normal)?;
         let k = &CONTROLS[i];
-        Some((format!("{} {}", k.name, k.show(app.song.knobs[i])), k.info.to_string()))
+        let info = match i {
+            DIST_DRIVE | DIST_TONE | DIST_LEVEL if app.song.knobs[DISTORTION] == 0 => {
+                "Does nothing while DISTORTION is off"
+            }
+            SWEEP_SPEED if app.song.knobs[ACCENT_SWEEP] == 0 => "Does nothing while ACC SWEEP is 0",
+            _ => k.info,
+        };
+        Some((format!("{} {}", k.name, k.show(app.song.knobs[i])), info.to_string()))
     }
 
     fn popup(&mut self, area: Rect, title: &str, footer: &str) -> Rect {
@@ -153,7 +236,11 @@ impl Panel<'_> {
         let left_side = lines(first) + if writing { notes.len() as u16 + 1 } else { 0 };
         let height = left_side.max(right_side + if writing { 0 } else { notes.len() as u16 + 1 });
         let title = if writing { "HELP, LETTER KEYS" } else { "HELP" };
-        let inner = self.popup(center(area, 76, height + 5), title, "Any key closes this.");
+        let inner = self.popup(
+            center(area, 76, height + 5),
+            title,
+            "Any key closes this. A click on a key presses it.",
+        );
         let [left, right] = columns(inner, [(37, 1), (34, 1)]);
 
         let used = self.key_list(left, first, if writing { 11 } else { 8 });
@@ -180,6 +267,7 @@ impl Panel<'_> {
         for (b, line) in bindings.iter().filter(|b| !b.label.is_empty()).zip(area.rows()) {
             self.buf.text(line.x, line.y, b.label, Ink::new(self.theme.trace()).bold());
             self.buf.text(line.x + width, line.y, b.does, Ink::new(WHITE));
+            self.key_spots(line, b, width);
             used += 1;
         }
         used
@@ -190,7 +278,7 @@ impl Panel<'_> {
         let skin = &self.app.skin;
         let cases = skin.cases();
         let height = cases.len().max(Look::ALL.len()) as u16 + 7;
-        let bar = key_bar(bindings(Context::Themes), 60);
+        let (bar, _) = key_bar(bindings(Context::Themes), 60);
         let width = (bar.chars().count() as u16 + 6).min(area.width);
         // Leaves the knobs in sight
         let y = area.bottom().saturating_sub(height + 1);

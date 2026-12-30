@@ -13,7 +13,7 @@ mod song;
 mod ui;
 mod wav;
 
-pub use app::{App, Pointer, Position, Remote, Sound};
+pub use app::{App, Command, Pointer, Position, Remote, Sound};
 pub use engine::{Engine, Event, Msg};
 pub use guide::catalog;
 pub use keymap::Key;

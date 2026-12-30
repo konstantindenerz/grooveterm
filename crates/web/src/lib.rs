@@ -1,7 +1,7 @@
 //! Exports for `page/panel.js`. The page draws the cells, plays the samples and sends the keys.
 //! Buffers are handed over as pointers into the memory of the module.
 
-use rack::{App, Engine, Key, Msg, Pointer, Position, Song, Sound};
+use rack::{App, Command, Engine, Key, Msg, Pointer, Position, Song, Sound};
 use ratatui_core::buffer::Buffer;
 use ratatui_core::layout::Rect;
 use ratatui_core::style::{Color, Modifier};
@@ -152,6 +152,8 @@ extern "C" fn key(code: u32) {
         12 => Key::BackTab,
         13 => Key::Esc,
         14..=21 => Key::F(code as u8 - 13),
+        22 => Key::Ctrl('z'),
+        23 => Key::Ctrl('y'),
         code => match char::from_u32(code) {
             Some(c) => Key::Char(c),
             None => return,
@@ -174,7 +176,13 @@ extern "C" fn pointer(kind: u32, x: u16, y: u16) {
         5 => Pointer::Pin,
         _ => Pointer::Wheel(-1),
     };
-    with(|p| p.app.pointer(kind, x, y));
+    with(|p| {
+        // There is nothing to quit in the browser, as with the key
+        let quits = matches!(p.app.hits.at(x, y), Some((_, Command::Press(key))) if p.app.quits(key));
+        if !quits {
+            p.app.pointer(kind, x, y);
+        }
+    });
 }
 
 #[unsafe(no_mangle)]

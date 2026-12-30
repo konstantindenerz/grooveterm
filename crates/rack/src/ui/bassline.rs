@@ -2,6 +2,7 @@ use super::Panel;
 use super::tracks::note_name;
 use crate::app::Command;
 use crate::controls::*;
+use crate::keymap::PIANO;
 use crate::song::{Gate, Step};
 use panelkit::layout::{below, center, columns, inset, row, rows};
 use panelkit::{BLACK, Ink, Paint, WHITE};
@@ -31,27 +32,36 @@ impl Panel<'_> {
 
         // The names are below the controls here, next to the keys
         let [upper, names] = rows(middle, [(6, 1), (1, 0)]);
-        let split =
-            |r| columns(r, [(1, 0), (14, 1), (22, 2), (29, 4), (9, 1), (14, 1), (9, 1), (13, 1), (1, 0)]);
-        let [_, select, clock, display, slide, sweep, fm, out, _] = split(upper);
+        let split = |r| {
+            columns(
+                r,
+                [(1, 0), (14, 1), (22, 2), (17, 4), (11, 1), (13, 1), (10, 1), (11, 1), (12, 1), (1, 0)],
+            )
+        };
+        let [_, select, clock, display, slide, sweep, fm, out, muffler, _] = split(upper);
         self.switches(select, [SUB_OSC, WAVEFORM, MODE]);
         self.knobs(clock, [TEMPO, SHUFFLE]);
         self.display(inset(display, 0, 1));
         self.knob(SLIDE, slide);
-        self.switches(sweep, [SWEEP_SPEED, ACCENT_SWEEP, MUFFLER]);
+        self.switches(sweep, [SWEEP_SPEED, ACCENT_SWEEP]);
         self.knob(FILTER_FM, fm);
         self.knob(VOLUME, out);
-        let [_, select, clock, _, _, sweep, fm, out, _] = split(names);
+        // Right of the volume, as on the hardware
+        self.switches(muffler, [MUFFLER]);
+        self.accent_all(row(below(muffler, muffler.height / 2), 0));
+        let [_, select, clock, _, slide, sweep, fm, out, _, _] = split(names);
         self.tag(select, Section::Select);
         self.tag(clock, Section::Clock);
         self.tag(sweep, Section::Shape);
-        self.accent_all(Rect { x: fm.x.saturating_sub(2), width: 10, ..fm });
+        // These two belong to the mods above, whatever stands between them
+        self.tag(slide, Section::Mods);
+        self.tag(fm, Section::Mods);
         self.tag(out, Section::Out);
 
         self.keyboard_bay(keys);
 
         let [steps, bank] = rows(bottom, [(5, 1), (1, 0)]);
-        self.bass_steps(steps, 11);
+        self.bass_steps(steps, 12);
         self.patterns_and_track(bank);
     }
 
@@ -68,23 +78,30 @@ impl Panel<'_> {
             [(2, 0), (13, 1), (2, 0), (56, 8), (2, 0), (23, 2), (1, 0), (11, 1), (2, 0)],
         );
 
-        self.buf.wash(run, t.hi);
-        self.tag(run, Section::Steps);
-        self.buf.wash(below(run, 2), block);
-        let [_, _, button, write] = rows(inset(run, 1, 1), [(1, 0), (1, 0), (5, 1), (1, 0)]);
+        self.buf.wash(run, block);
+        let [_, button, write] = rows(inset(run, 1, 1), [(1, 0), (6, 1), (1, 0)]);
         self.run_button(Rect { height: button.height - 1, ..button }, Ink::new(block_ink).bold());
         let (text, ink) = match app.is_writing() {
             true if app.plays_along(Machine::Bass) => ("RECORDING", Ink::new(WHITE).on(t.accent).bold()),
             true => ("WRITE MODE", Ink::new(WHITE).on(t.accent).bold()),
-            false => ("i = WRITE", Ink::new(block_ink.mix(block, 0.25))),
+            false => ("i = WRITE", Ink::new(block_ink.mix(block, 0.1))),
         };
         self.buf.text(write.x, write.y, text, ink);
         self.hits.add(write, Command::StartWriting);
 
         let deck = app.decks[Machine::Bass as usize];
-        let sounding = app.playhead(Machine::Bass).filter(|_| !app.is_writing());
-        let shown = app.song.bass[deck.pattern][sounding.unwrap_or(deck.step)];
-        self.keys(keys, shown.is_note().then_some(shown.note));
+        // The buttons show the step they change, the lamps above the keys what sounds
+        let note = |step: Step| step.is_note().then_some(step.note);
+        let pattern = app.song.bass[deck.pattern];
+        let shown = pattern[deck.step];
+        let sounds = if app.playback.running && !app.is_writing() {
+            // A tie holds the note before it
+            let start = |at: usize| (0..=at).rev().map(|i| pattern[i]).find(|s| s.gate != Gate::Tie);
+            app.playhead(Machine::Bass).and_then(start).and_then(note)
+        } else {
+            note(shown)
+        };
+        self.keys(keys, note(shown), sounds);
         self.time_block(time, &shown);
 
         let transport = Rect { height: area.height, ..transport };
@@ -99,17 +116,18 @@ impl Panel<'_> {
         }
     }
 
-    fn keys(&mut self, area: Rect, lit: Option<i8>) {
+    fn keys(&mut self, area: Rect, pressed: Option<i8>, sounds: Option<i8>) {
         let t = self.theme;
         let [zone, zone_ink] = t.zone;
         let name = Ink::new(zone_ink).on(zone).bold();
+        let letter = |note: i8| PIANO[note as usize..][..1].to_uppercase();
+        let writing = self.app.is_writing();
         let black_height = area.height / 2;
         self.buf.wash(area, t.key);
         self.buf.wash(row(area, 0), zone);
 
         let keys = columns(area, [(area.width / 8, 1); 8]);
         for (i, (note, key)) in WHITE_KEYS.into_iter().zip(keys).enumerate() {
-            let down = lit == Some(note);
             if i > 0 {
                 for line in below(key, 1).rows() {
                     self.buf.text(line.x, line.y, "▏", Ink::new(t.separator));
@@ -118,26 +136,32 @@ impl Panel<'_> {
             self.buf.centered(row(key, 0), note_name(note), name);
             let front = below(key, black_height);
             let middle = key.x + key.width / 2;
-            self.led(middle, front.y, down);
-            self.button(Rect { height: front.height - 2, ..inset(below(front, 1), 2, 2) }, down);
-            // The number keys load a pattern on the hardware, so the current one is marked
-            let current = self.app.decks[Machine::Bass as usize].pattern == i;
-            let ink = match (current, t.dark) {
-                (true, true) => WHITE,
-                (true, false) => t.emphasis(),
-                (false, _) => t.dim,
-            };
-            self.buf.text(middle, key.bottom() - 1, &(i + 1).to_string(), Ink::new(ink).bold());
+            self.led(middle, front.y, sounds == Some(note));
+            let button = Rect { height: front.height - 2, ..inset(below(front, 1), 2, 2) };
+            self.button(button, pressed == Some(note));
             self.hits.add(key, Command::PlayNote(note));
+            // As on the hardware the numbers below the keys pick the pattern
+            let line = row(below(key, key.height - 1), 0);
+            if writing {
+                self.buf.text(middle, line.y, &letter(note), Ink::new(t.emphasis()).bold());
+            } else {
+                let current = self.app.decks[Machine::Bass as usize].pattern == i;
+                let ink = Ink::new(if current { t.emphasis() } else { t.ink }).bold();
+                self.buf.text(middle, line.y, &(i + 1).to_string(), ink);
+                self.hits.add(line, Command::LoadSlot(i));
+            }
         }
         for (i, note) in BLACK_KEYS {
             let width = (area.width / 8 * 5 / 7) | 1;
             let key = Rect { x: keys[i].x - width / 2, width, height: black_height, ..area };
-            let down = lit == Some(note);
             self.buf.wash(key, zone);
             self.buf.centered(row(key, 0), note_name(note), name);
-            self.led(key.x + width / 2, key.y + 1, down);
-            self.button(inset(below(key, 2), 1, 1), down);
+            self.led(key.x + width / 2, key.y + 1, sounds == Some(note));
+            self.button(inset(below(key, 2), 1, 1), pressed == Some(note));
+            if writing {
+                let ink = Ink::new(t.emphasis()).bold();
+                self.buf.text(key.x + width / 2, key.bottom(), &letter(note), ink);
+            }
             self.hits.add(key, Command::PlayNote(note));
         }
     }
@@ -148,6 +172,9 @@ impl Panel<'_> {
         let step = self.app.decks[Machine::Bass as usize].step;
         self.buf.wash(area, t.hi);
         self.buf.text(area.x + 1, area.y, "TIME", Ink::new(t.ink).bold());
+        let number = format!("STEP {}", step + 1);
+        let x = area.right().saturating_sub(number.len() as u16 + 1);
+        self.buf.text(x, area.y, &number, Ink::new(t.dim).bold());
         let gates = [("NOTE", Gate::Note), ("TIE", Gate::Tie), ("REST", Gate::Rest)];
         let line = inset(row(area, 1), 1, 0);
         for ((name, gate), cell) in gates.into_iter().zip(columns(line, [(8, 1), (7, 1), (7, 1)])) {

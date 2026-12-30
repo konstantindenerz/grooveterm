@@ -1,8 +1,8 @@
 name = "c64"
 emblem = "number"
-panel = ["#8378cf", "#6458b4"]
+panel = ["#a79ff0", "#8d83dc"]
 ink = "#130c3a"
-dim = "#2a1f66"
+dim = "#231a5c"
 key = "#c9c3f5"
 cap = ["#dad5ff", "#5b4fa6"]
 accent = "#7a0f2c"

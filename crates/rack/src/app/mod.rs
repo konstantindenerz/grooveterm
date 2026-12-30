@@ -45,6 +45,8 @@ pub enum Command {
     PinControl(usize),
     TurnPinned(i32),
     QueueOther(i32),
+    /// Click on a key in the key bar or the help
+    Press(Key),
     /// Keeps the pattern in view while others play, or goes back to the one that plays
     ToggleFollow,
     Realign,
@@ -262,6 +264,8 @@ impl App {
             (Section::Steps, Machine::Drums) => Context::DrumSteps,
             (Section::Patterns, _) => Context::Patterns,
             (Section::Track, _) => Context::Track,
+            // A switch stands next to knobs here, so left and right walk there as well
+            (Section::Shape, Machine::Drums) | (Section::Out, Machine::Bass) => Context::Knobs,
             _ if self.selected_control().is_some_and(|i| CONTROLS[i].is_switch()) => Context::Switches,
             _ => Context::Knobs,
         }
@@ -281,7 +285,7 @@ impl App {
 
     pub fn run(&mut self, command: Command) {
         self.carry_out(command);
-        self.quit_asked &= matches!(command, Command::Quit);
+        self.quit_asked &= matches!(command, Command::Quit | Command::Press(_));
         self.settle();
     }
 
@@ -297,6 +301,7 @@ impl App {
                 let next = (self.section() as usize + by) % crate::controls::Section::ALL.len();
                 self.focus(crate::controls::Section::ALL[next]);
             }
+            StartWriting if self.is_writing() => self.carry_out(Close),
             StartWriting => self.start_writing(),
             Undo => self.step_back(false),
             Redo => self.step_back(true),
@@ -323,6 +328,12 @@ impl App {
             }
             TurnPinned(by) => self.turn_pinned(by),
             QueueOther(by) => self.queue_other(by),
+            Press(key) => {
+                if matches!(self.mode, Mode::Help { .. }) {
+                    self.carry_out(Close);
+                }
+                self.key(key);
+            }
             ToggleFollow => self.toggle_follow(),
             Realign => self.realign(),
 
@@ -368,7 +379,9 @@ impl App {
                 self.with_selected(|app, i| app.set_control(i, CONTROLS[i].start));
             }
             Cycle => self.with_selected(|app, i| {
-                app.set_control(i, (app.song.knobs[i] + 1) % (CONTROLS[i].max + 1));
+                if CONTROLS[i].is_switch() {
+                    app.set_control(i, (app.song.knobs[i] + 1) % (CONTROLS[i].max + 1));
+                }
             }),
             Select(control) | Grab(control) => self.select(control),
             Set(control, value) => {
@@ -419,10 +432,6 @@ impl App {
             MoveVoice(by) => self.voice = (self.voice as i32 + by).rem_euclid(VOICES.len() as i32) as usize,
             PickVoice(voice) => {
                 self.focus(crate::controls::Section::Steps);
-                // The second click on a voice mutes it
-                if self.voice == voice {
-                    self.mute_voice(voice);
-                }
                 self.voice = voice;
             }
             ToggleHit => self.flip(self.voice),

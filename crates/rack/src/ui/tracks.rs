@@ -70,11 +70,10 @@ impl Panel<'_> {
         let app = self.app;
         let [numbers, roll, notes, accents, slides, locks] =
             rows(area, [(1, 0), (0, 1), (1, 0), (1, 0), (1, 0), (1, 0)]);
-        for (line, name) in
-            [(numbers, "STEP"), (notes, "NOTE"), (accents, "ACCENT"), (slides, "SLIDE"), (locks, "LOCK")]
-        {
+        for (line, name) in [(notes, "NOTE"), (accents, "ACCENT"), (slides, "SLIDE"), (locks, "LOCK")] {
             self.buf.text(line.x + 2, line.y, name, Ink::new(t.dim).bold());
         }
+        self.tag(Rect { x: numbers.x + 2, width: label_width - 2, ..numbers }, Section::Steps);
         let cells = |line: Rect| {
             let width = line.width.saturating_sub(label_width + 1);
             step_cells(Rect { x: line.x + label_width, width, ..line })
@@ -165,6 +164,7 @@ impl Panel<'_> {
                 );
             }
             self.hits.add(Rect { width: label_width, ..line }, Command::PickVoice(v));
+            self.hits.add(Rect { x: status - 1, width: 3, ..line }, Command::Mute(v));
 
             let width = line.width - label_width;
             let cells =
@@ -204,7 +204,8 @@ impl Panel<'_> {
         }
     }
 
-    /// The numbers of all patterns. If the one in view does not play, a sign marks the one that does.
+    /// The numbers of all patterns. Signs mark the one that waits, and the one that plays if it is not
+    /// the one in view.
     pub fn pattern_row(&mut self, area: Rect) {
         let t = self.theme;
         let app = self.app;
@@ -219,10 +220,19 @@ impl Panel<'_> {
                 self.cursor(deck.pattern == i, false, plain)
             };
             self.number(area, "PATTERN", i, i, ink, Command::LoadSlot(i));
-            if app.sounding(app.machine) == i && deck.pattern != i {
-                let x = area.x + Tag::width("PATTERN") + 1 + i as u16 * 3;
-                self.buf.text(x, area.y, "▸", Ink::new(t.emphasis()).bold());
-            }
+            let sign = match () {
+                _ if deck.queued == Some(i) => "›",
+                _ if app.sounding(app.machine) == i && deck.pattern != i => "▸",
+                _ => continue,
+            };
+            let x = area.x + Tag::width("PATTERN") + 1 + i as u16 * 3;
+            // On a cursor the sign takes the colour of the number
+            let ink = if focused && deck.slot == i || deck.pattern == i {
+                ink
+            } else {
+                Ink::new(t.emphasis()).bold()
+            };
+            self.buf.text(x, area.y, sign, ink);
         }
     }
 
@@ -256,10 +266,11 @@ impl Panel<'_> {
     }
 
     pub fn patterns_and_track(&mut self, area: Rect) {
-        let [_, patterns, track, _] = columns(area, [(2, 0), (41, 1), (67, 1), (2, 0)]);
+        let [_, patterns, _, timing, _, track, _] =
+            columns(area, [(2, 0), (37, 0), (2, 0), (15, 0), (1, 1), (53, 0), (2, 1)]);
         self.pattern_row(patterns);
+        self.timing_sign(timing);
         self.track_row(track);
-        self.timing_sign(track);
     }
 
     /// Last step and scale, at the right end of the row.
@@ -271,6 +282,9 @@ impl Panel<'_> {
         let short = timing.steps < STEPS;
         let ink = Ink::new(if short { t.ink } else { t.dim }).bold_if(short);
         self.buf.text(area.x, area.y, &format!("LAST {}", timing.steps), ink);
+        // Like a knob: the left half turns down, the right half up
+        self.hits.add(Rect { width: 4, ..area }, Command::ChangeLength(-1));
+        self.hits.add(Rect { x: area.x + 4, width: 4, ..area }, Command::ChangeLength(1));
         let sign = Rect { x: area.x + 8, width: 7, ..area };
         let ink = self.cursor(timing.triplets, false, Ink::new(t.dim));
         self.buf.text(sign.x, sign.y, "TRIPLET", ink);

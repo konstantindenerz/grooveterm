@@ -200,7 +200,9 @@ impl App {
         if !self.playback.running {
             deck.pattern = slot;
             self.keep_cursors_inside();
-            self.message = format!("{}: pattern {} loaded.", machine.name(), slot + 1);
+            let first = self.song.chains[machine as usize].slots[0] + 1;
+            let then = if track_mode { format!(" The track starts with {first}.") } else { String::new() };
+            self.message = format!("{}: pattern {} loaded.{then}", machine.name(), slot + 1);
         } else if track_mode {
             self.message = format!("{}: the track picks the patterns while it runs.", machine.name());
         } else {

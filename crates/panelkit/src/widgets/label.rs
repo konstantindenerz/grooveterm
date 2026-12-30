@@ -59,11 +59,20 @@ impl Widget for Edge<'_> {
     }
 }
 
+/// Filled while lit and a ring while not, so it can be read without seeing the colour.
 pub struct Led<'a>(pub &'a Theme, pub bool);
 
 impl Widget for Led<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let color = if self.1 { self.0.led } else { self.0.led_off };
-        buf.text(area.x, area.y, "●", Ink::new(color).bold());
+        let Led(t, on) = self;
+        let paper = buf.paper(area.x, area.y);
+        // A bright red would vanish on a bright case
+        let color = match (on, paper.is_dark()) {
+            (true, true) => t.led,
+            (true, false) => t.accent,
+            (false, true) => t.led_off,
+            (false, false) => BLACK.mix(paper, 0.35),
+        };
+        buf.text(area.x, area.y, if on { "●" } else { "○" }, Ink::new(color).bold());
     }
 }

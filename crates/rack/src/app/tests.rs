@@ -79,7 +79,8 @@ fn arrows_reach_every_control_of_a_section() {
             app.select(*first);
             for i in controls {
                 assert_eq!(app.selected_control(), Some(*i));
-                press(&mut app, if CONTROLS[*i].is_switch() { "j" } else { "l" });
+                let down = app.section_context() == Context::Switches;
+                press(&mut app, if down { "j" } else { "l" });
             }
         }
     }
@@ -800,4 +801,220 @@ fn the_name_lights_up_with_an_audible_bass_drum() {
     app.song.voice_muted[crate::song::BD] = false;
     app.playback.step[Machine::Drums as usize] = Some(1);
     assert!(!app.kicks());
+}
+
+fn at_command(app: &App, target: Command) -> (u16, u16) {
+    let (area, _) = *app.hits.iter().find(|(_, c)| *c == target).unwrap_or_else(|| panic!("{target:?}"));
+    (area.x, area.y)
+}
+
+#[test]
+fn the_edit_block_keeps_showing_the_step_it_changes() {
+    let mut app = app();
+    let at = late(&mut app);
+    app.song.bass[0] = parse_bass("0 4");
+    press(&mut app, "7 ");
+    let lamps = |app: &mut App| {
+        let buf = draw(app, 136, 34);
+        [0, 4].map(|note| {
+            let (area, _) = *app.hits.iter().find(|(_, c)| *c == Command::PlayNote(note)).unwrap();
+            area.rows().flat_map(|r| r.columns()).any(|p| buf[(p.x, p.y)].symbol() == "●")
+        })
+    };
+    app.sync(std::time::Duration::ZERO);
+    assert_eq!(lamps(&mut app), [true, false]);
+    at.borrow_mut().step[0] = 1;
+    app.sync(std::time::Duration::ZERO);
+    assert_eq!(lamps(&mut app), [false, true]);
+    assert!(text(&draw(&mut app, 136, 34)).contains("STEP 1 "));
+    // The pressed button looks the same wherever the pattern is
+    let button = |app: &mut App, note| {
+        let buf = draw(app, 136, 34);
+        let (area, _) = *app.hits.iter().find(|(_, c)| *c == Command::PlayNote(note)).unwrap();
+        let line = area.bottom() - 3;
+        (area.x + 2..area.right() - 2).map(|x| buf[(x, line)].clone()).collect::<Vec<_>>()
+    };
+    let (c, e) = (button(&mut app, 0), button(&mut app, 4));
+    app.decks[0].step = 1;
+    assert_ne!(button(&mut app, 0), c);
+    assert_ne!(button(&mut app, 4), e);
+    app.decks[0].step = 0;
+    let (x, y) = at_command(&app, Command::SetOctave(1));
+    app.pointer(Pointer::Down, x, y);
+    assert_eq!((app.song.bass[0][0].octave, app.song.bass[0][1].octave), (1, 0));
+}
+
+#[test]
+fn a_click_on_the_mute_text_mutes_and_the_waiting_pattern_stays() {
+    for keys in ["", "0"] {
+        let mut app = app();
+        app.connect(Box::new(Silent { queued: [None; 2] }));
+        press(&mut app, keys);
+        press(&mut app, " >>");
+        app.sync(std::time::Duration::ZERO);
+        let front = app.machine;
+        draw(&mut app, 136, 34);
+        let (x, y) = at_command(&app, Command::MuteOther);
+        app.pointer(Pointer::Down, x + 1, y);
+        assert_eq!((app.machine, app.song.machine_muted[front.other() as usize]), (front, true));
+        let shown = text(&draw(&mut app, 136, 34));
+        assert!(shown.contains("›3") && shown.contains(" MUTE "), "after {keys:?}");
+    }
+}
+
+#[test]
+fn a_name_picks_a_voice_and_its_lamp_mutes_it() {
+    for (width, height) in [(80, 24), (136, 34)] {
+        let mut app = app();
+        press(&mut app, "0");
+        draw(&mut app, width, height);
+        let (x, y) = at_command(&app, Command::PickVoice(1));
+        app.pointer(Pointer::Down, x + 2, y);
+        app.pointer(Pointer::Down, x + 2, y);
+        assert_eq!((app.voice, app.song.voice_muted[1]), (1, false));
+        let (x, y) = at_command(&app, Command::Mute(4));
+        app.pointer(Pointer::Down, x + 1, y);
+        assert_eq!((app.voice, app.song.voice_muted[4]), (1, true));
+    }
+}
+
+#[test]
+fn undo_works_while_the_letters_play() {
+    let mut app = app();
+    let start = app.song;
+    press(&mut app, "ias");
+    assert_eq!(app.decks[0].step, 2);
+    app.key(Key::Ctrl('z'));
+    assert_eq!((app.decks[0].step, app.is_writing()), (1, true));
+    app.key(Key::Ctrl('z'));
+    assert_eq!(app.song, start);
+    app.key(Key::Ctrl('y'));
+    assert_ne!(app.song, start);
+}
+
+#[test]
+fn the_wheel_turns_switches_the_track_and_the_length() {
+    let mut app = app();
+    draw(&mut app, 136, 34);
+    click(&mut app, Pointer::Wheel(1), Command::Select(MUFFLER));
+    assert_eq!(app.song.knobs[MUFFLER], 1);
+    let before = app.song.chains[0].slots[2];
+    click(&mut app, Pointer::Wheel(1), Command::PickLink(2));
+    assert_eq!(app.song.chains[0].slots[2], before + 1);
+    click(&mut app, Pointer::Wheel(-1), Command::ChangeLength(1));
+    click(&mut app, Pointer::Down, Command::ChangeLength(-1));
+    assert_eq!(app.song.timing[0][0].steps, 14);
+}
+
+#[test]
+fn keys_on_the_screen_can_be_clicked() {
+    let mut app = app();
+    let start = app.song;
+    press(&mut app, "7");
+    draw(&mut app, 186, 50);
+    click(&mut app, Pointer::Down, Command::Press(Key::Char('r')));
+    assert_ne!(app.song, start);
+    click(&mut app, Pointer::Down, Command::Press(Key::Char('?')));
+    draw(&mut app, 186, 50);
+    click(&mut app, Pointer::Down, Command::Press(Key::Char('z')));
+    assert_eq!((app.song == start, &app.mode), (true, &Mode::Normal));
+    // The sign for write mode ends it as well
+    draw(&mut app, 186, 50);
+    click(&mut app, Pointer::Down, Command::StartWriting);
+    assert!(app.is_writing());
+    click(&mut app, Pointer::Down, Command::StartWriting);
+    assert!(!app.is_writing());
+}
+
+#[test]
+fn a_shortened_key_bar_says_so() {
+    let mut app = app();
+    press(&mut app, "7");
+    assert!(text(&draw(&mut app, 80, 24)).contains("…"));
+    press(&mut app, "1");
+    assert!(!text(&draw(&mut app, 136, 34)).contains("…"));
+}
+
+#[test]
+fn the_status_line_says_what_is_there() {
+    let mut app = app();
+    app.song.bass[0] = parse_bass("3^as ~ -");
+    press(&mut app, "7");
+    assert!(text(&draw(&mut app, 136, 34)).contains("STEP 1  D#, octave up, accent, slide"));
+    press(&mut app, "l");
+    assert!(text(&draw(&mut app, 136, 34)).contains("STEP 2  tie"));
+    press(&mut app, "8");
+    assert!(text(&draw(&mut app, 136, 34)).contains("PATTERN 1  in view"));
+    press(&mut app, "9");
+    assert!(text(&draw(&mut app, 136, 34)).contains("SLOT 1 of 8  plays pattern 1"));
+    press(&mut app, "05l");
+    assert!(text(&draw(&mut app, 136, 34)).contains("Does nothing while DISTORTION is off"));
+    press(&mut app, "h\n");
+    assert_eq!(app.song.knobs[DISTORTION], 1);
+}
+
+#[test]
+fn a_waiting_pattern_has_a_sign_in_front() {
+    let mut app = app();
+    app.connect(Box::new(Silent { queued: [None; 2] }));
+    press(&mut app, " 8ll\n");
+    app.sync(std::time::Duration::ZERO);
+    assert!(text(&draw(&mut app, 136, 34)).contains("›3"));
+}
+
+#[test]
+fn the_numbers_below_the_keys_pick_the_pattern() {
+    let mut app = app();
+    draw(&mut app, 136, 34);
+    let numbers = |app: &App| app.hits.iter().filter(|(_, c)| *c == Command::LoadSlot(2)).count();
+    assert_eq!(numbers(&app), 2, "one in the pattern row, one below the keys");
+    press(&mut app, "i");
+    draw(&mut app, 136, 34);
+    assert_eq!(numbers(&app), 1, "letters while writing");
+}
+
+#[test]
+fn undo_and_redo_put_the_cursor_where_writing_goes_on() {
+    for (keys, back, next, line) in [("iav", "z", "s", "0 2"), ("ias", "zy", "d", "0 2 4")] {
+        let mut app = app();
+        app.song.bass[0] = parse_bass("");
+        press(&mut app, keys);
+        for c in back.chars() {
+            app.key(Key::Ctrl(c));
+        }
+        press(&mut app, next);
+        assert_eq!(app.song.bass[0], parse_bass(line), "{keys} {back} {next}");
+    }
+}
+
+#[test]
+fn the_lamp_holds_through_a_tie() {
+    let mut app = app();
+    let at = late(&mut app);
+    app.song.bass[0] = parse_bass("4 ~ -");
+    press(&mut app, "7 ");
+    for (step, lit) in [(0, true), (1, true), (2, false)] {
+        at.borrow_mut().step[0] = step;
+        app.sync(std::time::Duration::ZERO);
+        let buf = draw(&mut app, 136, 34);
+        let (area, _) = *app.hits.iter().find(|(_, c)| *c == Command::PlayNote(4)).unwrap();
+        let on = area.rows().flat_map(|r| r.columns()).any(|p| buf[(p.x, p.y)].symbol() == "●");
+        assert_eq!(on, lit, "step {step}");
+    }
+}
+
+#[test]
+fn the_status_line_says_what_enter_does_to_a_pattern() {
+    for (mode, run, says) in
+        [(0, "", "Enter loads it"), (0, " ", "Enter plays it next"), (1, " ", "The track picks")]
+    {
+        let mut app = app();
+        app.connect(Box::new(Silent { queued: [None; 2] }));
+        app.song.knobs[MODE] = mode;
+        app.song.bass[7] = parse_bass("0");
+        press(&mut app, run);
+        app.sync(std::time::Duration::ZERO);
+        press(&mut app, "8lllllll");
+        assert!(text(&draw(&mut app, 136, 34)).contains(says), "{says}");
+    }
 }

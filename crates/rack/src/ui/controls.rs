@@ -35,7 +35,7 @@ impl Panel<'_> {
             area,
         );
         self.hits.add(area, Command::Grab(i));
-        self.controls.push((i, Rect { y: area.y + area.height / 2, ..area }));
+        self.controls.push((i, Rect { y: area.y + area.height / 2, width: area.width - 1, ..area }));
     }
 
     /// Switches of a section on top of each other.
@@ -78,7 +78,8 @@ impl Panel<'_> {
             );
             let next = Command::Set(*i, (value + 1) % (k.max + 1));
             self.hits.add(line, if k.is_switch() { next } else { Command::Grab(*i) });
-            self.controls.push((*i, Rect { width: 3, ..line }));
+            // On the value, so the name stays readable
+            self.controls.push((*i, Rect { x: line.right() - 3, width: 3, ..line }));
         }
         let used = line.y + 1 - area.y;
         Rect { y: line.y + 1, height: area.height.saturating_sub(used), ..area }

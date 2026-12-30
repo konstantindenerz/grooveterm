@@ -28,17 +28,18 @@ impl Panel<'_> {
         self.emblem(emblem, Machine::Drums);
 
         let [upper, names] = rows(middle, [(6, 1), (1, 0)]);
-        let split = |r| columns(r, [(1, 0), (14, 1), (22, 2), (29, 4), (32, 3), (13, 1), (1, 0)]);
-        let [_, select, clock, display, distortion, out, _] = split(upper);
-        self.switches(select, [DISTORTION, DRUM_MODE]);
+        let split = |r| columns(r, [(1, 0), (14, 1), (22, 2), (20, 4), (13, 0), (28, 3), (13, 1), (1, 0)]);
+        let [_, select, clock, display, distort, distortion, out, _] = split(upper);
+        self.switches(select, [DRUM_MODE]);
         self.knobs(clock, [TEMPO, SHUFFLE]);
         self.display(inset(display, 0, 1));
+        self.switches(distort, [DISTORTION]);
         self.knobs(distortion, [DIST_DRIVE, DIST_TONE, DIST_LEVEL]);
         self.knob(DRUM_VOLUME, out);
-        let [_, select, clock, _, distortion, out, _] = split(names);
+        let [_, select, clock, _, distort, _, out, _] = split(names);
         self.tag(select, Section::Select);
         self.tag(clock, Section::Clock);
-        self.tag(distortion, Section::Shape);
+        self.tag(distort, Section::Shape);
         self.tag(out, Section::Out);
 
         self.step_keys(keys);
@@ -67,7 +68,7 @@ impl Panel<'_> {
             let on = line >> i & 1 == 1;
             let cursor = i == deck.step;
             self.buf.wash(cell, if i / 4 % 2 == 1 { t.lo } else { t.key });
-            self.led(cell.x + 1, cell.y, on || app.playhead(Machine::Drums) == Some(i));
+            self.led(cell.x + 1, cell.y, app.playhead(Machine::Drums) == Some(i));
             let ink = match i < app.timing(Machine::Drums).steps {
                 _ if cursor && focused => t.emphasis(),
                 true => t.ink,

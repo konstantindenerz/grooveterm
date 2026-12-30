@@ -62,9 +62,15 @@ fn read(mut wait: Duration) -> io::Result<Vec<Event>> {
 pub fn handle(app: &mut App, event: Event) -> bool {
     match event {
         Event::Key(e) if e.kind != KeyEventKind::Release => {
-            if e.modifiers.contains(KeyModifiers::CONTROL) {
-                app.quit |= e.code == KeyCode::Char('c');
-                return e.code == KeyCode::Char('s');
+            if e.modifiers.contains(KeyModifiers::ALT) {
+                // Option on a Mac. The letter alone would do something nobody asked for, like quit
+            } else if e.modifiers.contains(KeyModifiers::CONTROL) {
+                match e.code {
+                    KeyCode::Char('c') => app.quit = true,
+                    KeyCode::Char('s') => return true,
+                    KeyCode::Char(c @ ('z' | 'y')) => app.key(Key::Ctrl(c)),
+                    _ => {}
+                }
             } else if let Some(key) = key(e) {
                 app.key(key);
             }
@@ -112,6 +118,16 @@ fn key(e: KeyEvent) -> Option<Key> {
 mod tests {
     use super::*;
     use rack::Song;
+
+    #[test]
+    fn option_with_a_letter_does_nothing() {
+        let mut app = App::new(Song::default(), 1);
+        for c in ['q', '5', 'f'] {
+            handle(&mut app, Event::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT)));
+        }
+        assert!(!app.quit && app.section() == rack::App::new(Song::default(), 1).section());
+        assert_eq!(app.context(), rack::App::new(Song::default(), 1).context());
+    }
 
     #[test]
     fn control_s_saves_and_plays_nothing() {

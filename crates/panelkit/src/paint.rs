@@ -1,7 +1,7 @@
 use crate::Rgb;
 use ratatui_core::buffer::Buffer;
 use ratatui_core::layout::Rect;
-use ratatui_core::style::Modifier;
+use ratatui_core::style::{Color, Modifier};
 use std::sync::LazyLock;
 
 /// Colours of a text. Without `bg` the panel behind it stays.
@@ -192,6 +192,17 @@ pub fn replace_sextants(buf: &mut Buffer) {
     }
 }
 
+/// Takes all colours out and inverts the cells that one of `papers` fills, so the cursor and the
+/// switches stay visible. With `NO_COLOR` crossterm would lose the inversion at the next colour.
+pub fn remove_colours(buf: &mut Buffer, papers: &[Rgb]) {
+    for cell in &mut buf.content {
+        if papers.iter().any(|paper| cell.bg == (*paper).into()) {
+            cell.modifier |= Modifier::REVERSED;
+        }
+        cell.set_fg(Color::Reset).set_bg(Color::Reset);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,6 +212,16 @@ mod tests {
         let (black, white) = (Rgb::hex(0), Rgb::hex(0xffffff));
         let (mask, fg, bg) = best_split(&[white, black, white, black, white, black]);
         assert_eq!((SEXTANTS[mask], fg, bg), ('▌', white, black));
+    }
+
+    #[test]
+    fn the_cursor_can_be_seen_without_colours() {
+        let mut buf = Buffer::empty(Rect::new(0, 0, 2, 1));
+        buf.text(0, 0, "a", Ink::new(crate::WHITE).on(crate::RED));
+        buf.text(1, 0, "b", Ink::new(crate::WHITE).on(crate::BLACK));
+        remove_colours(&mut buf, &[crate::RED]);
+        assert_eq!([0, 1].map(|x| buf[(x, 0)].modifier.contains(Modifier::REVERSED)), [true, false]);
+        assert!(buf.content.iter().all(|c| c.fg == Color::Reset && c.bg == Color::Reset));
     }
 
     #[test]
