@@ -25,7 +25,7 @@ impl Panel<'_> {
         self.tag(mods, Section::Mods);
         self.knobs(below(voices, 1), [DRUM_ACCENT, BD_LEVEL, SD_LEVEL, TOM_LEVEL, CYMBAL_LEVEL, HAT_LEVEL]);
         self.knobs(below(mods, 1), [BD_TUNE, BD_DECAY, SNAPPY, TOM_TUNE, HAT_DECAY]);
-        self.emblem(below(emblem, 2), Machine::Drums);
+        self.emblem(below(emblem, 1), Machine::Drums);
 
         let [upper, names] = rows(middle, [(6, 1), (1, 0)]);
         let split = |r| columns(r, [(1, 0), (14, 1), (22, 2), (29, 4), (32, 3), (13, 1), (1, 0)]);

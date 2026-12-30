@@ -3,7 +3,7 @@
 
 use super::{App, Mode};
 use crate::controls::{CONTROLS, Machine, Section};
-use crate::song::PATTERNS;
+use crate::song::{BD, PATTERNS};
 
 impl App {
     pub(super) fn end_mute(&mut self) {
@@ -46,6 +46,16 @@ impl App {
     pub fn playhead(&self, machine: Machine) -> Option<usize> {
         let shown = self.decks[machine as usize].pattern == self.sounding(machine);
         self.playback.step[machine as usize].filter(|_| shown)
+    }
+
+    /// The step that plays has an audible bass drum.
+    pub fn kicks(&self) -> bool {
+        let song = &self.song;
+        let silent = song.machine_muted[Machine::Drums as usize] || song.voice_muted[BD];
+        let line = song.drums[self.sounding(Machine::Drums)][BD];
+        !silent
+            && self.playback.running
+            && self.playback.step[Machine::Drums as usize].is_some_and(|i| line >> i & 1 == 1)
     }
 
     /// The letters and lock turns go to the step that plays instead of the cursor.

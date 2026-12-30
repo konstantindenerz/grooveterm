@@ -25,6 +25,7 @@ Playing:
 - Help in write mode, and all keys fit at 80x24
 - The machines are called B4SS and B34T now, also on the panel. Old sessions and themes with
   `303` still load
+- Both names are in large letters on the panel, and B34T lights up with the bass drum
 - An icon: a prompt that winks
 - The tutorial runs on the real panel and teaches both machines, bassline and drums
 - The pedal on MUFFLER 3 is denser and leaves less bass and no rumble

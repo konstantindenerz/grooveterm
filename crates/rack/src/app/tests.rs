@@ -772,3 +772,20 @@ fn drifting_patterns_get_a_hint_and_can_be_realigned() {
     press(&mut app, "R R");
     assert_eq!(*log.borrow(), ["run [0, 0]", "realign"]);
 }
+
+#[test]
+fn the_name_lights_up_with_an_audible_bass_drum() {
+    let mut app = app();
+    let pattern = app.sounding(Machine::Drums);
+    app.song.drums[pattern][crate::song::BD] = 1;
+    app.playback.step[Machine::Drums as usize] = Some(0);
+    app.playback.running = false;
+    assert!(!app.kicks());
+    app.playback.running = true;
+    assert!(app.kicks());
+    app.song.voice_muted[crate::song::BD] = true;
+    assert!(!app.kicks());
+    app.song.voice_muted[crate::song::BD] = false;
+    app.playback.step[Machine::Drums as usize] = Some(1);
+    assert!(!app.kicks());
+}
