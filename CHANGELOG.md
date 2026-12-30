@@ -27,6 +27,7 @@ Playing:
   `303` still load
 - An icon: a prompt that winks
 - The tutorial runs on the real panel and teaches both machines, bassline and drums
+- The finished track of the tutorial is set by measuring the record it is modelled on
 - On the page a knob turns evenly while you drag it, also past the edge of the panel
 - An evil smiley for the panel. `b` goes through the emblems
 - The program runs [in the browser](https://konstantin-denerz.com/grooveterm/), with a

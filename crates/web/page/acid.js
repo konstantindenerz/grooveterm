@@ -9,17 +9,17 @@ const page = COPY.page
 /* ---- The track. Notes in semitones above E flat */
 const ROOT = 3, raised = notes => notes.replace(/\d+/g, n => +n + ROOT > 12 ? +n + ROOT - 12 + '^' : +n + ROOT)
 /* The finished track of the first page: how it builds up, bar by bar */
-const FINAL = '0a - 0 0^ 0s 3 0 0^a 0 - 0 0^s 0a 0 1 0^a'
-const ENTER = { BD: 4, CH: 8, OH: 12, CP: 16, AC: 16, SD: 20 }, BARS = 40
-// The roll before the kick is back
-const ROLL = ['x...x...x...x...', 'x.x.x.x.x.x.x.x.', 'xxxxxxxxxxxxxxxx']
+const FINAL = '0as 0s 0^s 0 3s 0s 0^as 0 0s 0s 0^s 0a 1s 0s 0^as 0'
+const ENTER = { BD: 0, CH: 4, OH: 8, CP: 16, SD: 16, AC: 16 }, BARS = 40
+/* The bassline sound of the finished track, set by measuring the record: dark, and one note runs into the next */
+const SOUND = { reso: 98, envelope: 24, normal_decay: 82, accent_decay: 80, muffler: 3 }
 const HELD = '0 ~ ~ ~ ~ ~ - - 0 ~ ~ ~ ~ ~ - -', LINE = '0 0 0^ 0 3 0 0^ 0 0 0^ 0 3 0 0^ 0 0^'
 /* The drums as they are filled in for those who ask */
-const DRUMS = { BD: 'x...x...x...x...', OH: '..x...x...x...x.', CH: 'xx.xxx.xxx.xxx.x', CP: '....x.......x...', SD: '.......x.x.....x', AC: '..x...x...x...x.' }
+const DRUMS = { BD: 'x...x...x...x...', OH: '..x...x...x...x.', CH: 'xxxxxxxxxxxxxxxx', CP: '....x.......x...', SD: '.......x.x.....x', AC: 'x...x...x...x...' }
 const ROWS = ['BD', 'SD', 'CP', 'OH', 'CH'], VOICES = ['AC', 'BD', 'SD', 'LT', 'HT', 'CY', 'CP', 'OH', 'CH']
 const BASE = { tempo: 136, shuffle: 0, tune: 0, waveform: 0, cutoff: 99, reso: 0, envelope: 0, decay: 90, accent: 90, soft_attack: 0,
-  normal_decay: 50, accent_decay: 42, tracking: 0, drive: 50, slide: 10, volume: 70, bass_drum: 92, bd_tune: 37, bd_decay: 36, hi_hat: 48, snare: 66, cymbal_clap: 76, hat_decay: 44, snappy: 55, drum_accent: 45,
-  drum_volume: 84, muffler: 0, distortion: 0, dist_drive: 42, dist_tone: 74, dist_level: 64 }
+  normal_decay: 50, accent_decay: 42, tracking: 0, drive: 50, slide: 10, volume: 70, bass_drum: 68, bd_tune: 14, bd_decay: 70, hi_hat: 90, snare: 54, cymbal_clap: 64, hat_decay: 20, snappy: 55, drum_accent: 45,
+  drum_volume: 84, muffler: 0, distortion: 0, dist_drive: 20, dist_tone: 82, dist_level: 64 }
 
 /* ---- Chapters: what each starts from, where on the panel its tasks are, and when they are done */
 const PEDAL = 3
@@ -29,7 +29,7 @@ const knob = (...names) => names.map(n => ['control', index[n]])
 const row16 = voice => [['voice', VOICES.indexOf(voice)]]
 const count = what => now.notes.filter(n => n[what]).length
 const others = () => now.notes.filter((n, i) => n.note != first.notes[i]?.note).length
-const ACID = { cutoff: 24, reso: 93, envelope: 72, normal_decay: 46 }
+const ACID = { cutoff: 24, reso: 93, envelope: 26, normal_decay: 82 }
 const CHAPTERS = {
   note: { view: 'wave', held: true, set: { decay: 99 }, tasks: [
     { at: () => knob('WAVEFORM'), done: (s, m) => (m.square ||= s.waveform == 1) && s.waveform == 0 }] },
@@ -40,31 +40,30 @@ const CHAPTERS = {
     { at: () => knob('CUTOFF'), done: (s, m) => Math.abs(s.cutoff - (m.from ??= s.cutoff)) > 9 }] },
   envelope: { view: 'tones', set: { cutoff: 24, reso: 92 }, tasks: [
     { at: () => knob('ENVELOPE'), done: s => s.envelope > 60 },
-    { at: () => knob('NORM DEC'), done: (s, m) => (m.low ||= s.normal_decay < 36) & (m.high ||= s.normal_decay > 64) }] },
+    { at: () => knob('NORM DEC'), done: (s, m) => (m.low ||= s.normal_decay < 36) & (m.high ||= s.normal_decay > 64) },
+    { at: () => knob('ENVELOPE'), done: s => s.envelope < 35 && s.normal_decay > 60 }] },
   pattern: { view: 'steps', set: ACID, tasks: [
-    { at: () => [['accent']], low: true, done: () => count('accent') > 1 }, { at: () => [['slide']], low: true, done: () => count('slide') > 0 }] },
-  drive: { view: 'wave', set: { cutoff: 34, reso: 88, envelope: 62, normal_decay: 50 }, tasks: [
+    { at: () => [['slide']], low: true, done: () => count('slide') > 3 }, { at: () => [['accent']], low: true, done: () => count('accent') > 1 }] },
+  drive: { view: 'wave', set: { ...ACID, cutoff: 30 }, tasks: [
     { at: () => knob('DRIVE'), done: s => s.drive > 75 }, { at: () => knob('DRIVE'), done: s => s.drive < 65 }, { at: () => knob('MUFFLER'), done: s => s.muffler == PEDAL }] },
   kick: { view: 'drums', part: 1, solo: true, rows: ['BD'], set: { bd_decay: 12 }, tasks: [
     { at: () => [['other']], done: s => s.machine == 'Drums' },
     { at: () => row16('BD'), ask: { BD: [1, 5, 9, 13] }, done: () => !missing('BD', [1, 5, 9, 13]).length },
-    { at: () => knob('BD DECAY'), done: s => s.bd_decay > 25 }] },
+    { at: () => knob('BD DECAY'), done: s => s.bd_decay > 50 }] },
   hats: { view: 'drums', part: 1, solo: true, drums: true, rows: ['OH', 'CH'], set: {}, tasks: [
-    { at: () => row16('OH'), ask: { OH: [3, 7, 11, 15] }, done: () => !missing('OH', [3, 7, 11, 15]).length },
-    { at: () => row16('CH'), done: () => hits('CH') > 3 }] },
+    { at: () => row16('CH'), done: () => hits('CH') == 16 },
+    { at: () => row16('OH'), ask: { OH: [3, 7, 11, 15] }, done: () => !missing('OH', [3, 7, 11, 15]).length }] },
   snare: { view: 'drums', part: 1, solo: true, drums: true, rows: ['CP', 'SD'], set: {}, tasks: [
     { at: () => row16('CP'), ask: { CP: [5, 13] }, done: () => !missing('CP', [5, 13]).length },
     { at: () => row16('SD'), done: () => hits('SD') > 0 }] },
-  grit: { view: 'drums', part: 1, solo: true, drums: true, rows: ['AC'], set: { dist_drive: 20, distortion: 0 }, tasks: [
+  grit: { view: 'drums', part: 1, solo: true, drums: true, rows: ['AC'], set: { dist_drive: 0, distortion: 0 }, tasks: [
     { at: () => knob('DISTORTION'), done: s => s.distortion == 1 },
-    { at: () => knob('drum DRIVE'), done: s => s.dist_drive > 55 },
-    { at: () => knob('LEVEL'), done: s => s.dist_level < 58 }, { at: () => row16('AC'), done: () => hits('AC') > 0 }] },
-  line: { view: 'steps', part: 2, set: { cutoff: 20, reso: 88, envelope: 66, normal_decay: 48, drive: 56, muffler: PEDAL }, tasks: [
-    { at: () => [['step']], low: true, done: () => others() > 2 },
-    { at: () => [['step']], low: true, done: () => now.notes.filter(n => n.note == null).length > 1 }, { at: () => [['step']], low: true, done: () => others() > 7 }] },
-  ride: { view: 'tones', part: 2, set: { cutoff: 16, reso: 86, envelope: 66, normal_decay: 48, drive: 58, muffler: PEDAL }, drops: true, tasks: [
+    { at: () => knob('drum DRIVE'), done: s => s.dist_drive > 14 }, { at: () => row16('AC'), done: () => hits('AC') > 0 }] },
+  line: { view: 'steps', part: 2, set: { ...SOUND, cutoff: 18, drive: 58 }, tasks: [
+    { at: () => [['step']], low: true, done: () => others() > 2 }, { at: () => [['step']], low: true, done: () => others() > 7 }] },
+  ride: { view: 'tones', part: 2, set: { ...SOUND, cutoff: 12, drive: 58 }, drops: true, tasks: [
     // Not in one jerk: it takes at least four bars
-    { at: () => knob('CUTOFF'), done: (s, m) => { m.from ??= s.cutoff; if (s.cutoff != m.from) m.since ??= performance.now(); return s.cutoff > 42 && performance.now() - m.since > 7000 } },
+    { at: () => knob('CUTOFF'), done: (s, m) => { m.from ??= s.cutoff; if (s.cutoff != m.from) m.since ??= performance.now(); return s.cutoff > 28 && performance.now() - m.since > 7000 } },
     { at: () => now.s.machine == 'Drums' ? row16('BD') : [['other']], done: s => silent(s) },
     { at: () => row16('BD'), done: s => !silent(s) }] },
 }
@@ -95,12 +94,10 @@ pattern = 1
 patterns = [{${rows.map(([n, r]) => `${n} = "${r}"`).join(', ')}}]
 `
 const demo = bar => {
-  // One long turn, a short dip when the kick goes, then up through the roll. It is open before the kick is back
-  const b = bar % BARS, up = b < 24 ? b / 24 * .7 : b < 25 ? .7 - (b - 24) * .4 : b < 28 ? .3 + (b - 25) / 3 * .7 : b < 36 ? 1 : 1 - (b - 36) / 4 * .5
-  const gone = b >= 24 && b < 28, roll = gone && b >= 25 ? ROLL[Math.floor(b) - 25] : null
-  const drums = Object.entries(DRUMS).filter(([d]) => b >= ENTER[d] && !(gone && (d == 'BD' || d == 'CP' || d == 'SD')))
-  if (roll) drums.push(['SD', roll])
-  const values = { ...BASE, ...CHAPTERS.ride.set, distortion: 1, reso: 91, volume: Math.round(74 + 14 * up), cutoff: Math.round(4 + 40 * up), drive: Math.round(50 + 8 * up) }
+  // One long turn that never closes again until the end. The kick leaves for four bars, the bassline stays
+  const b = bar % BARS, up = b < 28 ? b / 28 : b < 36 ? 1 : 1 - (b - 36) / 4
+  const drums = Object.entries(DRUMS).filter(([d]) => b >= ENTER[d] && !(b >= 24 && b < 28 && d != 'CH'))
+  const values = { ...BASE, ...SOUND, distortion: 1, volume: Math.round(62 + 6 * up), cutoff: Math.round(12 + 20 * up), drive: Math.round(58 + 2 * up) }
   if (!heard.bass) values.volume = 0
   if (!heard.drums) values.drum_volume = 0
   return write(values, raised(FINAL), drums)
@@ -122,7 +119,7 @@ const read = () => {
 /* ---- Card */
 const toggle = (attrs, text) => `<button class="switch" role="switch" ${attrs}><span>${html(text)}</span><i></i></button>`
 const room = toggle('data-part="room"', page.room)
-const parts = `<div class="switches">${toggle('data-part="bass"', 'Bassline')}${toggle('data-part="drums"', 'Drums')}${room}</div>`
+const parts = `<p>${html(page.live)}</p><div class="switches">${toggle('data-part="bass"', 'Bassline')}${toggle('data-part="drums"', 'Drums')}${room}</div>`
 const showParts = () => {
   for (const b of document.querySelectorAll('[data-part]')) b.setAttribute('aria-checked', heard[b.dataset.part])
   sound.room(heard.room && (at < 0 || chapter().part == 2))
@@ -161,6 +158,8 @@ const show = to => {
   been.add(at)
   // Whoever jumped here still gets the drums of the chapters before
   order.slice(0, at).forEach((id, i) => { if (!been.has(i)) for (const v of CHAPTERS[id].rows ?? []) mine.rows[v] ??= DRUMS[v] })
+  // and the slides of chapter 5
+  if (at > order.indexOf('pattern') && !been.has('pattern') && mine.line == raised(LINE)) mine.line = raised(FINAL)
   const values = { ...BASE, ...mine.drums, ...c.set }
   if (c.part == 2 && !been.has(order.indexOf('grit'))) values.distortion = 1
   startText = write(values, c.held ? raised(HELD) : mine.line, c.part ? Object.entries(mine.rows).filter(([v]) => !c.rows?.includes(v) || been.has(order[at])) : [], c.solo)
@@ -232,7 +231,7 @@ const aim = () => {
   // After the last task it stays where it was
   const t = at < 0 ? null : c.tasks[Math.min(task, c.tasks.length - 1)]
   const { width, height } = panel.cell(), all = panel.tell(1).map(([kind, n, x, y, w, h]) => ({ kind, n: +n, x: +x, y: +y, w: +w, h: +h }))
-  const wanted = t ? t.at() : knob('CUTOFF', 'RESO'), spots = all.filter(s => wanted.some(([kind, n]) => s.kind == kind && (n == null || s.n == n)) && (!t?.low || s.y > 24))
+  const wanted = t ? t.at() : knob('CUTOFF', 'RESO'), spots = all.filter(s => wanted.some(([kind, n]) => s.kind == kind && (n == null || s.n == n)) && (!t?.low || s.y > 24) && (s.kind != 'voice' || s.h == 1))
   // The filter chapters start on CUTOFF, so the arrows work at once and lead to its neighbours
   if (pick && t && c.view == 'tones') {
     const s = all.find(s => s.kind == 'control' && s.n == index.CUTOFF)
