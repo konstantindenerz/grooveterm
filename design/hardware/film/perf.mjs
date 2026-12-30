@@ -8,7 +8,7 @@ const on=(bar,step,keys)=>[...keys].map((k,i)=>[bar+(step-1+.12+i*.16)/16,k])
 export const FILMS={
 // Rough, not chirping: square wave, little resonance, much drive and the pedal from the first note. Drums in front
  track:{bpm:134,start:3,bars:26,tail:1.6,
-  session:'curves = 2\ncase = "silver"\nlook = "night"\npinned = "drive"\n[knobs]\ntempo = 134\nshuffle = 0\nwaveform = 1\ncutoff = 30\nreso = 59\nenvelope = 40\ndecay = 80\naccent = 60\nsoft_attack = 0\nnormal_decay = 50\naccent_decay = 40\ntracking = 0\ndrive = 45\nslide = 20\nmuffler = 3\nvolume = 62\nbass_drum = 90\nbd_tune = 16\nbd_decay = 50\nhi_hat = 60\nsnare = 50\ncymbal_clap = 60\nhat_decay = 24\ndrum_volume = 84\n[bassline]\npatterns = ["","9_as 9_ - 12a - 9_a 9 - 7as 7 5_a - 4_a 7a - 9a"]\n[drums]\npatterns = [{}]\n',
+  session:'curves = 2\ncase = "silver"\nlook = "night"\npinned = "drive"\n[badge]\nmodded = "evil"\n[knobs]\ntempo = 134\nshuffle = 0\nwaveform = 1\ncutoff = 30\nreso = 59\nenvelope = 40\ndecay = 80\naccent = 60\nsoft_attack = 0\nnormal_decay = 50\naccent_decay = 40\ntracking = 0\ndrive = 45\nslide = 20\nmuffler = 3\nvolume = 62\nbass_drum = 90\nbd_tune = 16\nbd_decay = 50\nhi_hat = 60\nsnare = 50\ncymbal_clap = 60\nhat_decay = 24\ndrum_volume = 84\n[bassline]\npatterns = ["","9_as 9_ - 12a - 9_a 9 - 7as 7 5_a - 4_a 7a - 9a"]\n[drums]\npatterns = [{}]\n',
   events:[[-.3,'i'],[0,' '],
    // the bassline, letter by letter, in three rounds
    ...on(0,1,'hoovb'),...on(0,6,'hoov'),...on(0,9,'gvb'),...on(0,13,'hoov'),
