@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## 0.1.0-alpha.3
+
+Mostly the panel. The bassline sounds the same as in alpha.2, and old sessions load.
+
+Panel:
+
+- Laid out like a TD-3-MO. SLIDE is called SLIDE TIME, MUFFLER and ACCENT sit next to VOLUME
+- New section 5, MODS II: SLIDE TIME, SWEEP SPD, ACC SWEEP and FILTER FM
+- The keys show the step under the cursor and no longer jump along with the pattern
+- Lamps that are off are rings, so you can tell them apart on the yellow and the C64 case too
+- `NO_COLOR` no longer hides the cursor
+
+Keys and mouse:
+
+- `←→` picks a control, `↑↓` turns it. The switches in SELECT used to do the opposite
+- The arrows reach ACCENT now
+- `Ctrl+Z` and `Ctrl+Y` for undo and redo, also while the letters play notes
+- Keys in the key bar and in the help can be clicked. Click a drum's name to pick it, its lamp to mute it
+- Option+`q` no longer quits
+
+Fixed:
+
+- `--render` let a muted machine through for a moment at the start
 - In the browser, `f` and `q` jumps to TEMPO
 
 ## 0.1.0-alpha.2
