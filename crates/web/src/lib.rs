@@ -152,6 +152,8 @@ extern "C" fn key(code: u32) {
         12 => Key::BackTab,
         13 => Key::Esc,
         14..=21 => Key::F(code as u8 - 13),
+        22 => Key::Ctrl('z'),
+        23 => Key::Ctrl('y'),
         code => match char::from_u32(code) {
             Some(c) => Key::Char(c),
             None => return,

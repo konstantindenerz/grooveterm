@@ -22,6 +22,7 @@ pub enum Key {
     BackTab,
     Esc,
     F(u8),
+    Ctrl(char),
 }
 
 /// What the keys apply to.
@@ -49,6 +50,53 @@ pub struct Binding {
     pub label: &'static str,
     pub does: &'static str,
     keys: &'static [(Key, Command)],
+}
+
+impl Binding {
+    /// The keys named in the label with their place in it, for the mouse. Ranges like 1-9 have none.
+    pub fn named_keys(&self) -> Vec<(u16, u16, Key)> {
+        let mut found = vec![];
+        let mut x = 0;
+        for word in self.label.split(' ') {
+            let len = word.chars().count() as u16;
+            let (shift, arrows) = match word.strip_prefix("Shift+") {
+                Some(rest) => (6, rest),
+                None => (0, word),
+            };
+            if arrows.chars().all(|c| "←→↑↓".contains(c)) {
+                for (i, c) in arrows.chars().enumerate() {
+                    let key = match (c, shift > 0) {
+                        ('←', false) => Left,
+                        ('←', true) => ShiftLeft,
+                        ('→', false) => Right,
+                        ('→', true) => ShiftRight,
+                        ('↑', false) => Up,
+                        ('↑', true) => ShiftUp,
+                        (_, false) => Down,
+                        (_, true) => ShiftDown,
+                    };
+                    found.push((x + shift + i as u16, 1, key));
+                }
+            } else {
+                let mut chars = word.chars();
+                let key = match (word, chars.next(), chars.next()) {
+                    ("Enter", ..) => Enter,
+                    ("Backspace", ..) => Backspace,
+                    ("Tab", ..) => Tab,
+                    ("Esc", ..) => Esc,
+                    ("Space", ..) => Char(' '),
+                    ("Ctrl+Z", ..) => Ctrl('z'),
+                    // A comma behind a key only separates it from the next one
+                    (_, Some(c), None | Some(',')) => Char(c),
+                    _ => Esc,
+                };
+                found.push((x, len, key));
+            }
+            x += len + 1;
+        }
+        found.retain(|(.., key)| self.keys.iter().any(|(k, _)| k == key));
+        found
+    }
 }
 
 const fn bind(label: &'static str, does: &'static str, keys: &'static [(Key, Command)]) -> Binding {
@@ -98,6 +146,7 @@ pub static EVERYWHERE: &[Binding] = &[
     ),
     bind("i", "play with letter keys", &[(Char('i'), StartWriting)]),
     bind("z Z", "undo, redo", &[(Char('z'), Undo), (Char('Z'), Redo)]),
+    bind("", "", &[(Ctrl('z'), Undo), (Ctrl('y'), Redo)]),
     bind("A", "accent all notes", &[(Char('A'), AccentAll)]),
     bind("T", "themes", &[(Char('T'), OpenThemes)]),
     bind(
@@ -168,6 +217,8 @@ static KNOBS: &[Binding] = &[
         &[(ShiftUp, Turn(10)), (ShiftDown, Turn(-10)), (Char('K'), Turn(10)), (Char('J'), Turn(-10))],
     ),
     bind("Backspace", "reset", &[(Backspace, Reset)]),
+    // For a switch that stands next to knobs
+    bind("", "", &[(Enter, Cycle)]),
 ];
 
 static SWITCHES: &[Binding] = &[
@@ -275,6 +326,7 @@ static PIANO_KEYS: &[Binding] = &[
         &[(Char('v'), AccentWritten), (Char('b'), SlideWritten), (Char('o'), OctaveWritten)],
     ),
     bind(".", "rest", &[(Char('.'), WriteRest)]),
+    bind("Ctrl+Z", "undo", &[(Ctrl('z'), Undo), (Ctrl('y'), Redo)]),
     bind(
         "↑↓",
         "lock knob to step",
@@ -292,7 +344,7 @@ static PAD_KEYS: &[Binding] = &[
     bind("a s d f", "BD SD LT HT", &[]),
     bind("g h j k", "CY CP OH CH", &[]),
     bind("Space", "run to record", &[(Char(' '), RunStop)]),
-    bind("z", "undo", &[(Char('z'), Undo)]),
+    bind("z", "undo", &[(Char('z'), Undo), (Ctrl('z'), Undo), (Ctrl('y'), Redo)]),
     bind("", "", &[(Char('0'), Swap), (Char('i'), Close)]),
 ];
 
@@ -363,6 +415,18 @@ pub fn find(context: Context, key: Key) -> Option<Command> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn labels_name_their_keys() {
+        let keys = |b: &Binding| b.named_keys().into_iter().map(|(x, _, key)| (x, key)).collect::<Vec<_>>();
+        let find = |list: &'static [Binding], label| list.iter().find(|b| b.label == label).unwrap();
+        assert_eq!(keys(find(KNOBS, "Shift+↑↓")), [(6, ShiftUp), (7, ShiftDown)]);
+        assert_eq!(keys(find(BASS_STEPS, "( ) %")), [(0, Char('(')), (2, Char(')')), (4, Char('%'))]);
+        assert_eq!(keys(find(EVERYWHERE, "z Z")), [(0, Char('z')), (2, Char('Z'))]);
+        assert_eq!(keys(find(EVERYWHERE, "1-9")), []);
+        assert_eq!(keys(find(LIVE, ", a-k")), [(0, Char(','))]);
+        assert_eq!(keys(find(PIANO_KEYS, "Ctrl+Z")), [(0, Ctrl('z'))]);
+    }
 
     #[test]
     fn sections_do_not_hide_keys_that_work_everywhere() {

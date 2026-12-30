@@ -44,7 +44,7 @@ const CHAPTERS = {
   pattern: { view: 'steps', set: ACID, tasks: [
     { at: () => [['accent']], low: true, done: () => count('accent') > 3 }, { at: () => [['slide']], low: true, done: () => count('slide') > 0 }] },
   drive: { view: 'wave', set: ACID, tasks: [
-    { at: () => knob('DRIVE'), done: s => s.drive > 75 }, { at: () => knob('DRIVE'), done: s => s.drive <= 55 }, { at: () => knob('MUFFLER'), done: s => s.muffler == PEDAL }] },
+    { at: () => knob('DRIVE'), done: s => s.drive > 75 }, { at: () => knob('DRIVE'), done: s => s.drive <= 55 }, { at: () => knob('DIRT'), done: s => s.muffler == PEDAL }] },
   kick: { view: 'drums', part: 1, solo: true, rows: ['BD'], set: { bd_decay: 12 }, tasks: [
     { at: () => [['other']], done: s => s.machine == 'Drums' },
     { at: () => row16('BD'), ask: { BD: [1, 5, 9, 13] }, done: () => !missing('BD', [1, 5, 9, 13]).length },

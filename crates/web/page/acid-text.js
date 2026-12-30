@@ -110,7 +110,7 @@ const COPY = {
   {
    "id": "drive",
    "title": "Make it dirty",
-   "lead": "You can distort the sound before the filter with DRIVE, or after it with MUFFLER. Setting 3 on MUFFLER works like a fuzz pedal.",
+   "lead": "You can distort the sound before the filter with DRIVE, or after it with DIRT. Setting 3 on DIRT works like a fuzz pedal.",
    "look": "This is the waveform again. It gets pretty ragged once the pedal is on.",
    "more": [
     {
@@ -119,7 +119,7 @@ const COPY = {
     },
     {
      "q": "Does a real 303 have these knobs?",
-     "a": "No, DRIVE and MUFFLER come from the Devil Fish mod, and we added the pedal. If you have a TD-3-MO, look for OVERDRIVE."
+     "a": "No, DRIVE and DIRT come from the Devil Fish mod, and we added the pedal. If you have a TD-3-MO, look for OVERDRIVE and MUFFLER."
     },
     {
      "q": "I can't hear anything",
@@ -129,7 +129,7 @@ const COPY = {
    "tasks": [
     "Press `2`, go to DRIVE and turn it up past 75. It gets thicker, but not really dirty.",
     "Turn it back down to about 50.",
-    "Now set MUFFLER to 3."
+    "Now set DIRT to 3."
    ]
   },
   {

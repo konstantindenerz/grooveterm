@@ -59,11 +59,19 @@ impl App {
                     self.settle();
                 }
             }
-            (Pointer::Wheel(by), Some((_, Command::Grab(control)))) => {
+            (
+                Pointer::Wheel(by),
+                Some((_, Command::Grab(control) | Command::Select(control) | Command::Set(control, _))),
+            ) => {
                 self.select(control);
                 self.turn(control, by);
                 self.settle();
             }
+            (Pointer::Wheel(by), Some((_, Command::PickLink(link)))) => {
+                self.run(Command::PickLink(link));
+                self.run(Command::ChangeLink(by));
+            }
+            (Pointer::Wheel(by), Some((_, Command::ChangeLength(_)))) => self.run(Command::ChangeLength(by)),
             _ => {}
         }
     }

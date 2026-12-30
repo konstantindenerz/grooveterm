@@ -11,7 +11,7 @@ impl Panel<'_> {
     /// Output while running. Stopped, the filter curve or the shape of the bass drum.
     pub fn display(&mut self, area: Rect) {
         let theme = self.theme;
-        let knob = |i: usize| self.app.song.knobs[i] as f32 / 99.0;
+        let knob = |i: usize| self.app.knob(i) as f32 / 99.0;
         if self.app.playback.running {
             let wave = &self.app.playback.wave;
             // Starting at a rising edge keeps the picture still

@@ -1,5 +1,6 @@
 use super::App;
-use crate::song::Song;
+use crate::controls::Machine;
+use crate::song::{STEPS, Song};
 use std::collections::VecDeque;
 
 const DEPTH: usize = 200;
@@ -59,12 +60,20 @@ impl App {
     }
 
     pub(super) fn step_back(&mut self, forward: bool) {
+        let step_entry = !forward
+            && self.is_writing()
+            && self.machine == Machine::Bass
+            && !self.plays_along(Machine::Bass);
         let h = &mut self.history;
         let (from, to) = if forward { (&mut h.redo, &mut h.undo) } else { (&mut h.undo, &mut h.redo) };
         let Some(song) = from.pop_back() else {
             self.message = format!("Nothing to {}.", if forward { "redo" } else { "undo" });
             return;
         };
+        let deck = self.decks[Machine::Bass as usize];
+        let line = |song: &Song| song.bass[deck.pattern];
+        // Step entry goes on where the note was taken back
+        let undone = (0..STEPS).find(|i| step_entry && line(&self.song)[*i] != line(&song)[*i]);
         to.push_back(self.song);
         h.turning.clear();
         self.written = None;
@@ -75,6 +84,9 @@ impl App {
             accent_all: self.song.accent_all,
             ..song
         };
+        if let Some(step) = undone {
+            self.deck_mut().step = step;
+        }
         self.keep_cursors_inside();
         self.message = if forward { "Redone." } else { "Undone." }.into();
         self.changed();

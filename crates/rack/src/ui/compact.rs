@@ -22,21 +22,27 @@ impl Panel<'_> {
         self.meters(rest, Section::Out);
         let rest = self.meters(inset(right, 0, 1), Section::Select);
         let rest = self.meters(rest, Section::Shape);
-        self.tag(row(rest, 0), Section::Steps);
-        let run = inset(row(rest, 0), 12, 0);
+        let run = match machine {
+            // Its tag is at the steps
+            Machine::Bass => row(rest, 0),
+            Machine::Drums => {
+                self.tag(row(rest, 0), Section::Steps);
+                inset(row(rest, 0), 12, 0)
+            }
+        };
         self.led(run.x, run.y, self.app.playback.beat());
         self.buf.text(run.x + 2, run.y, "RUN", Ink::new(t.ink).bold());
         self.hits.add(run, Command::RunStop);
         let last = row(below(rest, 1), 0);
         self.timing_sign(Rect { width: last.width + 1, ..last });
         if machine == Machine::Bass {
-            self.accent_all(last);
+            self.accent_all(inset(row(rest, 0), 13, 0));
         }
         self.mute_sign(Rect { width: area.width + 1, ..top });
 
         let [steps, patterns, track] = rows(bottom, [(9, 1), (1, 0), (1, 0)]);
         match machine {
-            Machine::Bass => self.bass_steps(steps, 11),
+            Machine::Bass => self.bass_steps(steps, 12),
             Machine::Drums => self.drum_grid(steps, 15),
         }
         self.pattern_row(inset(patterns, 1, 0));

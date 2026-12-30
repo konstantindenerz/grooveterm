@@ -17,9 +17,9 @@ const BASS_METERS: [(&str, usize); 6] = [
 const DRUM_METERS: [(&str, usize); 6] = [
     ("BD", BD_LEVEL),
     ("SD", SD_LEVEL),
-    ("TOM", TOM_LEVEL),
-    ("CYM", CYMBAL_LEVEL),
-    ("HAT", HAT_LEVEL),
+    ("LT/HT", TOM_LEVEL),
+    ("CY/CP", CYMBAL_LEVEL),
+    ("OH/CH", HAT_LEVEL),
     ("VOL", DRUM_VOLUME),
 ];
 
@@ -51,7 +51,7 @@ impl Panel<'_> {
             self.buf.text(line.x + 13, line.y, &format!("›{}", next + 1), ink);
         }
         if muted {
-            self.buf.text(line.x + 14, line.y, " MUTE ", Ink::new(WHITE).on(t.accent).bold());
+            self.buf.text(line.x + 16, line.y, " MUTE ", Ink::new(WHITE).on(t.accent).bold());
         }
         let timing = song.timing[machine as usize][self.app.sounding(machine)];
         if timing != Default::default() {
@@ -72,8 +72,9 @@ impl Panel<'_> {
             let turn = CONTROLS[i].turn(song.knobs[i]);
             self.put(Meter::new(&t, name, "", turn).faded(muted).pinned(self.is_pinned(i)), cell);
         }
-        self.buf.text(keys.x + 2, keys.y, "0 open", Ink::new(t.ink).bold());
+        self.buf.text(keys.x + 2, keys.y, "0 front", Ink::new(t.ink).bold());
         self.buf.text(keys.x + 11, keys.y, if muted { "M unmute" } else { "M mute" }, Ink::new(t.ink));
+        self.hits.add(Rect { x: keys.x + 10, width: 11, ..keys }, Command::MuteOther);
         self.buf.text(steps.x + 2, steps.y, "<   >  pattern", Ink::new(t.ink));
         for (x, by) in [(1, -1), (5, 1)] {
             self.hits.add(Rect { x: steps.x + x, width: 3, ..steps }, Command::QueueOther(by));
@@ -143,12 +144,15 @@ impl Panel<'_> {
         let grid = inset(area, 3, 0);
         for (v, line) in even_rows::<{ VOICES.len() }>(area).into_iter().enumerate() {
             let silent = machine_muted || app.song.voice_muted[v];
-            let name = Ink::new(if silent { t.dim } else { t.ink }).bold();
-            self.buf.text(line.x, line.y, VOICES[v].0, name);
+            let name = match (app.song.voice_muted[v], silent) {
+                (true, _) => Ink::new(WHITE).on(t.accent),
+                (_, true) => Ink::new(t.dim),
+                _ => Ink::new(t.ink),
+            };
+            self.buf.text(line.x, line.y, VOICES[v].0, name.bold());
             if v > 0 {
                 self.hits.add(Rect { width: 3, ..line }, Command::Mute(v));
             }
-            let sign = line.x + 2;
             let line = Rect { x: grid.x, width: grid.width, ..row(line, 0) };
             let cells = columns(line, [(1, 1); STEPS]);
             let band = |i: usize| match i {
@@ -158,9 +162,6 @@ impl Panel<'_> {
                 _ => None,
             };
             self.bands(&cells, band);
-            if app.song.voice_muted[v] {
-                self.buf.text(sign, line.y, "M", Ink::new(t.emphasis()).bold());
-            }
             for (i, cell) in cells.into_iter().enumerate().take(steps) {
                 let on = pattern[v] >> i & 1 == 1;
                 let playing = app.playback.step[1] == Some(i);
