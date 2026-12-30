@@ -72,12 +72,12 @@ const ABOUT = {
   step: ['Steps', 'A pattern has up to 16 steps. The curve shows the pitch, below are note, accent, slide and locks. Click a step to edit it.', 'BassSteps'],
   accent: ['Accents', 'An accented step is louder and opens the filter more. Several in a row climb.', 'BassSteps'],
   slide: ['Slides', 'A slid step glides into the next one without a new attack.', 'BassSteps'],
-  note: ['Keyboard', 'Sets the pitch of the selected step. The lamps show the note that sounds.', 'Piano'],
+  note: ['Keyboard', 'Sets the pitch of the selected step. The lamps show the note that sounds. The numbers below the keys pick a pattern.', 'Piano'],
   gate: ['Note, tie, rest', 'A note starts, a tie holds the one before, a rest is silent.', 'BassSteps'],
   octave: ['Octave', 'Moves the note one octave down or up.', 'BassSteps'],
   voice: ['Drum steps', 'One row for each drum, one column for each step. Row AC accents everything on that step. Click a dot to set or clear it.', 'DrumSteps'],
   mute: ['Mute a drum', 'Click the lamp behind a name to silence that drum, again to bring it back. On the small panel click the name.', 'Live'],
-  accents: ['ACC ALL', 'Click it to accent all notes at once.', [['A', 'accent all notes']]],
+  accents: ['ACCENT', 'Click it to accent all notes at once. The knob ACCENT sets how hard they hit.', [['A', 'accent all notes']]],
   timing: ['Length and triplets', 'Patterns can be shorter than 16 steps. Triplets put three steps on a beat instead of four.', [['( )', 'last step'], ['%', 'triplets'], ['R', 'start both machines over at the next bar']]],
   pattern: ['Patterns', 'Eight for each machine. While running, the new one starts when the current one ends.', 'Patterns'],
   track: ['Track', 'A chain of patterns. Turn MODE to TRACK to play it.', 'Track'],
@@ -98,7 +98,7 @@ const explain = (kind, n) => {
   if (kind == 'control') {
     const c = controls[n], sw = !/ to /.test(c.values)
     return `<h2>${html(c.name)}</h2><p>${html(c.text)}.</p><p class="dim">${sw ? 'Positions: ' + html(c.values.replaceAll(' ', ', ')) : 'Goes from ' + html(c.values)}</p>
-<h3>Keys</h3>${list([[c.section[0], 'go to ' + c.section.slice(2)], ...keysOf(sw && !c.section.endsWith('DIST') ? 'Switches' : 'Knobs')])}
+<h3>Keys</h3>${list([[c.section[0], 'go to ' + c.section.slice(2)], ...keysOf(sw && !/DIST|OUT/.test(c.section) ? 'Switches' : 'Knobs')])}
 <h3>Mouse</h3><p>${sw ? 'Click a position, or use the wheel.' : 'Drag up and down, or use the wheel. The right button pins it, so <kbd>[</kbd> and <kbd>]</kbd> turn it from anywhere.'}</p>`
   }
   const a = ABOUT[kind]

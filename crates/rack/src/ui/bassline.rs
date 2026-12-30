@@ -32,17 +32,24 @@ impl Panel<'_> {
 
         // The names are below the controls here, next to the keys
         let [upper, names] = rows(middle, [(6, 1), (1, 0)]);
-        let split =
-            |r| columns(r, [(1, 0), (14, 1), (22, 2), (29, 4), (9, 1), (14, 1), (9, 1), (13, 1), (1, 0)]);
-        let [_, select, clock, display, slide, sweep, fm, out, _] = split(upper);
+        let split = |r| {
+            columns(
+                r,
+                [(1, 0), (14, 1), (22, 2), (17, 4), (11, 1), (13, 1), (10, 1), (11, 1), (12, 1), (1, 0)],
+            )
+        };
+        let [_, select, clock, display, slide, sweep, fm, out, muffler, _] = split(upper);
         self.switches(select, [SUB_OSC, WAVEFORM, MODE]);
         self.knobs(clock, [TEMPO, SHUFFLE]);
         self.display(inset(display, 0, 1));
         self.knob(SLIDE, slide);
-        self.switches(sweep, [SWEEP_SPEED, ACCENT_SWEEP, MUFFLER]);
+        self.switches(sweep, [SWEEP_SPEED, ACCENT_SWEEP]);
         self.knob(FILTER_FM, fm);
         self.knob(VOLUME, out);
-        let [_, select, clock, _, slide, sweep, fm, out, _] = split(names);
+        // Right of the volume, as on the hardware
+        self.switches(muffler, [MUFFLER]);
+        self.accent_all(row(below(muffler, muffler.height / 2), 0));
+        let [_, select, clock, _, slide, sweep, fm, out, _, _] = split(names);
         self.tag(select, Section::Select);
         self.tag(clock, Section::Clock);
         self.tag(sweep, Section::Shape);
@@ -72,8 +79,7 @@ impl Panel<'_> {
         );
 
         self.buf.wash(run, block);
-        let [sign, _, button, write] = rows(inset(run, 1, 1), [(1, 0), (1, 0), (5, 1), (1, 0)]);
-        self.accent_all(sign);
+        let [_, button, write] = rows(inset(run, 1, 1), [(1, 0), (6, 1), (1, 0)]);
         self.run_button(Rect { height: button.height - 1, ..button }, Ink::new(block_ink).bold());
         let (text, ink) = match app.is_writing() {
             true if app.plays_along(Machine::Bass) => ("RECORDING", Ink::new(WHITE).on(t.accent).bold()),
@@ -127,10 +133,17 @@ impl Panel<'_> {
             self.led(middle, front.y, sounds == Some(note));
             let button = Rect { height: front.height - 2, ..inset(below(front, 1), 2, 2) };
             self.button(button, pressed == Some(note));
-            if writing {
-                self.buf.text(middle, key.bottom() - 1, &letter(note), Ink::new(t.emphasis()).bold());
-            }
             self.hits.add(key, Command::PlayNote(note));
+            // As on the hardware the numbers below the keys pick the pattern
+            let line = row(below(key, key.height - 1), 0);
+            if writing {
+                self.buf.text(middle, line.y, &letter(note), Ink::new(t.emphasis()).bold());
+            } else {
+                let current = self.app.decks[Machine::Bass as usize].pattern == i;
+                let ink = Ink::new(if current { t.emphasis() } else { t.dim }).bold();
+                self.buf.text(middle, line.y, &(i + 1).to_string(), ink);
+                self.hits.add(line, Command::LoadSlot(i));
+            }
         }
         for (i, note) in BLACK_KEYS {
             let width = (area.width / 8 * 5 / 7) | 1;

@@ -24,12 +24,13 @@ the wrong number.
 
 **Names and places**
 
-- The knob SLIDE is GLIDE, MUFFLER is DIRT, section 5 of the bassline is SHAPE. The sign that accents every
-  note is ACC ALL and stands with RUN/STOP. Sessions keep the old keys, so they still load.
-- GLIDE and FILTER FM stay where the hardware has them and get a second sign for section 2.
+- The bassline follows the TD-3-MO. The knob SLIDE is SLIDE TIME. MUFFLER and the ACCENT that accents every
+  note stand right of VOLUME, so section 5 holds only the two SWEEP switches. Sessions still load.
+- SLIDE TIME and FILTER FM stay where the hardware has them and get a second sign for section 2.
 - The number 7 of the bassline stands at the steps. LAST and TRIPLET stand behind the patterns.
 - DISTORTION moves next to its knobs. In that section left and right walk over the switch as well.
-- The pattern numbers below the keys are gone. In write mode the letters of the keys are there.
+- The numbers below the keys pick a pattern, as on the hardware. In write mode the letters of the keys are
+  there instead.
 
 **Keys and mouse**
 
@@ -41,13 +42,14 @@ the wrong number.
 
 ## Alternatives considered
 
-- **SLIDE TIME**: the name on the hardware, but too wide for its place.
+- **GLIDE, DIRT and ACC ALL**: they say more about the sound, and MUFFLER 3 is brighter, not duller. But who
+  knows the hardware looks for its names. The status line explains the rest.
 - **Clicks that change the step that plays**: nobody can aim at a step that is gone after 100 ms.
 - **MODE next to the track**: easier to find, but the hardware has it with the switches, and Enter in the
   track does the same.
-- **Lower level for DIRT 3**: it is louder than the others, but the tutorial track is mixed with it.
+- **Lower level for MUFFLER 3**: it is louder than the others, but the tutorial track is mixed with it.
 
 ## Consequences
 
-- Players of the TD-3-MO find SLIDE TIME under GLIDE and MUFFLER under DIRT. Older decisions use the old names.
+- MUFFLER moves from section 5 to 6. DRIVE and WAVEFORM still differ from OVERDRIVE and WAVE.
 - Pictures and videos from before show the old panel.

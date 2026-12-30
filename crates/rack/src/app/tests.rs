@@ -949,3 +949,14 @@ fn a_waiting_pattern_has_a_sign_in_front() {
     app.sync(std::time::Duration::ZERO);
     assert!(text(&draw(&mut app, 136, 34)).contains("›3"));
 }
+
+#[test]
+fn the_numbers_below_the_keys_pick_the_pattern() {
+    let mut app = app();
+    draw(&mut app, 136, 34);
+    let numbers = |app: &App| app.hits.iter().filter(|(_, c)| *c == Command::LoadSlot(2)).count();
+    assert_eq!(numbers(&app), 2, "one in the pattern row, one below the keys");
+    press(&mut app, "i");
+    draw(&mut app, 136, 34);
+    assert_eq!(numbers(&app), 1, "letters while writing");
+}

@@ -94,10 +94,10 @@ impl Panel<'_> {
     pub fn accent_all(&mut self, area: Rect) {
         let t = self.theme;
         let on = self.app.song.accent_all;
-        let area = Rect { width: area.width.min(11), ..area };
+        let area = Rect { width: area.width.min(10), ..area };
         self.buf.wash(area, if on { t.accent } else { t.slot(0.16, 0.4) });
-        self.buf.text(area.x + 1, area.y, "ACC ALL", Ink::new(if on { WHITE } else { t.ink }).bold());
-        self.led(area.x + 9, area.y, on);
+        self.buf.text(area.x + 1, area.y, "ACCENT", Ink::new(if on { WHITE } else { t.ink }).bold());
+        self.led(area.x + 8, area.y, on);
         self.hits.add(area, Command::AccentAll);
     }
 

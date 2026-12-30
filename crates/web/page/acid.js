@@ -44,7 +44,7 @@ const CHAPTERS = {
   pattern: { view: 'steps', set: ACID, tasks: [
     { at: () => [['accent']], low: true, done: () => count('accent') > 3 }, { at: () => [['slide']], low: true, done: () => count('slide') > 0 }] },
   drive: { view: 'wave', set: ACID, tasks: [
-    { at: () => knob('DRIVE'), done: s => s.drive > 75 }, { at: () => knob('DRIVE'), done: s => s.drive <= 55 }, { at: () => knob('DIRT'), done: s => s.muffler == PEDAL }] },
+    { at: () => knob('DRIVE'), done: s => s.drive > 75 }, { at: () => knob('DRIVE'), done: s => s.drive <= 55 }, { at: () => knob('MUFFLER'), done: s => s.muffler == PEDAL }] },
   kick: { view: 'drums', part: 1, solo: true, rows: ['BD'], set: { bd_decay: 12 }, tasks: [
     { at: () => [['other']], done: s => s.machine == 'Drums' },
     { at: () => row16('BD'), ask: { BD: [1, 5, 9, 13] }, done: () => !missing('BD', [1, 5, 9, 13]).length },
@@ -236,12 +236,8 @@ const aim = () => {
   const about = wanted.length == 1 && wanted[0][0] == 'voice' && now.s.machine == 'Drums' ? order[at] + task : ''
   if (about && about != aim.about && performance.now() - arrow > 450) {
     const s = all.find(s => s.kind == 'voice' && s.n == wanted[0][1] && s.w > 10 && s.h == 1)
-    // A second click on the same name mutes the drum, so that is taken back
     if (s) {
-      const muted = () => String(panel.tell(2).find(([k]) => k == 'muted'))
-      const was = muted()
       panel.select(s.x + 2, s.y)
-      if (muted() != was) panel.select(s.x + 2, s.y)
       aim.about = about
     }
   }

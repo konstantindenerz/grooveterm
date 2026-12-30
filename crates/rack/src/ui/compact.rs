@@ -19,9 +19,19 @@ impl Panel<'_> {
         let rest = self.meters(inset(left, 0, 2), Section::Sound);
         self.meters(rest, Section::Clock);
         let rest = self.meters(inset(middle, 0, 2), Section::Mods);
-        self.meters(rest, Section::Out);
-        let rest = self.meters(inset(right, 0, 1), Section::Select);
-        let rest = self.meters(rest, Section::Shape);
+        let side = self.meters(inset(right, 0, 1), Section::Select);
+        let side = self.meters(side, Section::Shape);
+        // The bassline has more mods and two controls at the output, so they change places with RUN
+        let rest = match machine {
+            Machine::Bass => {
+                self.meters(side, Section::Out);
+                rest
+            }
+            Machine::Drums => {
+                self.meters(rest, Section::Out);
+                side
+            }
+        };
         let run = match machine {
             // Its tag is at the steps
             Machine::Bass => row(rest, 0),

@@ -264,8 +264,8 @@ impl App {
             (Section::Steps, Machine::Drums) => Context::DrumSteps,
             (Section::Patterns, _) => Context::Patterns,
             (Section::Track, _) => Context::Track,
-            // Its switch stands next to the knobs, so left and right walk there as well
-            (Section::Shape, Machine::Drums) => Context::Knobs,
+            // A switch stands next to knobs here, so left and right walk there as well
+            (Section::Shape, Machine::Drums) | (Section::Out, Machine::Bass) => Context::Knobs,
             _ if self.selected_control().is_some_and(|i| CONTROLS[i].is_switch()) => Context::Switches,
             _ => Context::Knobs,
         }
