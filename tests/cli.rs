@@ -17,6 +17,19 @@ fn run(home: &Path, args: &[&str]) -> Output {
 }
 
 #[test]
+fn only_a_named_session_has_to_exist() {
+    let dir = folder("missing");
+    let out = run(&dir, &["--session", "typo.toml", "--syx-write", "1", "a.syx"]);
+    assert!(!out.status.success() && !dir.join("a.syx").exists());
+    let out = run(&dir, &["--session", "typo.toml", "--render", "a.wav", "--bars", "1"]);
+    assert!(!out.status.success() && !dir.join("a.wav").exists());
+    assert!(String::from_utf8_lossy(&out.stderr).starts_with("typo.toml: "));
+    // Without a name it is the start song until there is a session
+    assert!(run(&dir, &["--render", "a.wav", "--bars", "1"]).status.success());
+    assert!(dir.join("a.wav").exists());
+}
+
+#[test]
 fn a_mistake_in_the_session_stops_and_leaves_the_file() {
     let dir = folder("mistake");
     let text = "[bassline]\npatterns = [\n  \"0 H 3\",\n]\n";

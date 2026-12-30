@@ -200,6 +200,12 @@ fn start() -> io::Result<()> {
         eprintln!("{long}");
         notices.push_back(short);
     }
+    let only_reads = args.render.is_some()
+        || matches!(args.exchange, Some(Exchange::WriteDevice(..) | Exchange::WriteFile(..)));
+    if let Some(path) = args.session.as_deref().filter(|_| only_reads) {
+        // Without the file it would be the start song that ends up there
+        files::read(path)?;
+    }
     let session = args.session.or_else(|| Some(config?.join("session.toml")));
     // Starting over would replace a broken file with the first change, so better stop here
     let known = session.as_deref().map(|path| files::load_session(&mut app, path)).transpose()?.flatten();
