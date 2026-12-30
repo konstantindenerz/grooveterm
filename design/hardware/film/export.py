@@ -1,4 +1,4 @@
-# Writes grooveterm.blend and grooveterm.glb: blender -b --python export.py
+# Writes grooveterm.blend, grooveterm.glb and grooveterm-drums.glb: blender -b --python export.py
 import sys,os,shutil; H=os.path.dirname(os.path.abspath(__file__)); D=os.path.dirname(H); sys.path.insert(0,H)
 import rig,stage,bpy
 rig.clear(); R=rig.build(); stage.build(R); s=bpy.context.scene; stage.engine(s,64); stage.ui(R,D+'/panel.png'); stage.skin(R,'silver'); stage.place(R,'grey')
@@ -22,13 +22,16 @@ for m in bpy.data.materials:
             for i in('Normal','Roughness'):
                 for l in list(b.inputs[i].links): m.node_tree.links.remove(l)
             for l in list(b.inputs['Emission Strength'].links): m.node_tree.links.remove(l); b.inputs['Emission Strength'].default_value=.6
-bpy.ops.object.select_all(action='DESELECT')
 skip={R['plug'],R['pcb'],*R['plug'].children,*R['pcb'].children}
-def sel(o):
-    if o in skip or o.type=='LIGHT': return
-    o.hide_render=False; o.select_set(True)
-    for c in o.children: sel(c)
-sel(R['root'])
 for k,o in R['keys'].items(): o.name='key_'+k
-bpy.ops.export_scene.gltf(filepath=D+'/grooveterm.glb',use_selection=True,export_apply=True,export_yup=True,export_image_format='AUTO')
+def sel(o,no):
+    if o in skip or o in no or o.type=='LIGHT': return
+    o.hide_render=False; o.select_set(True)
+    for c in o.children: sel(c,no)
+# one file for each machine in front
+for deck,other,pic,out in(('b','d','panel','grooveterm'),('d','b','panel-drums','grooveterm-drums')):
+    bpy.ops.object.select_all(action='DESELECT'); im=R['img']
+    if im.packed_file: im.unpack(method='REMOVE')
+    stage.ui(R,f'{D}/{pic}.png'); sel(R['root'],set(R['decks'][other]))
+    bpy.ops.export_scene.gltf(filepath=f'{D}/{out}.glb',use_selection=True,export_apply=True,export_yup=True,export_image_format='AUTO')
 print('EXPORTED')

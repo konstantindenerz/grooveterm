@@ -1,10 +1,11 @@
 # Hardware model
 
-The panel as a real machine, made for the two films.
+The panel as a real machine, made for the films.
 
 - `grooveterm.blend`: the full scene with light, floor, board and MIDI plug (Blender 5.2)
-- `grooveterm.glb`: only the machine, with simple materials for the web
-- `panel.png`: the picture on the panel, 136x34 cells of 30x62 pixels
+- `grooveterm.glb`: only the machine with Bass 3 in front, with simple materials for the web
+- `grooveterm-drums.glb`: the same with Drum 6 in front
+- `panel.png`, `panel-drums.png`: the picture on the panel, 136x34 cells of 30x62 pixels
 - `film/`: the scripts that built the model and the films. `rig.py` is the model
 
 All parts of the panel share one texture, seen from above: plate, knob tops, keys and LEDs. Replace it
@@ -15,9 +16,9 @@ by 0.075. Ten columns are one unit.
 
 ## The films
 
-`sh film/make.sh` makes both films from nothing: it plays the program, renders and adds light, text and
+`sh film/make.sh` makes films 3 and 4 from nothing: it plays the program, renders and adds light, text and
 sound. That takes hours on the GPU. If it stops, start it again and it goes on where it was. The results
-are in `target/film/site`.
+are in `target/film/site`. Films 1 and 2 show an older panel, their scripts are in commit 5321f4a.
 
 - `perf.mjs`: what is played, as keys on bars. Records picture and sound of the real program
 - `film.py`: cameras, cuts and light, also on bars

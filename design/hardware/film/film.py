@@ -78,7 +78,7 @@ if NAME=='track':
      Shot(16,17,arc(27,30.6,0,80,4,(6.2,-24,40),(5.4,-8,48))),
      *[Shot(q,q+1,orb(62,9,*[(30-.8*u,-20+14*i+12*u+whip(i,3,u),33+2*u) for u in[k/40 for k in range(41)]],t=V(0,1.5,-.55)),'lin',0) for i,q in enumerate((17,18,19))],
      Shot(20,21,orb(62,9,*[(29-.8*u,10-10*u+whip(1,1,u),36+10*u) for u in[k/40 for k in range(41)]],t=V(0,0,-.55)),'lin',0),
-     Shot(21,23,orb(58,8,(41,-46,14),(39,-26,17),(37.5,-8,20),t=V(0,0,2.15))),
+     Shot(21,23,orb(58,8,(42,-40,14),(40,-24,17),(38.5,-8,20),t=V(-2.3,0,2.15))),
      Shot(23,24,[*orb(60,8,(27,-8,40),(26.6,-3,62),t=V(0,-.1,-.4)),end(0)],'ease',0),
      Shot(24,27,[end(0),end(0)],'lin',0)]
 else:
@@ -220,6 +220,14 @@ def dead(fn,cam,b):
         q=wcv(s,cam,M@Vector((rig.X(c+.5),rig.Y(r+.5),.032)))
         if .02<q.x<.98 and .02<q.y<.98 and q.z>0: v.append(px[int(q.y*h),int(q.x*w),:3].max())
     return None if len(v)<4 else float(np.mean(np.array(v)<1.5/255))
+if os.environ.get('ANCHOR'):
+    # where the layers of the exploded view are in the picture, for the labels: left edge of panel, board and case
+    o={}
+    for fr_ in range(int((T0+21*BAR)*FPS),int((T0+23*BAR)*FPS)+1):
+        s.frame_set(fr_); state(fr_); cam=next(x.cam for x in SHOTS if x.b0-1e-6<=(fr_/FPS-T0)/BAR<x.b1-1e-6 or x is SHOTS[-1]); bpy.context.view_layer.update(); M=R['root'].matrix_world
+        zp=next(q.location.z for q in R['root'].children if q.name=='plate'); zb=R['pcb'].location.z
+        o[fr_]=[[round(v,4) for v in(lambda q:(q.x,1-q.y))(wcv(s,cam,M@Vector((-rig.W/2+.1,-1.2,z))))] for z in(zp,zb,-.5)]
+    json.dump(o,open(f'{rig.WORK}/cap/{NAME}-anchor.json','w')); os._exit(0)
 if os.environ.get('CHECK'):
     bad=[]
     for fr_ in frames:

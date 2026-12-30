@@ -39,20 +39,49 @@ const card=(t,left,x,y,al)=>{g.save();g.globalAlpha=cl(left/.5);g.textAlign='lef
   typed('No terminal around? konstantin-denerz.com/grooveterm',.8,24,400,'#8b8d8e',x,y+272);g.restore()}
 const BLACKOUT=d=>{const T=b=>d.start+b*d.bar;return t=>{const e=t-T(12);if(e>1.15)card(e-1.15,d.end-t,0,H/2-150,'center')
   }}
+const prompt=(t,on,type,off)=>{ // black, a cursor, the name is typed
+  if(t>=off)return;g.fillStyle='#000';g.fillRect(0,0,W,H);const s='grooveterm',n=Math.floor(cl((t-type)/.62)*s.length);g.font='400 64px JB';g.textBaseline='middle';g.textAlign='left';g.fillStyle='#8b8d8e';g.fillText('$',180,H/2);g.fillStyle=WHITE;g.fillText(s.slice(0,n),180+64*1.2,H/2)
+  if(t>on?t<off-.1:Math.floor(t*5)%2==0)g.fillRect(180+64*1.2+n*38.4+4,H/2-38,34,72)}
+// the end: panel in the lower third, words in the middle above it
+const cardTop=(t,left)=>{g.save();g.globalAlpha=cl(left/.5);g.textAlign='left';g.textBaseline='alphabetic'
+  const typed=(s,at,px,w,col,Y)=>{const n=Math.floor((t-at)*60);if(n<=0)return;g.font=`${w} ${px}px JB`;g.fillStyle=col;g.fillText(s.slice(0,n),W/2-s.length*px*.3,Y)}
+  typed('grooveterm',0,120,700,WHITE,262);typed('For your terminal, on macOS and Linux',.25,36,400,'#a5a6a4',348);typed('github.com/konstantindenerz/grooveterm',.45,36,700,WHITE,404)
+  typed('No terminal around? konstantin-denerz.com/grooveterm',.8,25,400,'#8b8d8e',486);g.restore()}
+// one layer of the machine: a line from its edge to two lines of text
+const layer=(p,y,a,b,t,left)=>{const X=96,s=27,w=Math.max(a.length,b.length)*s*.6;g.save();g.globalAlpha=1
+  const o=out(t/.25)*out(left/.14),x1=p[0]*W,y1=p[1]*H,x0=X+w+s*1.6;g.strokeStyle=RED;g.lineWidth=3;g.beginPath();g.moveTo(x0,y);g.lineTo(x0+(x1-x0)*o,y+(y1-y)*o);g.stroke();if(o>.98){g.fillStyle=RED;g.beginPath();g.arc(x1,y1,7,0,7);g.fill()}
+  g.restore();label(X,y-s*1.62,[[1,a]],t,left,s);label(X,y,[[0,b]],t-.08,left,s)}
+const TRACK=d=>{const T=b=>d.start+b*d.bar,L=[
+ [1.25,2.97,[[0,'Acid bassline and drum machine for your terminal']]],
+ [3,3.97,[[1,'↑ ↓'],[0,'turn a knob']]],
+ [4,4.97,[[1,'[ ]'],[0,'and a second one at the same time']]],
+ [5,5.97,[[1,'i'],[0,'write mode: turn a knob while it runs']]],
+ [6,6.97,[[0,'the steps remember it']]],
+ [7.05,7.97,[[1,'0'],[0,'Drum 6: 8 voices, no samples']]],
+ [8,9.97,[[1,'e'],[0,'a hit every 4, 2 or 1 steps']]],
+ [12,12.97,[[1,'F1'],[0,'mutes the bass drum']]],
+ [15,15.97,[[0,'distortion after the filter']]],
+ [16,16.97,[[0,'8 patterns per machine']]],
+ [17,19.95,[[1,'T'],[0,'4 cases, 4 looks']]]]
+ const Y=[380,610,840],WORDS=[['terminal UI','drawn with Ratatui'],['sound engine in Rust','no samples'],['runs in your terminal','or browser, as WebAssembly']]
+ return (t,n)=>{for(const[a,b,p]of L)if(t>=T(a)&&t<T(b))label(96,H-150,p,t-T(a),T(b)-t)
+  const q=d.anchor?.[n];if(q)WORDS.forEach(([a,b],i)=>{const at=T(21.25+.25*i);if(t>=at&&t<T(22.65))layer(q[i],Y[i],a,b,t-at,T(22.65)-t)})
+  prompt(t,.3,.42,1.42);if(t>T(24.75))cardTop(t-T(24.75),d.end-t)}}
+const DARK=d=>{const T=b=>d.start+b*d.bar;return t=>{prompt(t,.3,.42,1.42);if(t>T(12.75))cardTop(t-T(12.75),d.end-t)}}
 window.post={async frame(name,n,d,url){const t=n/d.fps;let im=null
   g.globalCompositeOperation='source-over';g.globalAlpha=1;g.filter='none';g.fillStyle='#000';g.fillRect(0,0,W,H)
-  if(!(name=='studio'&&t<1.4)&&!(name=='blackout'&&n>=805)){im=await createImageBitmap(await(await fetch(`/out/${name}/${String(n).padStart(4,'0')}.png`)).blob())
-   g.filter=name=='studio'?'contrast(1.10) saturate(1.10) brightness(1.03)':'contrast(1.06) saturate(1.08) brightness(1.08)';g.drawImage(im,0,0);g.filter='none'
+  const bright=name=='studio'||name=='track';if(!(name!='blackout'&&t<1.4)&&!(name=='blackout'&&n>=805)){im=await createImageBitmap(await(await fetch(`/out/${name}/${String(n).padStart(4,'0')}.png`)).blob())
+   g.filter=bright?'contrast(1.10) saturate(1.10) brightness(1.03)':'contrast(1.06) saturate(1.08) brightness(1.08)';g.drawImage(im,0,0);g.filter='none'
    // light spills over: a tight halo and a wide one, from the red channel of what is bright
    g1.globalCompositeOperation='source-over';g1.filter='brightness(.92) contrast(2.6)';g1.drawImage(im,0,0,W/4,H/4);g1.filter='none'
-   g1.globalCompositeOperation='multiply';g1.fillStyle=name=='studio'?'#ff1418':'#ff2a2c';g1.fillRect(0,0,W/4,H/4)
-   if(name=='studio'){ /* only lamps, not the white set: take away what is also green */
+   g1.globalCompositeOperation='multiply';g1.fillStyle=bright?'#ff1418':'#ff2a2c';g1.fillRect(0,0,W/4,H/4)
+   if(bright){ /* only lamps, not the white set: take away what is also green */
      g2.filter='none';const q=g1.getImageData(0,0,W/4,H/4),o=mk(W/4,H/4);o[1].drawImage(im,0,0,W/4,H/4);const s=o[1].getImageData(0,0,W/4,H/4).data,D=q.data;for(let i=0;i<D.length;i+=4){const v=Math.max(0,Math.min(1,(s[i]-s[i+1]*1.5-70)/110));D[i]=255*v;D[i+1]=16*v;D[i+2]=22*v}g1.putImageData(q,0,0)}
    g2.globalCompositeOperation='source-over';g2.drawImage(b1,0,0,W/12,H/12)
-   g.globalCompositeOperation='screen';g.imageSmoothingQuality='high';g.globalAlpha=name=='studio'?.30:.34;g.filter='blur(9px)';g.drawImage(b1,0,0,W,H);g.globalAlpha=name=='studio'?.22:.36;g.filter='blur(46px)';g.drawImage(b2,0,0,W,H);g.filter='none';im.close()
+   g.globalCompositeOperation='screen';g.imageSmoothingQuality='high';g.globalAlpha=bright?.30:.34;g.filter='blur(9px)';g.drawImage(b1,0,0,W,H);g.globalAlpha=bright?.22:.36;g.filter='blur(46px)';g.drawImage(b2,0,0,W,H);g.filter='none';im.close()
    g.globalCompositeOperation='source-over';g.globalAlpha=1
    const v=g.createRadialGradient(W/2,H/2,H*.5,W/2,H/2,H*1.08);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.34)');g.fillStyle=v;g.fillRect(0,0,W,H)
    }
-  g.textAlign='left';(name=='studio'?STUDIO:BLACKOUT)(d)(t)
+  g.textAlign='left';({studio:STUDIO,blackout:BLACKOUT,track:TRACK,dark:DARK})[name](d)(t,n)
   const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.98));await fetch(url,{method:'POST',body:b})}}
 </script>

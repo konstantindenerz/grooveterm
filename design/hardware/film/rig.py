@@ -297,7 +297,7 @@ def build(font_dir=WEB+'/fonts'):
             px=x-w/2+w*(i+.5)/pins
             for sy in(-1,1): slab(w/pins*.45,.16,.03,px,y+sy*(d/2+.05),.07,M_steel,0)
         o=text(label,min(.42,w/len(label)*1.35),(x,y,.223),(0,0,0),M_sil,.001); o.parent=pcb
-    chip(3.2,1.5,-3.3,.9,'BASS 3',18); chip(3.2,1.5,3.2,.9,'DRUM 6',18); chip(1.7,.9,0,-1.6,'MIDI',9); chip(1.4,.8,-4.9,-1.7,'WAV',8); chip(2.0,.9,4.0,-1.7,'RUST',10)
+    chip(3.2,1.5,-3.3,.9,'BASS 3',18); chip(3.2,1.5,3.2,.9,'DRUM 6',18); chip(1.7,.9,0,-1.6,'WASM',9); chip(1.4,.8,-4.9,-1.7,'WAV',8); chip(2.0,.9,4.0,-1.7,'RUST',10)
     trace=bmesh.new()
     def tr(x0,y0,x1,y1,w=.022):
         d=Vector((x1-x0,y1-y0,0)); nn=Vector((-d.y,d.x,0)).normalized()*w/2
