@@ -90,6 +90,9 @@ impl App {
         _ = writeln!(out, "machine\t{}", self.machine.name());
         _ = writeln!(out, "section\t{}", self.section().digit());
         _ = writeln!(out, "context\t{:?}", self.context());
+        let step = |m: usize| self.playback.step[m].map_or(String::new(), |s| s.to_string());
+        _ = writeln!(out, "step\t{}", step(0));
+        _ = writeln!(out, "drum_step\t{}", step(1));
         _ = writeln!(out, "bass\t{:?}", song.bass[bass.pattern]);
         _ = writeln!(out, "drums\t{:?}", song.drums[drums.pattern]);
         _ = writeln!(out, "locks\t{:?}", song.locks[bass.pattern]);

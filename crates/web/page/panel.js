@@ -1,38 +1,15 @@
-/* Runs the machines on the canvas and fills its parent with them. Both pages use this. */
+/* Runs the machines on the canvas and fills its parent with them. Needs sound.js */
 const Panel = ({ canvas, remember = false, onframe = () => {} }) => {
 const g = canvas.getContext('2d'), room = canvas.parentElement
-const BLOCK = 2048, AHEAD = .12
+const sound = Sound(), { wake, feed, heard } = sound
 const NAMED = { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 3, ArrowDown: 4, Enter: 9, Backspace: 10, Tab: 11, Escape: 13 }
 const BRAILLE = [[1, 8], [2, 16], [4, 32], [64, 128]]
-let wasm, cols = 80, rows = 24, cw = 9, ch = 18, font = 15, audio, next = 0, first = 0, sent = 0, shown = []
+let wasm, cols = 80, rows = 24, cw = 9, ch = 18, font = 15, shown = []
 
 const code = e => {
   if (/^F[1-8]$/.test(e.key)) return 13 + +e.key[1]
   const c = NAMED[e.key] ?? (e.key.length == 1 ? e.key.codePointAt(0) : 0)
   return e.shiftKey && c >= 1 && c <= 4 ? c + 4 : e.shiftKey && c == 11 ? 12 : c
-}
-
-/* Sound: blocks of samples are queued a little ahead of the clock */
-const wake = () => { audio.resume() }
-const heard = () => Math.max(0, (audio.currentTime - first) * audio.sampleRate)
-const feed = () => {
-  if (audio.state != 'running') return
-  if (next < audio.currentTime) {
-    // Late or just started: the count of heard samples starts from here
-    next = audio.currentTime + .02
-    first = next - sent / audio.sampleRate
-  }
-  while (next < audio.currentTime + AHEAD) {
-    const block = audio.createBuffer(1, BLOCK, audio.sampleRate), source = audio.createBufferSource()
-    // The call can move the memory, so the view comes after it
-    const at = wasm.render(BLOCK)
-    block.copyToChannel(new Float32Array(wasm.memory.buffer, at, BLOCK), 0)
-    source.buffer = block
-    source.connect(audio.destination)
-    source.start(next)
-    next += block.duration
-    sent += BLOCK
-  }
 }
 
 /* Screen: only cells that changed are painted */
@@ -163,17 +140,11 @@ const bind = () => {
 }
 
 const begin = async () => {
-  const bytes = Uint8Array.from(atob(MODULE), c => c.charCodeAt(0))
-  wasm = (await WebAssembly.instantiate(bytes, {})).instance.exports
-  // Otherwise the silent switch of an iPhone mutes the page
-  if (navigator.audioSession) navigator.audioSession.type = 'playback'
-  audio = new AudioContext({ latencyHint: 'interactive' })
-  wasm.start(audio.sampleRate, Date.now() >>> 0 || 1)
+  wasm = await sound.begin()
   if (remember) load()
   fit()
   bind()
   document.fonts?.ready.then(() => { shown = [] })
-  setInterval(feed, 20)
   let last = 0
   const loop = now => {
     if (now - last > 30) { last = now; frame() }
@@ -181,17 +152,11 @@ const begin = async () => {
   }
   requestAnimationFrame(loop)
 }
-/* Names, keys, areas and state, as lines of fields. See guide.rs */
-const tell = what => {
-  const length = wasm.tell(what), at = wasm.saved()
-  const text = new TextDecoder().decode(new Uint8Array(wasm.memory.buffer, at, length))
-  return text.split('\n').filter(Boolean).map(l => l.split('\t'))
-}
 return {
   ready: begin(),
   press: key => { press(typeof key == 'string' ? key.codePointAt(0) : key); canvas.focus({ preventScroll: true }) },
   running: () => wasm.is_running(),
-  tell,
+  tell: sound.tell,
   cell: () => ({ width: cw, height: ch }),
 }
 }
