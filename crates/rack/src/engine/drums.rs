@@ -13,6 +13,10 @@ use std::f64::consts::{PI, TAU};
 const METAL_HZ: [f64; 6] = [245.0, 306.0, 365.0, 415.0, 437.0, 619.0];
 const METAL_BANDS_HZ: [f64; 2] = [3450.0, 7120.0];
 const METAL_BAND_Q: f64 = 6.0;
+/// Seconds until the closed hat has cut the open one to a third
+const CHOKE: f64 = 0.0083;
+/// Noise is as loud in the audible range at any sample rate if it is right at this one
+const NOISE_RATE: f64 = 48000.0;
 
 #[derive(Clone, Copy)]
 struct Hit {
@@ -54,6 +58,7 @@ pub struct Drums {
     shaper: Shaper,
     tone: f64,
     noise: Noise,
+    noise_gain: f64,
 }
 
 #[derive(Default)]
@@ -192,6 +197,7 @@ impl Drums {
             shaper: Shaper::new(),
             tone: 0.0,
             noise: Noise::new(0x606),
+            noise_gain: (rate / NOISE_RATE).sqrt(),
         }
     }
 
@@ -231,7 +237,7 @@ impl Drums {
 
     pub fn tick(&mut self) -> f64 {
         self.mix.approach(&self.mix_target, self.smooth);
-        let noise = self.noise.next();
+        let noise = self.noise.next() * self.noise_gain;
         let mut y = self.kick() + self.snare(noise) + self.toms() + self.clap(noise) + self.metals();
         for h in &mut self.hits {
             h.t += 1.0 / self.rate;
@@ -309,7 +315,7 @@ impl Drums {
         let [low, high] = self.metal_bands.each_mut().map(|band| band.band(metal));
 
         if ch.t < oh.t {
-            self.choke *= 0.9975;
+            self.choke *= fall(1.0 / self.rate, CHOKE);
         }
         let length = self.c.hat_length;
         let open = oh.gain * fall(oh.t, 0.14 * length) * self.choke;
@@ -328,6 +334,7 @@ mod tests {
     use crate::engine::tests::{level, rms};
 
     const RATE: f64 = 48000.0;
+    const RATES: [f64; 3] = [44100.0, 48000.0, 96000.0];
 
     fn kit(rate: f64) -> Drums {
         let mut drums = Drums::new(rate);
@@ -398,6 +405,30 @@ mod tests {
         for (before, after) in [(0, 1), (1, 0)] {
             let switched = largest_step(before, after);
             assert!(switched < 1.5 * steady, "{switched} instead of {steady}");
+        }
+    }
+
+    #[test]
+    fn noise_is_as_loud_at_any_sample_rate() {
+        for voice in [SD, CP] {
+            let loud = RATES.map(|rate| {
+                let sound = strike_at(rate, &[voice], 0.3);
+                let bins = (1000..8000).step_by(5).map(|hz| level(&sound, hz as f64, rate).powi(2));
+                10.0 * bins.sum::<f64>().log10()
+            });
+            assert!(loud.iter().all(|l| (l - loud[1]).abs() < 0.7), "voice {voice}: {loud:?} dB");
+        }
+    }
+
+    #[test]
+    fn the_open_hat_is_cut_as_fast_at_any_sample_rate() {
+        for rate in RATES {
+            let mut drums = kit(rate);
+            drums.hit(OH, false);
+            drums.tick();
+            drums.hit(CH, false);
+            (0..(CHOKE * rate) as usize).for_each(|_| _ = drums.tick());
+            assert!((drums.choke - (-1f64).exp()).abs() < 0.01, "{rate} Hz: {}", drums.choke);
         }
     }
 
