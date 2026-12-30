@@ -1,0 +1,38 @@
+<!DOCTYPE html><meta charset=utf-8><style>
+@font-face{font-family:JB;src:url(/web/fonts/JetBrainsMono-Regular.woff);font-weight:400}
+@font-face{font-family:JB;src:url(/web/fonts/JetBrainsMono-Bold.woff);font-weight:700}</style>
+<body style="font-family:JB">a<b>b</b><canvas id=c></canvas><script src="/web/module.js"></script><script>
+const RATE=48000
+const c=document.getElementById('c'),g=c.getContext('2d',{willReadFrequently:true})
+let wasm,cols,rows,cw,ch,shown=[],rendered=0,pcm=[]
+const BRAILLE=[[1,8],[2,16],[4,32],[64,128]]
+const css=c=>'#'+(c&0xffffff).toString(16).padStart(6,'0')
+const sextant=c=>{if(c==0x258c)return 21;if(c==0x2590)return 42;if(c==0x2588)return 63;const n=c-0x1fb00+1;return n<1||n>60?0:n+(n>20)+(n>40)}
+const paint=(x,y,c,fg,bg)=>{const a=x*cw,b=y*ch,w=cw,h=ch,mask=sextant(c)
+ g.fillStyle=css(bg);g.fillRect(a,b,w,h);if(c==32)return;g.fillStyle=css(fg)
+ if(mask){const mid=w>>1,cut=[0,Math.round(h/3),Math.round(h*2/3),h];for(let k=0;k<6;k++)if(mask>>k&1){const r=k>>1;g.fillRect(a+(k&1?mid:0),b+cut[r],k&1?w-mid:mid,cut[r+1]-cut[r])}}
+ else if(c>=0x2800&&c<=0x28ff){const r=Math.min(w/4,h/8)*.86;g.beginPath();BRAILLE.forEach((bits,j)=>bits.forEach((bit,i)=>{if(!(c-0x2800&bit))return;const px=a+w*(.25+i*.5),py=b+h*(.125+j*.25);g.moveTo(px+r,py);g.arc(px,py,r,0,7)}));g.fill()}
+ else if(c==0x2580)g.fillRect(a,b,w,h>>1)
+ else if(c==0x2500||c==0x2501||c==0x2578){const l=Math.round((c==0x2500?1.4:3)*cw/9);g.fillRect(a,b+(h-l>>1),c==0x2578?w/2:w,l)}
+ else if(c==0x258f)g.fillRect(a,b,Math.max(1,w/8),h)
+ else if(c==0x25cf){g.beginPath();g.arc(a+w/2,b+h/2,w*.44,0,7);g.fill()}
+ else{g.font=(fg>>24?'700 ':'400 ')+cw/.6+'px JB';g.textAlign='center';g.textBaseline='middle';g.fillText(String.fromCodePoint(c),a+w/2,b+h/2+cw/18)}}
+const tell=what=>{const n=wasm.tell(what),at=wasm.saved();return new TextDecoder().decode(new Uint8Array(wasm.memory.buffer,at,n)).split('\n').filter(Boolean).map(l=>l.split('\t'))}
+const NAMED={Left:1,Right:2,Up:3,Down:4,SLeft:5,SRight:6,SUp:7,SDown:8,Enter:9,Back:10,Tab:11,BTab:12,Esc:13,F1:14,F2:15,F3:16,F4:17,F5:18,F6:19,F7:20,F8:21}
+window.film={
+ async init(o){cols=o.cols;rows=o.rows;cw=o.cw;ch=o.ch;c.width=cols*cw;c.height=rows*ch;shown=[];rendered=0;pcm=[]
+  await document.fonts.load('700 20px JB');await document.fonts.load('400 20px JB')
+  wasm=(await WebAssembly.instantiate(Uint8Array.from(atob(MODULE),c=>c.charCodeAt(0)),{})).instance.exports
+  wasm.start(RATE,o.seed||7)
+  const t=new TextEncoder().encode(o.session),at=wasm.text(t.length);new Uint8Array(wasm.memory.buffer,at,t.length).set(t);return !!wasm.restore()},
+ key:k=>wasm.key(NAMED[k]??k.codePointAt(0)),
+ load:s=>{const t=new TextEncoder().encode(s),at=wasm.text(t.length);new Uint8Array(wasm.memory.buffer,at,t.length).set(t);return !!wasm.restore()},
+ to(sec){const want=Math.round(sec*RATE);while(rendered<want){const n=Math.min(1024,want-rendered);const at=wasm.render(n);pcm.push(new Float32Array(wasm.memory.buffer,at,n).slice());rendered+=n}},
+ draw(sec,pic){const at=wasm.draw(cols,rows,sec*1000,rendered),L=cols*rows*3,cells=new Uint32Array(wasm.memory.buffer,at,L).slice()
+  if(pic)for(let i=0;i<L;i+=3){const[a,f,b]=[cells[i],cells[i+1],cells[i+2]];if(shown[i]==a&&shown[i+1]==f&&shown[i+2]==b)continue;paint(i/3%cols,i/3/cols|0,a,f,b);shown[i]=a;shown[i+1]=f;shown[i+2]=b}
+  const leds=[];for(let i=0;i<L;i+=3)if(cells[i]==0x25cf)leds.push([i/3%cols,i/3/cols|0,cells[i+1]&0xffffff])
+  return leds},
+ async post(url,type='image/png',q){const b=await new Promise(r=>c.toBlob(r,type,q));await fetch(url,{method:'POST',body:b})},
+ async sound(url){let n=0;for(const p of pcm)n+=p.length;const a=new Float32Array(n);n=0;for(const p of pcm){a.set(p,n);n+=p.length}await fetch(url,{method:'POST',body:a.buffer})},
+ tell}
+</script>

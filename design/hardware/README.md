@@ -1,0 +1,34 @@
+# Hardware model
+
+The panel as a real machine, made for the two films.
+
+- `grooveterm.blend`: the full scene with light, floor, board and MIDI plug (Blender 5.2)
+- `grooveterm.glb`: only the machine, with simple materials for the web
+- `panel.png`: the picture on the panel, 136x34 cells of 30x62 pixels
+- `film/`: the scripts that built the model and the films. `rig.py` is the model
+
+All parts of the panel share one texture, seen from above: plate, knob tops, keys and LEDs. Replace it
+with the live canvas of the web page at 136x34 cells and the whole machine shows the running program.
+
+Turn a knob with the `body` under its `knob<control>` object, press a key by moving `key_<name>` down
+by 0.075. Ten columns are one unit.
+
+## The films
+
+`sh film/make.sh` makes both films from nothing: it plays the program, renders and adds light, text and
+sound. That takes hours on the GPU. If it stops, start it again and it goes on where it was. The results
+are in `target/film/site`.
+
+- `perf.mjs`: what is played, as keys on bars. Records picture and sound of the real program
+- `film.py`: cameras, cuts and light, also on bars
+- `stage.py`: lamps, floor and the colours of the cases
+- `post.html`: glow, grading and the words on the picture
+- `shots.mjs`: the screenplay, in German
+- `preview.sh`: small stills at chosen bars, to check a change within seconds
+- `export.py`: writes the two model files
+
+Needs Blender 5.2, Chrome, Node and ffmpeg on a Mac (Metal and the AAC encoder). `CHROME` sets another
+browser, `WORK` another folder for the results.
+
+Long runs of Blender sometimes drew the LEDs black. So `run.sh` starts a fresh one every 80 frames, and
+`film.py` checks the LEDs in every frame and throws bad ones away.
