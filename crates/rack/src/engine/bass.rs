@@ -198,7 +198,7 @@ impl Bass {
             mufflers: [
                 Muffler::new(2.5, 1.6, 5000.0, rate),
                 Muffler::new(6.0, 2.2, 2200.0, rate),
-                Muffler::new(9.0, 1.35, 5200.0, rate).pedal(),
+                Muffler::new(45.0, 1.7, 5200.0, rate).pedal(),
             ],
             last: 0.0,
             tail: 0.0,
@@ -359,6 +359,8 @@ struct Muffler {
     speed: f64,
     /// Only a pedal has it: keeps the bottom out of the clipping, so the whistle gets the dirt
     thin: Option<HighPass>,
+    /// The capacitor at its output takes away the rumble that clipping one side leaves
+    out: HighPass,
     rate: f64,
 }
 
@@ -366,7 +368,7 @@ impl Muffler {
     /// Clips one side earlier than the other
     const BIAS: f64 = 0.35;
     /// Clean bottom end that goes past the clipping
-    const BOTTOM: f64 = 0.6;
+    const BOTTOM: f64 = 0.12;
 
     fn new(gain: f64, level: f64, hz: f64, rate: f64) -> Self {
         let speed = one_pole(40.0, rate);
@@ -379,6 +381,7 @@ impl Muffler {
             mix: 0.0,
             speed,
             thin: None,
+            out: HighPass::new(110.0, rate),
             rate,
         }
     }
@@ -397,7 +400,10 @@ impl Muffler {
         let (clipped, bottom) = match &mut self.thin {
             Some(thin) => {
                 let high = thin.run(x);
-                ((high * self.gain + Self::BIAS).tanh() - Self::BIAS.tanh(), (x - high) * Self::BOTTOM)
+                (
+                    self.out.run((high * self.gain + Self::BIAS).tanh() - Self::BIAS.tanh()),
+                    (x - high) * Self::BOTTOM,
+                )
             }
             None => ((x * self.gain).tanh(), 0.0),
         };

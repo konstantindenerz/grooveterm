@@ -12,7 +12,7 @@ sit after it, but clip softly and take the top off.
 ## Decision
 
 - MUFFLER gets a third position: bass cut at 500 Hz, hard clipping that is not symmetrical, a low pass at
-  5.2 kHz, and some clean bottom end past the clipping.
+  5.2 kHz, a high pass at the output against rumble, and a little clean bottom end past the clipping.
 - It is off at the start, so nothing that exists sounds different.
 - The tutorial track uses it, in E flat minor at 136 BPM. The notes are our own.
 
@@ -24,4 +24,5 @@ sit after it, but clip softly and take the top off.
 
 ## Consequences
 
-- The type and settings of the original pedal are not known. This is a guess at the kind of sound.
+- The type and settings of the original pedal are not known. Gain and bass were set by
+  measuring the breakdown of the record, where the basslines play alone.
