@@ -36,3 +36,4 @@ that day. Alternatives without a result were weighed on paper or added while wri
 29. [Save while it runs, never replace what others wrote](0029-saving-while-it-runs.md)
 30. [The browser version is on GitHub Pages](0030-page-on-github-pages.md)
 31. [Names of their own for the machines](0031-names-of-their-own.md)
+32. [A fuzz pedal as the last position of MUFFLER](0032-a-pedal-after-the-filter.md)

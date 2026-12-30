@@ -5,20 +5,24 @@ const html = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;'
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const page = COPY.page
 
-/* ---- The track. Notes in semitones above C */
+/* ---- The track. Notes in semitones above its root */
 const line = text => text.split(' ').map(w => ({
   note: w == '-' ? null : parseInt(w) + (w.includes('^') ? 12 : 0), accent: w.includes('a'), slide: w.includes('s') }))
 /* The finished track of the first page: how it builds up, bar by bar */
-const FINAL = '0 0^ 0 0a 3s 0 0^a 0 0 10s 0^ 0a 0 3 0^s 0a'
-const ENTER = { Kick: 4, Hats: 8, Clap: 12, Snare: 12 }, BARS = 32
+const FINAL = '0a 0 0^ 0 3s 0 0^a 0 0 0^s 0a 3 0 0^a 0s 0^'
+const ENTER = { Kick: 4, Hats: 8, Clap: 16, Snare: 16 }, BARS = 40
 const HELD = '0 ~ ~ ~ ~ ~ - - 0 ~ ~ ~ ~ ~ - -'
-const LINE = line('0 0^ 0 0 3 0 0^ 0 0 10 0^ 0 0 3 0^ 0')
+const LINE = line('0 0 0^ 0 3 0 0^ 0 0 0^ 0 3 0 0^ 0 0^')
+// Everything sounds in E flat minor
+const ROOT = 3, raised = notes => notes.replace(/\d+/g, n => +n + ROOT)
 const DRUMS = {
   Kick: { BD: 'x...x...x...x...' }, Hats: { CH: 'xx.xxx.xxx.xxx.x', OH: '..x...x...x...x.' },
   Clap: { CP: '....x.......x...' }, Snare: { SD: '.......x.x.....x' } }
 const ROWS = [['Kick', 'BD'], ['Snare', 'SD'], ['Clap', 'CP'], ['Hats', 'OH'], ['Hats', 'CH']]
 const BASE = { tempo: 136, shuffle: 0, tune: 0, waveform: 0, cutoff: 99, reso: 0, envelope: 0, decay: 90, accent: 80, soft_attack: 0,
-  normal_decay: 50, accent_decay: 42, tracking: 0, drive: 50, slide: 10, volume: 70, bd_tune: 36, bd_decay: 24, hi_hat: 52, snare: 56 }
+  normal_decay: 50, accent_decay: 42, tracking: 0, drive: 50, slide: 10, volume: 70, bd_tune: 36, bd_decay: 24, hi_hat: 52, snare: 56,
+  muffler: 0, distortion: 1, dist_drive: 22, dist_tone: 72, dist_level: 58 }
+const PEDAL = 3
 const mine = { steps: LINE.map(s => ({ ...s })), drums: {}, waveform: 0 }
 
 /* What each chapter starts from, shows, and waits for */
@@ -32,10 +36,10 @@ const CHAPTERS = {
   envelope: { view: 'tones', knobs: ['envelope', 'normal_decay'], set: { cutoff: 24, reso: 92 }, filter: true,
     done: s => knobs.envelope > 45 && Math.abs(knobs.normal_decay - start.normal_decay) > 14 },
   pattern: { view: 'steps', knobs: [], set: { cutoff: 24, reso: 93, envelope: 72, normal_decay: 46 }, done: s => s.accents && s.slides },
-  drive: { view: 'wave', knobs: ['drive'], set: { cutoff: 34, reso: 88, envelope: 62, normal_decay: 50 }, done: () => knobs.drive > 72 },
-  drums: { view: 'drums', knobs: [], drums: true, set: { cutoff: 24, reso: 93, envelope: 70, normal_decay: 46, drive: 58 },
+  drive: { view: 'wave', knobs: ['drive'], set: { cutoff: 34, reso: 88, envelope: 62, normal_decay: 50 }, done: () => knobs.drive > 72 && knobs.muffler == PEDAL },
+  drums: { view: 'drums', knobs: [], drums: true, set: { cutoff: 24, reso: 93, envelope: 66, normal_decay: 46, drive: 58, muffler: PEDAL },
     done: () => Object.keys(DRUMS).every(d => mine.drums[d]) },
-  ride: { view: 'tones', knobs: ['cutoff', 'reso'], drums: true, set: { cutoff: 16, reso: 94, envelope: 70, normal_decay: 48, drive: 58 }, filter: true, drops: true,
+  ride: { view: 'tones', knobs: ['cutoff', 'reso'], drums: true, set: { cutoff: 16, reso: 86, envelope: 66, normal_decay: 48, drive: 58, muffler: PEDAL }, filter: true, drops: true,
     done: s => (s.top ||= knobs.cutoff > 62) && knobs.cutoff < 34 },
 }
 const order = COPY.chapters.map(c => c.id), kept = {}, been = new Set()
@@ -52,17 +56,18 @@ const write = (values, notes, rows) => `curves = 2
 ${Object.entries(even(values)).map(([n, v]) => `${n} = ${v}`).join('\n')}
 [bassline]
 pattern = 1
-patterns = ["${notes}"]
+patterns = ["${raised(notes)}"]
 [drums]
 pattern = 1
 patterns = [{${rows.map(([n, r]) => `${n} = "${r}"`).join(', ')}}]
 `
 const rowsOf = names => names.flatMap(d => Object.entries(DRUMS[d]))
 const demo = bar => {
-  const b = bar % BARS, up = b < 16 ? b / 16 : b < 24 ? 1 - (b - 16) / 8 * .7 : .3 + (b - 24) / 8 * .7
+  // Opens for a long time, falls back while the kick is away, and comes back wide open
+  const b = bar % BARS, up = b < 24 ? b / 24 * .8 : b < 28 ? .8 - (b - 24) / 4 * .5 : .75 + (b - 28) / 12 * .25
   // Without the kick just before the end, so its return is felt
-  const drums = Object.keys(DRUMS).filter(d => b >= ENTER[d] && !(d == 'Kick' && b >= 22 && b < 24))
-  return write({ ...BASE, ...CHAPTERS.ride.set, cutoff: Math.round(8 + 48 * up), drive: Math.round(52 + 14 * up) }, FINAL, rowsOf(drums))
+  const drums = Object.keys(DRUMS).filter(d => b >= ENTER[d] && !(d == 'Kick' && b >= 24 && b < 28))
+  return write({ ...BASE, ...CHAPTERS.ride.set, reso: 88, volume: 82, drum_volume: 62, cutoff: Math.round(4 + 44 * up), drive: Math.round(52 + 14 * up) }, FINAL, rowsOf(drums))
 }
 const session = () => {
   const c = chapter(), k = before ? { ...knobs, ...start.knobs } : knobs
@@ -101,6 +106,7 @@ const refresh = () => {
   $('compare').hidden = !touched
   $('compare').textContent = before ? page.mine : page.start_sound
   $('compare').setAttribute('aria-pressed', before)
+  $('pedal')?.setAttribute('aria-pressed', (before ? start.knobs : knobs).muffler == PEDAL)
   for (const b of document.querySelectorAll('[data-wave]')) b.setAttribute('aria-pressed', b.dataset.wave == (before ? start.waveform : mine.waveform))
   for (const b of document.querySelectorAll('[data-drum]')) b.setAttribute('aria-pressed', !!mine.drums[b.dataset.drum] && !before)
   for (const b of document.querySelectorAll('[data-mark]')) b.setAttribute('aria-pressed', !before && mine.steps[b.dataset.i][b.dataset.mark])
@@ -110,6 +116,7 @@ const edit = change => { before = false; touched = true; change(); dirty = true;
 const controls = c => ({
   note: `<div class="pair" role="group" aria-label="Wave"><button data-wave="0">Saw</button><button data-wave="1">Square</button></div>`,
   drums: `<div class="pair" role="group" aria-label="Drums">${Object.keys(DRUMS).map(d => `<button data-drum="${d}">${d}</button>`).join('')}</div>`,
+  drive: `<div class="pair"><button id="pedal">Pedal</button></div>`,
   pattern: `<div class="steps">${[['accent', 'Accent'], ['slide', 'Slide']].map(([m, t]) => `<p>${t}</p>${mine.steps.map((_, i) =>
     `<button data-mark="${m}" data-i="${i}" aria-label="${t} on step ${i + 1}"></button>`).join('')}`).join('')}</div>`,
   ride: `<div class="pair" role="group" aria-label="Drums">${Object.keys(DRUMS).map(d => `<button data-drum="${d}">${d}</button>`).join('')}</div><div class="bars" id="bars" aria-hidden="true">${'<i></i>'.repeat(8)}</div>`,
@@ -164,6 +171,7 @@ document.addEventListener('click', e => {
   if (b.id == 'listen') return listen()
   if (d.go) show(+d.go)
   else if (b.id == 'compare') { before = !before; dirty = true; refresh() }
+  else if (b.id == 'pedal') edit(() => { knobs.muffler = knobs.muffler == PEDAL ? 0 : PEDAL })
   else if (d.wave) edit(() => { mine.waveform = +d.wave })
   else if (d.drum) edit(() => { mine.drums[d.drum] = !mine.drums[d.drum] })
   else if (d.mark) edit(() => { const s = mine.steps[d.i]; s[d.mark] = !s[d.mark]; if (s[d.mark]) seen[d.mark + 's'] = true })

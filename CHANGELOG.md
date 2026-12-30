@@ -8,6 +8,7 @@ Sound:
   and old sessions are converted when they load. Files written by hand need `curves = 2` at the top
 - The lower third of DRIVE can be heard, and high DRIVE sounds cleaner
 - MUFFLER, DRIVE locks and quick notes no longer click
+- MUFFLER has a third position, a fuzz pedal after the filter
 - Drums are tuned and timed like recordings of a TR-606 and an RD-6: lower snare and high tom, shorter
   drums, brighter cymbal and hats, longer open hat. Turn BD DECAY up to 42 for the old long kick
 - A closed hat on the same step now cuts the open one short

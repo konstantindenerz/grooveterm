@@ -2,7 +2,7 @@ const COPY = {
  "page": {
   "title": "Build an acid track",
   "intro": "Make an acid techno track in about ten minutes, and hear what each knob does along the way.",
-  "inspiration": "The idea comes from the blood rave in Blade (1998) and the track that plays there, the Pump Panel's remix of New Order's \"Confusion\". We go for that kind of sound and build-up, but the notes are our own.",
+  "inspiration": "The idea comes from the blood rave in Blade (1998) and the track that plays there, the Pump Panel's remix of New Order's \"Confusion\". We go for its key, its speed, its dirt and its long build-up, but the notes are our own.",
   "start": "Start",
   "sound_hint": "Sound comes on when you press Start. Turn your volume down a little first.",
   "speaker_hint": "Use headphones or real speakers if you can. Laptop speakers hardly play any bass.",
@@ -140,10 +140,10 @@ const COPY = {
   {
    "id": "drive",
    "title": "Push it too hard",
-   "lead": "DRIVE sends the note into the filter louder than it can take. The wave gets squashed, and the sound turns thick and rough.",
-   "task": "Turn DRIVE up slowly until it growls.",
+   "lead": "There are two ways to get dirt. DRIVE pushes the note too hard into the filter, and the pedal tears up what comes out of it, whistle and all.",
+   "task": "Turn DRIVE up slowly until it growls, then switch the pedal on.",
    "done": "That's the dirt.",
-   "look": "The fine ripples are the whistle. DRIVE squashes them until only hard edges are left.",
+   "look": "The fine ripples are the whistle. DRIVE squashes them, and the pedal turns them into hard edges.",
    "more": [
     {
      "q": "What happens to the wave?",
@@ -155,11 +155,11 @@ const COPY = {
     },
     {
      "q": "Is that how the Blade track got its dirt?",
-     "a": "No. The producers were Tim Taylor and Dan Zamani, and Taylor told Red Bull Music Academy they used an old guitar pedal they'd found in the studio. They still don't know what it was. DRIVE is a different route to a dirty sound."
+     "a": "Partly. The producers were Tim Taylor and Dan Zamani, and Taylor told Red Bull Music Academy they used an old guitar pedal they'd found in the studio. They still don't know what it was, so our pedal is a guess at the kind of sound."
     },
     {
-     "q": "I have a Behringer TD-3-MO. Where's this knob?",
-     "a": "It's called OVERDRIVE there."
+     "q": "Where are these on the full panel?",
+     "a": "DRIVE is a knob of its own, called OVERDRIVE on a Behringer TD-3-MO. The pedal is the last position of the MUFFLER switch."
     }
    ]
   },

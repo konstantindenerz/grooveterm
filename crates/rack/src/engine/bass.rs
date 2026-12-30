@@ -54,7 +54,7 @@ pub struct Bass {
     makeup: f64,
     coupling: [HighPass; 2],
     out: f64,
-    mufflers: [Muffler; 2],
+    mufflers: [Muffler; 3],
     /// Last output, and what a new note still has to hide of it
     last: f64,
     tail: f64,
@@ -195,7 +195,11 @@ impl Bass {
             makeup: 1.0 / NORMAL_DRIVE,
             coupling: COUPLING_HZ.map(|hz| HighPass::new(hz, rate)),
             out: 0.0,
-            mufflers: [Muffler::new(2.5, 1.6, 5000.0, rate), Muffler::new(6.0, 2.2, 2200.0, rate)],
+            mufflers: [
+                Muffler::new(2.5, 1.6, 5000.0, rate),
+                Muffler::new(6.0, 2.2, 2200.0, rate),
+                Muffler::new(22.0, 1.7, 5200.0, rate).pedal(),
+            ],
             last: 0.0,
             tail: 0.0,
             decimators: [HalfBand::new(), HalfBand::new()],
@@ -335,10 +339,11 @@ impl Bass {
         }
         self.out = filtered * self.attack * (0.7 * self.amp + 0.3 * self.env * self.amp + 2.4 * self.punch);
 
-        let dry = self.out * (1.0 - self.mufflers[0].mix - self.mufflers[1].mix);
-        let [one, two] = &mut self.mufflers;
+        let out = self.out;
+        let dry = out * (1.0 - self.mufflers.iter().map(|m| m.mix).sum::<f64>());
+        let muffled: f64 = self.mufflers.iter_mut().map(|m| m.run(out)).sum();
         self.tail *= c.tail_fall;
-        self.last = dry + one.run(self.out) + two.run(self.out) + self.tail;
+        self.last = dry + muffled + self.tail;
         self.last
     }
 }
@@ -352,12 +357,35 @@ struct Muffler {
     on: bool,
     mix: f64,
     speed: f64,
+    /// Only a pedal has it: keeps the bottom out of the clipping, so the whistle gets the dirt
+    thin: Option<HighPass>,
+    rate: f64,
 }
 
 impl Muffler {
+    /// Clips one side earlier than the other
+    const BIAS: f64 = 0.35;
+    /// Clean bottom end that goes past the clipping
+    const BOTTOM: f64 = 0.6;
+
     fn new(gain: f64, level: f64, hz: f64, rate: f64) -> Self {
         let speed = one_pole(40.0, rate);
-        Muffler { gain, level, smooth: one_pole(hz, rate), low: 0.0, on: false, mix: 0.0, speed }
+        Muffler {
+            gain,
+            level,
+            smooth: one_pole(hz, rate),
+            low: 0.0,
+            on: false,
+            mix: 0.0,
+            speed,
+            thin: None,
+            rate,
+        }
+    }
+
+    fn pedal(mut self) -> Self {
+        self.thin = Some(HighPass::new(500.0, self.rate));
+        self
     }
 
     fn run(&mut self, x: f64) -> f64 {
@@ -366,8 +394,15 @@ impl Muffler {
             return 0.0;
         }
         self.mix += (self.on as i32 as f64 - self.mix) * self.speed;
-        self.low += ((x * self.gain).tanh() / self.level - self.low) * self.smooth;
-        self.low * self.mix
+        let (clipped, bottom) = match &mut self.thin {
+            Some(thin) => {
+                let high = thin.run(x);
+                ((high * self.gain + Self::BIAS).tanh() - Self::BIAS.tanh(), (x - high) * Self::BOTTOM)
+            }
+            None => ((x * self.gain).tanh(), 0.0),
+        };
+        self.low += (clipped / self.level - self.low) * self.smooth;
+        (self.low + bottom) * self.mix
     }
 }
 
@@ -689,6 +724,8 @@ mod tests {
             (MUFFLER, 0, 2, false),
             (MUFFLER, 2, 0, false),
             (MUFFLER, 1, 2, false),
+            (MUFFLER, 0, 3, false),
+            (MUFFLER, 3, 0, false),
             (DRIVE, 30, 99, false),
             (DRIVE, 99, 30, false),
             (DRIVE, 99, 30, true),
@@ -698,6 +735,22 @@ mod tests {
             let steady = before.max(after);
             assert!(change < 2.0 * steady, "{control} {from} to {to}, {strike}: {change} not {steady}");
         }
+    }
+
+    #[test]
+    fn the_pedal_is_dirty_but_not_much_louder_and_falls_silent() {
+        let sound = |muffler: i32| {
+            let mut b = bass(&[(MUFFLER, muffler), (CUTOFF, 40)]);
+            b.note_on(77.8, 0, true, false);
+            let note = play(&mut b, STEP * 2);
+            b.note_off();
+            play(&mut b, STEP * 2);
+            (rms(&note), rms(&play(&mut b, STEP)))
+        };
+        let ((clean, _), (dirty, rest)) = (sound(0), sound(3));
+        let louder = 20.0 * (dirty / clean).log10();
+        assert!(louder.abs() < 6.0, "{louder} dB");
+        assert!(rest < 1e-3, "{rest}");
     }
 
     #[test]
