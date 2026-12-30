@@ -2,7 +2,7 @@
 
 A 303 and a 606 in your terminal.
 
-https://github.com/user-attachments/assets/0d119f30-5937-4a45-8956-f23ec02eed06
+https://github.com/user-attachments/assets/6b973733-8f20-4cab-afa8-0b7e48ad28bf
 
 - **Bassline**: saw or square into a diode ladder filter, with accents, slides and Devil Fish style
   mods such as filter drive, separate accent decay and a sub oscillator
@@ -13,9 +13,6 @@ https://github.com/user-attachments/assets/0d119f30-5937-4a45-8956-f23ec02eed06
 - **Made for the keyboard**: every section and every knob is a key or two away. The mouse works too
 
 No samples, no plugins, no config needed. Written in Rust.
-
-> **This is an alpha.** Keys, sound and the session format may still change. MIDI hasn't been tested
-> with real hardware yet. If you own a TD-3 or an RD-6, I'd love to hear how it goes.
 
 ## Install
 
