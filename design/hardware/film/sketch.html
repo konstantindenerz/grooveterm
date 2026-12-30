@@ -1,0 +1,16 @@
+<!DOCTYPE html><meta charset=utf-8><style>
+@font-face{font-family:JB;src:url(/web/fonts/JetBrainsMono-Regular.woff);font-weight:400}
+@font-face{font-family:JB;src:url(/web/fonts/JetBrainsMono-Bold.woff);font-weight:700}</style><canvas id=c width=1920 height=1080></canvas><script>
+const g=c.getContext('2d'),cl=x=>Math.max(0,Math.min(1,x)),ease=x=>x<.5?4*x**3:1-(-2*x+2)**3/2,RED='#d8182c',INK='#141416',WHITE='#ecebe6'
+// words on the picture: from bar, to bar, key, text
+const WORDS=[[0,3.9,'i','type the bassline while it runs'],[4,4.95,'↑ ↓','open the filter'],[5,5.95,'[ ]','and a second knob at the same time'],[6,6.95,'i','write a knob move into the steps'],[7,7.95,'','the steps remember it'],
+ [8,8.95,'0','the other machine: Drum 6'],[9,11.9,'','build the beat, key by key'],[12,13.9,'F1','take the kick out'],[14,15.9,'','and back in, with dirt'],[16,16.95,'','next pattern'],[17,20.9,'T','4 cases, 4 looks'],[21,23.4,'','no samples, every sound is made in Rust']]
+window.sketch=async(n,start,bar,end)=>{const t=n/30,b=(t-start)/bar,im=await createImageBitmap(await(await fetch(`/cap/track-sketch/${String(n).padStart(4,'0')}.png`)).blob())
+ g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,1920,1080);const type=(s,at,px,w,col,x,y)=>{const k=Math.floor((t-at)*60);if(k<=0)return;g.font=`${w} ${px}px JB`;g.fillStyle=col;g.textAlign='left';g.textBaseline='alphabetic';g.fillText(s.slice(0,k),x??960-s.length*px*.3,y)}
+ // the flat panel, at the end in the lower third
+ const m=ease(cl((b-23.5)/.9)),w=1500,h=w*im.height/im.width;if(t>1.42){g.drawImage(im,210,90+m*630,w,h)}
+ else{type('$',-1,64,400,'#8b8d8e',180,560);g.font='400 64px JB';g.fillStyle=WHITE;g.fillText('grooveterm'.slice(0,Math.floor(cl((t-.42)/.62)*10)),257,560)}
+ for(const[a,z,k,s]of WORDS)if(b>=a&&b<z){g.font='700 30px JB';g.textBaseline='middle';g.textAlign='left';let x=210;for(const[u,bg]of[[k,RED],[s,INK]])if(u){const v=u.length*18+28;g.fillStyle=bg;g.fillRect(x,930,v,52);g.fillStyle='#fff';g.fillText(u,x+14,957);x+=v}}
+ const e=start+24.2*bar;g.globalAlpha=cl((end-t)/.5);type('grooveterm',e,112,700,WHITE,null,290);type('For your terminal, on macOS and Linux',e+.25,34,400,'#a5a6a4',null,376);type('github.com/konstantindenerz/grooveterm',e+.45,34,700,WHITE,null,424);type('No terminal around? konstantin-denerz.com/grooveterm',e+.8,24,400,'#8b8d8e',null,484)
+ if(t>end-.5){g.globalAlpha=1-cl((end-t)/.5);g.fillStyle='#000';g.fillRect(0,0,1920,1080)}
+ const o=await new Promise(r=>c.toBlob(r,'image/jpeg',.93));await fetch(`/post/track-sketch/${String(n).padStart(4,'0')}.jpg`,{method:'POST',body:o})}</script>
