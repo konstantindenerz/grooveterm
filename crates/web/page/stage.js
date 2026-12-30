@@ -128,15 +128,24 @@ const box = (x, z, w, d, y0, y1, ink, y2 = y1) => {
   quad([r, y0, b], [l, y0, b], [l, y1, b], [r, y2, b], [0, 0, -1], ink)
 }
 
-/* A thin arrow along one axis: 0 goes right, 1 up, 2 away from the viewer */
-const arrow = ([x, y, z], way, long, ink) => {
-  const t = .016, [w, h, d] = [0, 1, 2].map(i => i == way ? long : 0)
-  box(x + w / 2, z - d / 2, w + t * 2, d + t * 2, y - t, y + h + t, ink)
-  // The head: four sides that meet in the tip
+/* A line of light along one axis: 0 goes right, 1 up, 2 away from the viewer. It is dark where it
+   starts and glows towards the tip. Light adds up, so a few layers make the glow */
+const GLOW = [[.007, .5], [.022, .13], [.05, .05], [.09, .022]], PIECES = 24
+const beam = ([x, y, z], way, long) => {
   const put = (along, a, b) => way == 0 ? [x + along, y + a, z + b] : way == 1 ? [x + a, y + along, z + b] : [x + a, y + b, z - along]
-  const tip = put(long + (way == 1 ? .34 : .6), 0, 0), foot = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => put(long, a * .1, b * .1))
-  foot.forEach((p, i) => quad(p, foot[(i + 1) % 4], tip, tip, [0, 1, 0], ink))
+  for (const [t, power] of GLOW) {
+    const ring = along => [[-t, -t], [t, -t], [t, t], [-t, t]].map(([a, b]) => put(along, a, b))
+    const ink = i => { const v = (.16 + .84 * (i / PIECES) ** 1.6) * power; return [v, v * .2, v * .32, 0] }
+    for (let i = 0; i < PIECES; i++) {
+      const a = ring(i / PIECES * long), b = ring((i + 1) / PIECES * long)
+      for (let k = 0; k < 4; k++) quad(a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k], UP, ink(i))
+    }
+    // A slim tip
+    const foot = ring(long).map((_, k) => put(long, [-1, 1, 1, -1][k] * (t + .035), [-1, -1, 1, 1][k] * (t + .035))), tip = put(long + .3 + t, 0, 0)
+    for (let k = 0; k < 4; k++) quad(foot[k], foot[(k + 1) % 4], tip, tip, UP, ink(PIECES))
+  }
 }
+const UP = [-.4, .85, .5]
 
 const draw = ({ kind, size = [7.6, 2.6, 6.5], mid = 0, heat = 0, drops = false, time = 0 }) => {
   const d = Math.min(2, devicePixelRatio || 1)
@@ -163,11 +172,14 @@ const draw = ({ kind, size = [7.6, 2.6, 6.5], mid = 0, heat = 0, drops = false, 
     gl.drawElements(gl.TRIANGLES, index.length, gl.UNSIGNED_SHORT, 0)
   }
   if (tri[0].length) {
+    if (kind == 'surface') { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false) }
     gl.useProgram(solid.p)
     gl.bindVertexArray(heap)
     parts.forEach((b, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tri[i]), gl.DYNAMIC_DRAW) })
     gl.uniformMatrix4fv(solid.at.view, false, view)
     gl.drawArrays(gl.TRIANGLES, 0, tri[0].length / 3)
+    gl.disable(gl.BLEND)
+    gl.depthMask(true)
   }
   tri = [[], [], []]
   if (drops && !calm) {
@@ -178,6 +190,6 @@ const draw = ({ kind, size = [7.6, 2.6, 6.5], mid = 0, heat = 0, drops = false, 
     gl.drawArrays(gl.LINES, 0, DROPS * 2)
   }
 }
-return { COLS, ROWS, push, clear, box, arrow, draw, project, calm,
+return { COLS, ROWS, push, clear, box, beam, draw, project, calm,
   camera: c => { Object.assign(goal, c); hand.turn = hand.tilt = 0 } }
 }

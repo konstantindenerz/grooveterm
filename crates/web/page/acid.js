@@ -182,7 +182,7 @@ ${c.rows ? `<p><button id="fill">${html(page.fill)}</button></p>` : ''}${last ? 
   $('look').textContent = t.look
   $('chapters').innerHTML = COPY.chapters.map((x, i) => `<li><button data-go="${i}" class="${been.has(i) ? 'been' : ''}" aria-label="${i + 1}: ${html(x.title)}" title="${html(x.title)}" ${i == at ? 'aria-current="step"' : ''}>${i + 1}</button></li>`).join('')
   stage.clear(c.view == 'wave' ? .5 : 0)
-  stage.camera({ tones: { turn: -.55, tilt: .3, far: 10.4, y: .95 }, wave: { turn: -.5, tilt: .42, far: 7.8, y: -.1 }, steps: { turn: -.3, tilt: .62, far: 7, y: .2 }, drums: { turn: -.3, tilt: .8, far: 7.2, y: 0 } }[c.view])
+  stage.camera({ tones: { turn: -.55, tilt: .3, far: 9.5, y: .95 }, wave: { turn: -.5, tilt: .42, far: 7.8, y: -.1 }, steps: { turn: -.3, tilt: .62, far: 7, y: .2 }, drums: { turn: -.3, tilt: .8, far: 7.2, y: 0 } }[c.view])
   showParts()
   showTasks()
   // The spots of the new chapter are there after the next frame
@@ -368,8 +368,8 @@ const mark = (n, text, x, y, z, hot, shift = 0, up = 0) => {
   m.style.transform = `translate(${clamp(p[0] - m.offsetWidth * shift, 6, wide - m.offsetWidth - 6)}px,${p[1] - up}px)`
 }
 // Three axes from the corner where the surface is zero: low to high, quiet to loud, now to a moment ago. They stand in the scene, so the surface can cover them
-const CORNER = [-W / 2, 0, D / 2], AXIS = [.27, .22, .2, 1]
-const axes = () => [W + .3, 3, D + .2].forEach((long, way) => stage.arrow(CORNER, way, long, AXIS))
+const CORNER = [-W / 2 - .01, 0, D / 2 + .01]
+const axes = () => [W + .3, 3, D + .2].forEach((long, way) => stage.beam(CORNER, way, long))
 const curve = k => {
   const c = $('lines'), d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight
   if (c.width != Math.round(w * d) || c.height != Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d) }
@@ -387,11 +387,16 @@ const curve = k => {
     for (let i = 0; i <= 160; i++) {
       const o = i / 160 * OCT, p = stage.project((i / 160 - .5) * W, y(o), D / 2 + .05)
       i ? pen.lineTo(p[0], p[1]) : pen.moveTo(p[0], p[1])
+      // On the ground it would only cover the axis
+      if (o > edge && !y(o)) break
     }
+    pen.shadowColor = '#ff2f55'
+    pen.shadowBlur = 10 * d
     pen.lineWidth = 2.5
-    pen.strokeStyle = '#d8a79f'
+    pen.strokeStyle = '#ff9aa8'
     pen.lineJoin = 'round'
     pen.stroke()
+    pen.shadowBlur = 0
     const x = (clamp(edge / OCT, 0, 1) - .5) * W, top = stage.project(x, y(clamp(edge, 0, OCT)), D / 2 + .05)
     pen.fillStyle = '#d2203a'
     pen.beginPath()
@@ -400,7 +405,7 @@ const curve = k => {
     pen.lineWidth = 2
     pen.stroke()
     mark(0, 'low tones', -W / 2 + .3, -.2, CORNER[2])
-    mark(1, 'high tones', W / 2 + .1, -.25, CORNER[2], false, .5)
+    mark(1, 'high tones', W / 2 + .1, -.25, CORNER[2], false, .4, -8)
     mark(2, 'filter', x, y(clamp(edge, 0, OCT)), D / 2 + .05, true, .5, 30)
     // Turned the other way, the surface hides this arrow, so its name goes too
     if (stage.project(CORNER[0], 0, -D / 2)[0] < stage.project(...CORNER)[0] + 20) mark(3, 'a moment ago', CORNER[0] - .25, 0, -D / 2 - .3, false, 1, 8)
