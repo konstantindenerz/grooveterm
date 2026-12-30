@@ -27,3 +27,15 @@ fn a_mistake_in_the_session_stops_and_leaves_the_file() {
     assert!(error.starts_with("s.toml: line 3, pattern 1: \"H\" is no step"), "{error}");
     assert_eq!(fs::read_to_string(dir.join("s.toml")).unwrap(), text);
 }
+
+#[test]
+fn a_broken_theme_is_reported_and_skipped() {
+    let dir = folder("theme");
+    let themes = dir.join(".config/grooveterm/themes");
+    fs::create_dir_all(&themes).unwrap();
+    fs::write(themes.join("mine.toml"), "name = \n").unwrap();
+    let out = run(&dir, &["--render", "a.wav", "--bars", "1"]);
+    assert!(out.status.success());
+    let error = String::from_utf8_lossy(&out.stderr);
+    assert!(error.contains("mine.toml") && error.contains("line 1"), "{error}");
+}

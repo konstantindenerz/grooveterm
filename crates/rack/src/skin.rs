@@ -27,6 +27,8 @@ pub struct Skin {
     palettes: Vec<Palette>,
     pub choice: Choice,
     last_light: usize,
+    /// Case that was asked for and is not there, and the one shown instead
+    missing: Option<(String, usize)>,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -42,6 +44,7 @@ impl Default for Skin {
             palettes: vec![],
             choice: Choice { case: 0, look: Look::Night, emblems: vec![] },
             last_light: 0,
+            missing: None,
         };
         for text in [
             include_str!("../themes/silver.toml"),
@@ -84,6 +87,14 @@ impl Skin {
         &self.palettes[self.choice.case].name
     }
 
+    /// A theme file that is broken today may be repaired tomorrow, so its name is kept.
+    pub fn case_to_save(&self) -> &str {
+        match &self.missing {
+            Some((name, instead)) if *instead == self.choice.case => name,
+            _ => self.case_name(),
+        }
+    }
+
     pub fn emblem(&self) -> Emblem {
         self.choice.emblems[self.choice.case]
     }
@@ -100,6 +111,9 @@ impl Skin {
     pub fn pick_case_named(&mut self, name: &str) {
         if let Some(i) = self.palettes.iter().position(|p| p.name == name) {
             self.pick_case(i);
+            self.missing = None;
+        } else if !name.is_empty() {
+            self.missing = Some((name.into(), self.choice.case));
         }
     }
 

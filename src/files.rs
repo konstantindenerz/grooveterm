@@ -140,22 +140,31 @@ pub fn rescue_session(path: Option<&Path>, text: &str) -> Option<PathBuf> {
     })
 }
 
-/// Adds every `*.toml` of the folder, in the order of their names.
-pub fn load_themes(app: &mut App, dir: &Path) -> Result<()> {
-    let Ok(entries) = fs::read_dir(dir) else { return Ok(()) };
+/// Adds every `*.toml` of the folder, in the order of their names. Broken ones are left out,
+/// returned are a line for the screen and the whole reason.
+pub fn load_themes(app: &mut App, dir: &Path) -> Vec<(String, String)> {
+    let Ok(entries) = fs::read_dir(dir) else { return vec![] };
     let mut paths: Vec<_> = entries.flatten().map(|e| e.path()).collect();
     paths.retain(|p| p.extension().is_some_and(|e| e == "toml"));
     paths.sort();
+    let mut problems = vec![];
     for path in paths {
-        let text = fs::read_to_string(&path).map_err(|e| at(&path, e))?;
-        app.add_theme(&text).map_err(|e| at(&path, e))?;
+        let added = match fs::read_to_string(&path) {
+            Ok(text) => app.add_theme(&text).map_err(|e| (e.message().to_string(), at(&path, e))),
+            Err(e) => Err((e.to_string(), at(&path, e))),
+        };
+        if let Err((short, long)) = added {
+            let name = path.file_name().unwrap_or_default().display();
+            problems.push((format!("Theme {name} skipped: {short}"), long.to_string()));
+        }
     }
-    Ok(())
+    problems
 }
 
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use rack::Song;
 
     /// An empty folder of its own for each test.
     pub fn folder(name: &str) -> PathBuf {
@@ -207,5 +216,19 @@ pub mod tests {
         assert!(check_session(&path).is_err());
         assert!(save_session(&path, "c", Some("b")).is_err());
         assert_eq!(fs::read_to_string(&path).unwrap(), "b");
+    }
+
+    #[test]
+    fn a_broken_theme_does_not_keep_the_others_out() {
+        let dir = folder("themes");
+        let silver = include_str!("../crates/rack/themes/silver.toml");
+        fs::write(dir.join("a.toml"), "name = \"half\"\n").unwrap();
+        fs::write(dir.join("b.toml"), silver.replace("silver", "mint")).unwrap();
+        fs::write(dir.join("c.toml"), [0xff, 0xfe]).unwrap();
+        let mut app = App::new(Song::default(), 1);
+        let problems = load_themes(&mut app, &dir);
+        assert_eq!(problems.len(), 2);
+        assert!(problems[0].0.starts_with("Theme a.toml skipped: missing field"), "{}", problems[0].0);
+        assert_eq!(app.skin.cases().last(), Some(&"mint"));
     }
 }

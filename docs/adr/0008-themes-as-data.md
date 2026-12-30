@@ -28,4 +28,5 @@ Own palettes go to `~/.config/grooveterm/themes/`. One with the name of a built 
 ## Consequences
 
 - A new theme needs no code.
-- Palette files can be wrong, so reading them has to report errors clearly.
+- Palette files can be wrong. A broken one is skipped with a message and does not keep the program
+  from starting. The session keeps the name of its case, so it is back once the file is repaired.

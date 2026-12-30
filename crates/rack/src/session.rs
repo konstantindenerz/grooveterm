@@ -178,7 +178,7 @@ impl App {
         let emblems = self.skin.cases().into_iter().zip(&self.skin.choice.emblems);
         let file = File {
             look: self.skin.choice.look.name().into(),
-            case: self.skin.case_name().into(),
+            case: self.skin.case_to_save().into(),
             pinned: Some(self.pinned.map_or("", |i| CONTROLS[i].key).into()),
             muted: muted.collect(),
             accent_all: song.accent_all,
@@ -371,6 +371,16 @@ mod tests {
             assert!(error.contains(line) && error.contains(reason), "{error}");
             assert_eq!(app.song, Song::default());
         }
+    }
+
+    #[test]
+    fn a_theme_that_is_gone_stays_in_the_session() {
+        let mut app = App::new(Song::default(), 1);
+        app.restore("case = \"mint\"").unwrap();
+        assert_eq!(app.skin.case_name(), "modded");
+        assert!(app.session().contains("case = \"mint\""));
+        app.skin.pick_case_named("yellow");
+        assert!(app.session().contains("case = \"yellow\""));
     }
 
     #[test]

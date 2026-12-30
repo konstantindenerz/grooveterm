@@ -194,8 +194,11 @@ fn start() -> io::Result<()> {
     let fail = |e: Box<dyn Error>| io::Error::other(e.to_string());
     let config = files::config_dir();
     let mut notices = VecDeque::new();
-    if let Some(dir) = &config {
-        files::load_themes(&mut app, &dir.join("themes"))?;
+    let themes = config.as_ref().map(|dir| files::load_themes(&mut app, &dir.join("themes")));
+    for (short, long) in themes.unwrap_or_default() {
+        // Seen after quitting, the screen has room for one line
+        eprintln!("{long}");
+        notices.push_back(short);
     }
     let session = args.session.or_else(|| Some(config?.join("session.toml")));
     // Starting over would replace a broken file with the first change, so better stop here
