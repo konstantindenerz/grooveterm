@@ -16,7 +16,7 @@ const METAL_BANDS: [(f64, f64); 2] = [(3450.0, 6.0), (8400.0, 2.0)];
 /// Seconds until the noise in the snare has fallen to a third
 const SNARE_WIRES: f64 = 0.03;
 /// The same for an open hat that is cut by the closed one
-const CHOKE: f64 = 0.0083;
+const CHOKE: f64 = 0.045;
 /// Noise is as loud in the audible range at any sample rate if it is right at this one
 const NOISE_RATE: f64 = 48000.0;
 
@@ -328,7 +328,8 @@ impl Drums {
         }
         let [low, high] = self.metal_bands.each_mut().map(|band| band.band(metal));
 
-        if ch.t < oh.t {
+        // Also on the same step, where recordings of both together are as short as the closed one
+        if ch.t <= oh.t {
             self.choke *= fall(1.0 / self.rate, CHOKE);
         }
         let open = oh.gain * fall(oh.t, open) * self.choke;
@@ -456,6 +457,13 @@ mod tests {
             (0..(CHOKE * rate) as usize).for_each(|_| _ = drums.tick());
             assert!((drums.choke - (-1f64).exp()).abs() < 0.01, "{rate} Hz: {}", drums.choke);
         }
+    }
+
+    #[test]
+    fn closed_hat_shortens_the_open_one_on_the_same_step() {
+        let [closed, both, open] =
+            [&[CH][..], &[OH, CH], &[OH]].map(|v| decay(&strike_at(RATE, v, 1.5), RATE));
+        assert!(both < 2.0 * closed && both < 0.2 * open, "{closed}, {both}, {open} ms");
     }
 
     #[test]

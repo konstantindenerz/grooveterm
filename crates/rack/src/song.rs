@@ -194,9 +194,9 @@ impl Default for Song {
             "",
         ];
         let drums = [
-            "BD x...x...x...x... CP ....x.......x... CH x.x.x.x.x.x.x.xx OH ..x...x...x...x. AC ....x.......x...",
+            "BD x...x...x...x... CP ....x.......x... CH x...x...x...x..x OH ..x...x...x...x. AC ....x.......x...",
             "BD x..x..x...x..x.. SD ....x.......x..x CH x.xxx.xxx.xxx.xx LT ..........x..... HT .............x.. AC x...x...x...x...",
-            "BD x.x.......xx.... SD ....x..x.x..x... CH x.x.x.x.x.x.x.x. OH ......x.......x. AC ....x.......x...",
+            "BD x.x.......xx.... SD ....x..x.x..x... CH x.x.x...x.x.x... OH ......x.......x. AC ....x.......x...",
             "BD x...x...x...x... SD ....x.......xxxx HT ......xx........ LT ........xx.x.... CY x............... CH ..x...x...x...x. AC x...........x..x",
             "BD x...x...x...x..x SD ....x.......x... CH xxxxxxxxxxxxxxxx CY x............... AC ..x...x...x...x.",
             "BD x.....x...x..... CP ....x.......x... CH ..x...x...x...x. LT .......x.......x",
