@@ -6,9 +6,7 @@ Acid bassline and drum machine for your terminal.
 
 https://github.com/user-attachments/assets/6b973733-8f20-4cab-afa8-0b7e48ad28bf
 
-**[Play it in your browser](https://konstantin-denerz.com/grooveterm/)**, nothing to install. The
-[guide](https://konstantin-denerz.com/grooveterm/guide.html) explains the panel while you play, and the
-[tutorial](https://konstantin-denerz.com/grooveterm/acid.html) builds an acid track step by step.
+**[Play it in your browser](https://konstantin-denerz.com/grooveterm/)**, nothing to install.
 
 - **Bassline**: saw or square into a diode ladder filter, with accents, slides and Devil Fish style
   mods such as filter drive, separate accent decay and a sub oscillator
@@ -21,6 +19,17 @@ https://github.com/user-attachments/assets/6b973733-8f20-4cab-afa8-0b7e48ad28bf
 - **Made for the keyboard**: every section and every knob is a key or two away. The mouse works too
 
 No samples, no plugins, no config needed. Written in Rust.
+
+## Tutorial
+
+[![The tutorial: a 3D picture of the sound above the CUTOFF and RESO knobs, with the next step on the right](docs/tutorial.webp)](https://konstantin-denerz.com/grooveterm/acid.html)
+
+New to acid? **[Build a track in your browser](https://konstantin-denerz.com/grooveterm/acid.html)**. You start
+with one note and end up with "Confusion" by New Order, the version from the club scene in Blade. You turn the
+knobs on the real panel and see what each one does to the sound.
+
+If you just want to know what a knob does, look at the
+[guide](https://konstantin-denerz.com/grooveterm/guide.html).
 
 ## Install
 
