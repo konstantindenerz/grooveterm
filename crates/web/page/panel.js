@@ -1,5 +1,5 @@
 /* Runs the machines on the canvas and fills its parent with them. Needs sound.js */
-const Panel = ({ canvas, remember = false, onframe = () => {} }) => {
+const Panel = ({ canvas, remember = false, listens = () => true, onframe = () => {} }) => {
 const g = canvas.getContext('2d'), room = canvas.parentElement
 const sound = Sound(), { wake, feed, heard } = sound
 const NAMED = { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 3, ArrowDown: 4, Enter: 9, Backspace: 10, Tab: 11, Escape: 13 }
@@ -114,6 +114,7 @@ const press = c => { wake(); wasm.key(c); feed() }
 const bind = () => {
   // As in a terminal the keys work at once, without a click on the panel
   document.addEventListener('keydown', e => {
+    if (!listens()) return
     if (e.target.closest('input') || e.target.closest('a,button') && ['Enter', ' ', 'Tab'].includes(e.key)) return
     const c = code(e)
     if (!c || e.metaKey || e.ctrlKey || e.altKey && e.key.length > 1) return
@@ -157,6 +158,10 @@ return {
   press: key => { press(typeof key == 'string' ? key.codePointAt(0) : key); canvas.focus({ preventScroll: true }) },
   running: () => wasm.is_running(),
   tell: sound.tell,
+  sound,
+  // A click without turning anything
+  select: (x, y) => { wasm.pointer(0, x, y); wasm.pointer(2, x, y) },
+  save: () => { const length = wasm.save(), at = wasm.saved(); return new TextDecoder().decode(new Uint8Array(wasm.memory.buffer, at, length)) },
   cell: () => ({ width: cw, height: ch, cols, rows }),
 }
 }

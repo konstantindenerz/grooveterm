@@ -1,18 +1,17 @@
 const COPY = {
  "page": {
   "title": "Build an acid track",
-  "intro": "Make an acid techno track in about ten minutes, and hear what each knob does along the way.",
+  "intro": "Learn the two machines behind acid techno, on the real panel: B4SS plays the bassline, B34T plays the drums. Every key and knob you learn here works the same in the terminal.",
   "inspiration": "The idea comes from the blood rave in Blade (1998) and the track that plays there, the Pump Panel's remix of New Order's \"Confusion\". We go for its key, its speed, its dirt and its long build-up, but the notes are our own.",
   "start": "Start",
   "sound_hint": "Sound comes on when you press Start. Turn your volume down a little first.",
   "speaker_hint": "Use headphones or real speakers if you can. Laptop speakers hardly play any bass.",
   "more": "Tell me more",
-  "less": "Show less",
   "next": "Next",
   "back": "Back",
   "glossary_title": "Words you'll run into",
   "end_title": "That's your track",
-  "end_text": "You built it from one buzzing note and a few drums. The full panel has the same sound with every knob on it, so you can keep going there.",
+  "end_text": "You built it from one buzzing note and an empty drum pattern, on the real panel. Everything works the same in your terminal.",
   "link_panel": "Open the full panel",
   "link_guide": "Learn the panel",
   "link_terminal": "Get it for your terminal",
@@ -20,14 +19,21 @@ const COPY = {
   "mine": "Back to my sound",
   "listen": "Hear the finished track",
   "listen_stop": "Stop the track",
-  "notice": "Inspired by the Roland TB-303 and TR-606. grooveterm is an independent project, not affiliated with or endorsed by Roland. Product names belong to their owners and are only used for comparison."
+  "notice": "Inspired by the Roland TB-303 and TR-606. grooveterm is an independent project, not affiliated with or endorsed by Roland. Product names belong to their owners and are only used for comparison.",
+  "fill": "Fill it in for me",
+  "room": "Warehouse",
+  "parts": [
+   "B4SS, the bassline",
+   "B34T, the drums",
+   "Both together"
+  ],
+  "keys": "`Space` runs and stops. `PgDn` and `PgUp` change the chapter. All other keys belong to the panel."
  },
  "chapters": [
   {
    "id": "note",
    "title": "One raw note",
    "lead": "This is the bassline before anything happens to it. It's a plain buzz, and every bass sound you make from here starts with it.",
-   "task": "Switch between saw and square, and listen to how the buzz changes.",
    "done": "Same note, different buzz.",
    "look": "The ribbon is the wave itself: a saw climbs and drops, a square jumps up and down.",
    "more": [
@@ -39,13 +45,15 @@ const COPY = {
      "q": "Which one should I use?",
      "a": "Both are at home in acid. Saw gives the filter more to work with, so start there. Come back and try square once the filter is moving."
     }
+   ],
+   "tasks": [
+    "Click SQUARE under WAVEFORM on the panel, then SAW again. With the keys: `3`, then the arrows."
    ]
   },
   {
    "id": "cutoff",
    "title": "Take the brightness away",
    "lead": "A filter lets the low tones through and holds back the high ones. CUTOFF sets where it starts holding back.",
-   "task": "Turn CUTOFF all the way down, then slowly up again.",
    "done": "You've got the filter in your hand.",
    "look": "Low tones are on the left, high ones on the right, and the right side sinks as you turn down.",
    "more": [
@@ -61,13 +69,16 @@ const COPY = {
      "q": "What do people do with it?",
      "a": "They leave it low so the bass sits under the drums, then open it when the track should lift. Try it about a third of the way up. That's a good place to start a track from."
     }
+   ],
+   "tasks": [
+    "Drag CUTOFF all the way down, or hold `↓`.",
+    "Bring it back up slowly with `↑`. Shift makes bigger steps."
    ]
   },
   {
    "id": "reso",
    "title": "Make the edge whistle",
    "lead": "RESO makes the filter louder right at its edge. Turn it up and a whistle appears on top of the bass.",
-   "task": "Turn RESO nearly all the way up, then move CUTOFF slowly.",
    "done": "There's the whistle.",
    "look": "Watch a peak grow at the edge of the slope, then follow it as CUTOFF moves.",
    "more": [
@@ -83,13 +94,16 @@ const COPY = {
      "q": "What should I try?",
      "a": "Leave RESO close to the top and use only the lower half of CUTOFF. Small moves are enough."
     }
+   ],
+   "tasks": [
+    "Press `→` to get to RESO and turn it up to 90 or more.",
+    "Press `←` to go back to CUTOFF and move it slowly."
    ]
   },
   {
    "id": "envelope",
    "title": "Let every note move it",
    "lead": "You don't have to turn the filter yourself. Each note throws it open and it falls shut again, and that quick fall is the chirp.",
-   "task": "Turn ENVELOPE up, then try NORM DEC low and high.",
    "done": "Now it moves by itself.",
    "look": "Each note starts with a burst that reaches far right, then falls back to the left.",
    "more": [
@@ -109,13 +123,16 @@ const COPY = {
      "q": "What should I try?",
      "a": "Set ENVELOPE high, NORM DEC around the middle and CUTOFF low. The filter now has a long way to fall, and you hear all of it."
     }
+   ],
+   "tasks": [
+    "Go to ENVELOPE with `→` and turn it up past 60.",
+    "Press `2` for MODS, go to NORM DEC and try it low and high."
    ]
   },
   {
    "id": "pattern",
    "title": "Accents and slides",
    "lead": "The same notes can plod or groove. An accent hits harder and opens the filter further, and a slide glides into the next note.",
-   "task": "Click a few steps to give them accents and slides.",
    "done": "Now it has a groove.",
    "look": "Taller blocks are higher notes, glowing ones are accents and ramps are slides.",
    "more": [
@@ -135,13 +152,16 @@ const COPY = {
      "q": "Where should they go?",
      "a": "Start with two or three accents, away from the kick. Then put a slide right before a high note. If every step is accented, none of them stands out."
     }
+   ],
+   "tasks": [
+    "Click in the ACCENT row below two or three steps. With the keys: `7`, arrows, then `a`.",
+    "Click in the SLIDE row below a step. The key is `s`."
    ]
   },
   {
    "id": "drive",
    "title": "Push it too hard",
    "lead": "There are two ways to get dirt. DRIVE pushes the note too hard into the filter, and the pedal tears up what comes out of it, whistle and all.",
-   "task": "Turn DRIVE up slowly until it growls, then switch the pedal on.",
    "done": "That's the dirt.",
    "look": "The fine ripples are the whistle. DRIVE squashes them, and the pedal turns them into hard edges.",
    "more": [
@@ -158,38 +178,146 @@ const COPY = {
      "a": "Partly. The producers were Tim Taylor and Dan Zamani, and Taylor told Red Bull Music Academy they used an old guitar pedal they'd found in the studio. They still don't know what it was, so our pedal is a guess at the kind of sound."
     },
     {
-     "q": "Where are these on the full panel?",
-     "a": "DRIVE is a knob of its own, called OVERDRIVE on a Behringer TD-3-MO. The pedal is the last position of the MUFFLER switch."
+     "q": "I have a Behringer TD-3-MO. Where is DRIVE?",
+     "a": "It's called OVERDRIVE there."
     }
+   ],
+   "tasks": [
+    "Press `2` for MODS, go to DRIVE and turn it past 75.",
+    "Set MUFFLER to 3. That's the pedal."
    ]
   },
   {
-   "id": "drums",
-   "title": "Bring in the drums",
-   "lead": "The bassline needs something to lean on. The kick gives you the beat, and the other drums fill the gaps around it.",
-   "task": "Switch on the kick, then add the hats, the clap and the snare one by one.",
-   "done": "The beat is complete.",
-   "look": "Each row is one drum, and a block lights up when it hits.",
+   "id": "kick",
+   "title": "Start with the kick",
+   "lead": "Now the second machine. It has no notes, only drums and 16 steps to put them on. The kick goes on every beat. The bassline is muted for now, `M` brings it back.",
+   "done": "That's the floor.",
+   "look": "Each row is one drum, each column one step. A block lights up when it hits.",
    "more": [
     {
-     "q": "Are these recordings?",
-     "a": "No, every hit is calculated while you listen. The kick is a low tone that starts a bit higher and drops right away. The snare is a short tone with a burst of noise. The hats are six buzzing tones that don't fit together, which is why they sound like metal."
+     "q": "What is this machine modelled on?",
+     "a": "The TR-606, a small Roland drum machine from the early eighties. It was made to stand next to the TB-303: one plays the drums, the other the bass."
     },
     {
-     "q": "What are these drums modelled on?",
-     "a": "The TR-606, a small Roland drum machine from the early eighties that was made to go with the TB-303. The original has no clap, so that one's our addition."
+     "q": "Why every fourth step?",
+     "a": "A bar has four beats and 16 steps, so a beat comes every four steps. Kick on all four is the pulse of techno. People call it four on the floor."
     },
     {
-     "q": "Why add them one by one?",
-     "a": "Because that's how many techno tracks build up. Each new sound gets a moment to itself before the next one arrives. Try taking the kick out for a bar and bringing it back."
+     "q": "Is it a recording?",
+     "a": "No, every hit is calculated while you listen. The kick is a low tone that starts a bit higher and drops right away. BD TUNE sets how low, BD DECAY how long it rings."
     }
+   ],
+   "tasks": [
+    "Press `0`. The drums come to the front.",
+    "Put the BASS DRUM on steps 1, 5, 9 and 13. Click the grid, or use the arrows and `Enter`.",
+    "Press `2` for MODS and turn BD DECAY past 25."
+   ]
+  },
+  {
+   "id": "hats",
+   "title": "Fill the gaps with hats",
+   "lead": "The hats sit between the kicks. The open one goes right in the middle and makes the beat bounce, the closed ones keep it running.",
+   "done": "Now it bounces.",
+   "look": "The open hats land exactly between two kicks.",
+   "more": [
+    {
+     "q": "Open or closed?",
+     "a": "On a real drum kit a hat is two cymbals on a stand. Pressed together they go \"tss\", apart they ring. Here a closed hat also cuts off an open one that is still ringing, as it would on a kit."
+    },
+    {
+     "q": "Why does it sound like metal?",
+     "a": "It's six buzzing tones that don't fit together, with everything low taken out."
+    },
+    {
+     "q": "What does HAT DEC do?",
+     "a": "It sets how long they ring. Short is dry and tight, long is loose and noisy."
+    }
+   ],
+   "tasks": [
+    "Put the OPEN HAT on steps 3, 7, 11 and 15.",
+    "Add at least four steps of CLOSED HAT around them."
+   ]
+  },
+  {
+   "id": "snare",
+   "title": "Clap on two and four",
+   "lead": "The clap answers the kick on every second beat. The snare is there for the small hits that push into the next bar.",
+   "done": "There's your backbeat.",
+   "look": "The clap lands together with every second kick.",
+   "more": [
+    {
+     "q": "Where do snares work well?",
+     "a": "Try step 8, 10 or 16. Hits off the beat pull you along. One or two are enough."
+    },
+    {
+     "q": "Did the 606 have a clap?",
+     "a": "No, that's our addition. It has bass drum, snare, two toms, cymbal and two hats."
+    },
+    {
+     "q": "What does SNAPPY do?",
+     "a": "A snare drum has wires under it that rattle. SNAPPY is how loud they are."
+    }
+   ],
+   "tasks": [
+    "Put the CLAP on steps 5 and 13.",
+    "Add a SNARE wherever you like."
+   ]
+  },
+  {
+   "id": "grit",
+   "title": "Make it hit",
+   "lead": "So far it's a polite little drum machine. Accents make some steps louder, and distortion makes all of it bigger and rougher.",
+   "done": "Now it hits.",
+   "look": "Glowing blocks are accents.",
+   "more": [
+    {
+     "q": "What does an accent do here?",
+     "a": "It makes every drum on that step louder. On the bassline an accent belongs to one note, here it belongs to the whole step."
+    },
+    {
+     "q": "Why distort drums?",
+     "a": "A clean kick is mostly deep bass, and small speakers can't play that. Distortion adds tones above it, so you hear the kick everywhere."
+    },
+    {
+     "q": "How much is too much?",
+     "a": "When the hats turn into one long hiss, go back a little."
+    }
+   ],
+   "tasks": [
+    "Switch DISTORTION on. It's under `3`.",
+    "Turn DRIVE up past 55. It's under `5`.",
+    "Put an ACCENT on a step or two, in the top row of the grid."
+   ]
+  },
+  {
+   "id": "line",
+   "title": "Write your own line",
+   "lead": "The bassline is a row of 16 steps, and each can have another note. Both machines are running, so you hear at once what fits.",
+   "done": "That one's yours.",
+   "look": "The blocks are your notes. Taller is higher.",
+   "more": [
+    {
+     "q": "How do I write a good one?",
+     "a": "Stay on the lowest note most of the time and jump up now and then. `o` changes the octave, and that jump always works. A few notes repeated for minutes is the whole idea."
+    },
+    {
+     "q": "Can I play the Blade riff?",
+     "a": "You can put in any notes you like. We don't include that riff, because it belongs to the people who wrote it. The key is already set: E flat minor, and E flat is D# on the panel."
+    },
+    {
+     "q": "What about gaps?",
+     "a": "Press `x` on a step to make it a rest. A gap gives the line room, and the kick comes through."
+    }
+   ],
+   "tasks": [
+    "Press `7` for the steps. `←` `→` pick a step, `↑` `↓` change its note. Move three notes.",
+    "Out of ideas? Press `r` and the program rolls you a new line. `z` takes it back."
    ]
   },
   {
    "id": "ride",
    "title": "Ride the filter",
-   "lead": "Everything's running, and now you play it. One slow turn of CUTOFF can carry the whole track.",
-   "task": "Turn CUTOFF up slowly over eight bars, then bring it back down.",
+   "lead": "Everything's running, and now you play it. One slow turn of CUTOFF can carry the whole track, and the warehouse puts a big room around it.",
    "done": "You played that.",
    "look": "The whole landscape rises on the right as you open up, then sinks again.",
    "more": [
@@ -205,6 +333,10 @@ const COPY = {
      "q": "What should I try next?",
      "a": "Do it again with DRIVE a little higher. Or take the kick out on the way up and bring it back when CUTOFF reaches the top."
     }
+   ],
+   "tasks": [
+    "Turn CUTOFF up past 60. Take your time, eight bars or so.",
+    "Now bring it back down."
    ]
   }
  ],

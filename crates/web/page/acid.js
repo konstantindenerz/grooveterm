@@ -1,203 +1,247 @@
-/* The acid tutorial. The sound is the real program, steered through its session. Texts: acid-text.js */
+/* The acid tutorial: the real panel, a picture of the sound and one thing to do. Texts: acid-text.js */
 {
-const $ = id => document.getElementById(id)
+const $ = id => document.getElementById(id), canvas = $('screen'), mark2 = $('mark')
 const html = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const keys = s => html(s).replace(/`([^`]+)`/g, '<kbd>$1</kbd>')
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const page = COPY.page
 
-/* ---- The track. Notes in semitones above its root */
-const line = text => text.split(' ').map(w => ({
-  note: w == '-' ? null : parseInt(w) + (w.includes('^') ? 12 : 0), accent: w.includes('a'), slide: w.includes('s') }))
+/* ---- The track. Notes in semitones above E flat */
+const ROOT = 3, raised = notes => notes.replace(/\d+/g, n => +n + ROOT > 12 ? +n + ROOT - 12 + '^' : +n + ROOT)
 /* The finished track of the first page: how it builds up, bar by bar */
 const FINAL = '0a 0 0^ 0 3s 0 0^a 0 0 0^s 0a 3 0 0^a 0s 0^'
-const ENTER = { Kick: 4, Hats: 8, Clap: 16, Snare: 16 }, BARS = 40
-const HELD = '0 ~ ~ ~ ~ ~ - - 0 ~ ~ ~ ~ ~ - -'
-const LINE = line('0 0 0^ 0 3 0 0^ 0 0 0^ 0 3 0 0^ 0 0^')
-// Everything sounds in E flat minor
-const ROOT = 3, raised = notes => notes.replace(/\d+/g, n => +n + ROOT)
-const DRUMS = {
-  Kick: { BD: 'x...x...x...x...' }, Hats: { CH: 'xx.xxx.xxx.xxx.x', OH: '..x...x...x...x.' },
-  Clap: { CP: '....x.......x...' }, Snare: { SD: '.......x.x.....x' } }
-const ROWS = [['Kick', 'BD'], ['Snare', 'SD'], ['Clap', 'CP'], ['Hats', 'OH'], ['Hats', 'CH']]
+const ENTER = { BD: 4, OH: 8, CH: 8, CP: 16, SD: 16, AC: 16 }, BARS = 40
+const HELD = '0 ~ ~ ~ ~ ~ - - 0 ~ ~ ~ ~ ~ - -', LINE = '0 0 0^ 0 3 0 0^ 0 0 0^ 0 3 0 0^ 0 0^'
+/* The drums as they are filled in for those who ask */
+const DRUMS = { BD: 'x...x...x...x...', OH: '..x...x...x...x.', CH: 'xx.xxx.xxx.xxx.x', CP: '....x.......x...', SD: '.......x.x.....x', AC: 'x.......x.......' }
+const ROWS = ['BD', 'SD', 'CP', 'OH', 'CH'], VOICES = ['AC', 'BD', 'SD', 'LT', 'HT', 'CY', 'CP', 'OH', 'CH']
 const BASE = { tempo: 136, shuffle: 0, tune: 0, waveform: 0, cutoff: 99, reso: 0, envelope: 0, decay: 90, accent: 80, soft_attack: 0,
-  normal_decay: 50, accent_decay: 42, tracking: 0, drive: 50, slide: 10, volume: 70, bd_tune: 36, bd_decay: 24, hi_hat: 52, snare: 56,
-  drum_volume: 72, muffler: 0, distortion: 1, dist_drive: 22, dist_tone: 72, dist_level: 58 }
+  normal_decay: 50, accent_decay: 42, tracking: 0, drive: 50, slide: 10, volume: 70, bass_drum: 92, bd_tune: 52, bd_decay: 22, hi_hat: 48, snare: 66, cymbal_clap: 76, hat_decay: 44, snappy: 55, drum_accent: 45,
+  drum_volume: 84, muffler: 0, distortion: 0, dist_drive: 42, dist_tone: 74, dist_level: 64 }
+
+/* ---- Chapters: what each starts from, where on the panel its tasks are, and when they are done */
 const PEDAL = 3
-const mine = { steps: LINE.map(s => ({ ...s })), drums: {}, waveform: 0 }
-
-/* What each chapter starts from, shows, and waits for */
-const KNOB = { cutoff: 'CUTOFF', reso: 'RESO', envelope: 'ENVELOPE', normal_decay: 'NORM DEC', drive: 'DRIVE' }
+const hits = voice => (now.rows[voice]?.match(/x/g) ?? []).length
+const missing = (voice, steps) => steps.filter(i => now.rows[voice]?.[i - 1] != 'x')
+const knob = (...names) => names.map(n => ['control', index[n]])
+const row16 = voice => [['voice', VOICES.indexOf(voice)]]
+const count = what => now.notes.filter(n => n[what]).length
+const others = () => now.notes.filter((n, i) => n.note != first.notes[i]?.note).length
+const ACID = { cutoff: 24, reso: 93, envelope: 72, normal_decay: 46 }
 const CHAPTERS = {
-  note: { view: 'wave', held: true, knobs: [], set: { decay: 99 }, done: () => mine.waveform != start.waveform },
-  cutoff: { view: 'tones', knobs: ['cutoff'], set: { decay: 99 }, filter: true,
-    done: s => (s.low ||= knobs.cutoff < 12) && knobs.cutoff > 30 },
-  reso: { view: 'tones', knobs: ['reso', 'cutoff'], set: { decay: 99, cutoff: 38 }, filter: true,
-    done: s => { if (knobs.reso < 88) s.from = null; else s.from ??= knobs.cutoff; return s.from != null && Math.abs(knobs.cutoff - s.from) > 9 } },
-  envelope: { view: 'tones', knobs: ['envelope', 'normal_decay'], set: { cutoff: 24, reso: 92 }, filter: true,
-    done: s => knobs.envelope > 45 && Math.abs(knobs.normal_decay - start.normal_decay) > 14 },
-  pattern: { view: 'steps', knobs: [], set: { cutoff: 24, reso: 93, envelope: 72, normal_decay: 46 }, done: s => s.accents && s.slides },
-  drive: { view: 'wave', knobs: ['drive'], set: { cutoff: 34, reso: 88, envelope: 62, normal_decay: 50 }, done: () => knobs.drive > 72 && knobs.muffler == PEDAL },
-  drums: { view: 'drums', knobs: [], drums: true, set: { cutoff: 24, reso: 93, envelope: 66, normal_decay: 46, drive: 58, muffler: PEDAL },
-    done: () => Object.keys(DRUMS).every(d => mine.drums[d]) },
-  ride: { view: 'tones', knobs: ['cutoff', 'reso'], drums: true, set: { cutoff: 16, reso: 86, envelope: 66, normal_decay: 48, drive: 58, muffler: PEDAL }, filter: true, drops: true,
-    done: s => (s.top ||= knobs.cutoff > 62) && knobs.cutoff < 34 },
+  note: { view: 'wave', held: true, set: { decay: 99 }, tasks: [
+    { at: () => knob('WAVEFORM'), done: (s, m) => (m.square ||= s.waveform == 1) && s.waveform == 0 }] },
+  cutoff: { view: 'tones', set: { decay: 99 }, tasks: [
+    { at: () => knob('CUTOFF'), done: s => s.cutoff < 8 }, { at: () => knob('CUTOFF'), done: s => s.cutoff > 45 }] },
+  reso: { view: 'tones', set: { decay: 99, cutoff: 38 }, tasks: [
+    { at: () => knob('RESO'), done: s => s.reso >= 90 },
+    { at: () => knob('CUTOFF'), done: (s, m) => Math.abs(s.cutoff - (m.from ??= s.cutoff)) > 9 }] },
+  envelope: { view: 'tones', set: { cutoff: 24, reso: 92 }, tasks: [
+    { at: () => knob('ENVELOPE'), done: s => s.envelope > 60 },
+    { at: () => knob('NORM DEC'), done: (s, m) => (m.low ||= s.normal_decay < 36) & (m.high ||= s.normal_decay > 64) }] },
+  pattern: { view: 'steps', set: ACID, tasks: [
+    { at: () => [['accent']], low: true, done: () => count('accent') > 1 }, { at: () => [['slide']], low: true, done: () => count('slide') > 0 }] },
+  drive: { view: 'wave', set: { cutoff: 34, reso: 88, envelope: 62, normal_decay: 50 }, tasks: [
+    { at: () => knob('DRIVE'), done: s => s.drive > 75 }, { at: () => knob('MUFFLER'), done: s => s.muffler == PEDAL }] },
+  kick: { view: 'drums', part: 1, solo: true, rows: ['BD'], set: { bd_decay: 12 }, tasks: [
+    { at: () => [['other']], done: s => s.machine == 'Drums' },
+    { at: () => row16('BD'), ask: { BD: [1, 5, 9, 13] }, done: () => !missing('BD', [1, 5, 9, 13]).length },
+    { at: () => knob('BD DECAY'), done: s => s.bd_decay > 25 }] },
+  hats: { view: 'drums', part: 1, solo: true, drums: true, rows: ['OH', 'CH'], set: {}, tasks: [
+    { at: () => row16('OH'), ask: { OH: [3, 7, 11, 15] }, done: () => !missing('OH', [3, 7, 11, 15]).length },
+    { at: () => row16('CH'), done: () => hits('CH') > 3 }] },
+  snare: { view: 'drums', part: 1, solo: true, drums: true, rows: ['CP', 'SD'], set: {}, tasks: [
+    { at: () => row16('CP'), ask: { CP: [5, 13] }, done: () => !missing('CP', [5, 13]).length },
+    { at: () => row16('SD'), done: () => hits('SD') > 0 }] },
+  grit: { view: 'drums', part: 1, solo: true, drums: true, rows: ['AC'], set: { dist_drive: 20, distortion: 0 }, tasks: [
+    { at: () => knob('DISTORTION'), done: s => s.distortion == 1 },
+    { at: () => knob('drum DRIVE'), done: s => s.dist_drive > 55 }, { at: () => row16('AC'), done: () => hits('AC') > 0 }] },
+  line: { view: 'steps', part: 2, set: { cutoff: 20, reso: 88, envelope: 66, normal_decay: 48, drive: 56, muffler: PEDAL }, tasks: [
+    { at: () => [['step']], low: true, done: () => others() > 2 }, { at: () => [['step']], low: true, done: () => others() > 7 }] },
+  ride: { view: 'tones', part: 2, set: { cutoff: 16, reso: 86, envelope: 66, normal_decay: 48, drive: 58, muffler: PEDAL }, drops: true, tasks: [
+    { at: () => knob('CUTOFF'), done: s => s.cutoff > 60 }, { at: () => knob('CUTOFF'), done: s => s.cutoff < 34 }] },
 }
-const order = COPY.chapters.map(c => c.id), kept = {}, been = new Set()
+const DRUM_KNOBS = ['bd_decay', 'bd_tune', 'hat_decay', 'snappy', 'distortion', 'dist_drive', 'dist_tone', 'dist_level', 'drum_volume', 'bass_drum', 'snare', 'cymbal_clap', 'hi_hat', 'drum_accent']
+const order = COPY.chapters.map(c => c.id), been = new Set(), index = {}
+/* What goes on from one chapter to the next */
+const mine = { line: raised(LINE), rows: {}, drums: {} }
 
-let sound, wasm, stage, spectrum, wave, at = -1, knobs = { ...BASE }, start = {}, seen = {}, active = 0, before = false, touched = false, finished = false
-let dirty = false, now = { step: 0, drum: 0, running: false }, struck = 0, bar = 0
+let sound, stage, spectrum, wave, at = -1, task = 0, memo = {}, first = { notes: [] }, startText = '', mineText = '', before = false
+const now = { step: -1, drum: -1, running: false, notes: [], rows: {}, s: {} }
+let struck = 0, bar = 0, pick = false
 const chapter = () => CHAPTERS[order[at]]
 
 /* ---- Session */
-// High DRIVE is also much louder. Here that is taken back, so only the colour changes
-const even = v => ({ ...v, volume: Math.round(v.volume * 10 ** (-Math.max(0, v.drive - 50) * .0066)) })
-// Either machine can be switched off to hear the other alone, wherever both play
-const heard = { bass: true, drums: true }
-const alone = v => at >= 0 && !chapter().drums ? v : { ...v, ...!heard.bass && { volume: 0 }, ...!heard.drums && { drum_volume: 0 } }
-const parts = `<div class="pair" role="group" aria-label="What you hear"><button data-part="bass">Bassline</button><button data-part="drums">Drums</button></div>`
-const showParts = () => { for (const b of document.querySelectorAll('[data-part]')) b.setAttribute('aria-pressed', heard[b.dataset.part]) }
-const write = (values, notes, rows) => `curves = 2
+// Either machine can be switched off to hear the other alone
+const heard = { bass: true, drums: true, room: true }
+const write = (values, notes, rows, muted = false) => `curves = 2
+muted = [${muted ? '"bassline"' : ''}]
+pinned = "reso"
 [knobs]
-${Object.entries(alone(even(values))).map(([n, v]) => `${n} = ${v}`).join('\n')}
+${Object.entries(values).map(([n, v]) => `${n} = ${v}`).join('\n')}
 [bassline]
 pattern = 1
-patterns = ["${raised(notes)}"]
+patterns = ["${notes}"]
 [drums]
 pattern = 1
 patterns = [{${rows.map(([n, r]) => `${n} = "${r}"`).join(', ')}}]
 `
-const rowsOf = names => names.flatMap(d => Object.entries(DRUMS[d]))
 const demo = bar => {
   // Opens for a long time, falls back while the kick is away, and comes back wide open
   const b = bar % BARS, up = b < 24 ? b / 24 * .8 : b < 28 ? .8 - (b - 24) / 4 * .5 : .75 + (b - 28) / 12 * .25
   // Without the kick just before the end, so its return is felt
-  const drums = Object.keys(DRUMS).filter(d => b >= ENTER[d] && !(d == 'Kick' && b >= 24 && b < 28))
-  return write({ ...BASE, ...CHAPTERS.ride.set, reso: 88, volume: 82, drum_volume: 62, cutoff: Math.round(4 + 44 * up), drive: Math.round(52 + 14 * up) }, FINAL, rowsOf(drums))
+  const drums = Object.entries(DRUMS).filter(([d]) => b >= ENTER[d] && !(d == 'BD' && b >= 24 && b < 28))
+  const values = { ...BASE, ...CHAPTERS.ride.set, distortion: 1, reso: 88, volume: 82, cutoff: Math.round(4 + 44 * up), drive: Math.round(52 + 14 * up) }
+  if (!heard.bass) values.volume = 0
+  if (!heard.drums) values.drum_volume = 0
+  return write(values, raised(FINAL), drums)
 }
-const session = () => {
-  const c = chapter(), k = before ? { ...knobs, ...start.knobs } : knobs
-  const steps = before && order[at] == 'pattern' ? LINE : mine.steps
-  const word = s => s.note == null ? '-' : (s.note > 12 || s.note == 12 ? s.note - 12 + '^' : s.note) + (s.accent ? 'a' : '') + (s.slide ? 's' : '')
-  const drums = before && order[at] == 'drums' ? {} : mine.drums
-  const rows = c.drums ? rowsOf(Object.keys(DRUMS).filter(d => drums[d])) : []
-  return write({ ...k, waveform: before && !at ? start.waveform : mine.waveform }, c.held ? HELD : steps.map(word).join(' '), rows)
+
+const parse = word => {
+  const m = /^(\d+)([_^]*)([as]*)$/.exec(word)
+  return m ? { note: +m[1] - ROOT + (m[2] == '^' ? 12 : m[2] == '_' ? -12 : 0), accent: m[3].includes('a'), slide: m[3].includes('s') } : { note: null }
 }
-const running = () => wasm.is_running()
-const play = on => { sound.wake(); if (on != running()) wasm.key(32); sound.feed() }
+/* The patterns as the program would save them */
+const read = () => {
+  const text = panel.save()
+  now.line = /\[bassline\][^]*?patterns = \["([^"]*)"/.exec(text)?.[1] ?? ''
+  now.notes = now.line.split(' ').map(parse)
+  now.rows = Object.fromEntries([...(text.split('[[drums.patterns]]')[1] ?? '').matchAll(/^(\w\w) = "(.*)"$/gm)].map(m => [m[1], m[2]]))
+  now.s = Object.fromEntries(panel.tell(2).map(([k, v]) => [k, v !== '' && !isNaN(v) ? +v : v]))
+}
 
 /* ---- Card */
-const TURN = 270, arc = (from, to) => {
-  const p = d => { const a = (d - 225) * Math.PI / 180; return [50 + 42 * Math.cos(a), 50 + 42 * Math.sin(a)].map(v => v.toFixed(2)).join(' ') }
-  return to - from < .5 ? '' : `M${p(from)}A42 42 0 ${to - from > 180 ? 1 : 0} 1 ${p(to)}`
+const toggle = (attrs, text) => `<button class="switch" role="switch" ${attrs}><span>${html(text)}</span><i></i></button>`
+const room = toggle('data-part="room"', page.room)
+const parts = `<div class="switches">${toggle('data-part="bass"', 'Bassline')}${toggle('data-part="drums"', 'Drums')}${room}</div>`
+const showParts = () => {
+  for (const b of document.querySelectorAll('[data-part]')) b.setAttribute('aria-checked', heard[b.dataset.part])
+  sound.room(heard.room && (at < 0 || chapter().part == 2))
 }
-const showKnobs = () => chapter().knobs.forEach((k, i) => {
-  const box = $('k-' + k), v = before ? start.knobs[k] : knobs[k], turn = v / 99 * TURN
-  box.classList.toggle('active', i == active)
-  box.setAttribute('aria-valuenow', v)
-  box.querySelector('.value').textContent = v
-  box.querySelector('.arc').setAttribute('d', arc(0, turn))
-  box.querySelector('.hand').setAttribute('transform', `rotate(${turn - 135} 50 50)`)
-})
-const turnTo = (k, v) => {
-  before = false
-  touched = true
-  knobs[k] = clamp(Math.round(v), 0, 99)
-  dirty = true
-  refresh()
+const showTasks = () => {
+  const c = chapter(), all = task >= c.tasks.length
+  document.querySelectorAll('.tasks li').forEach((li, i) => { li.className = i < task ? 'ok' : i == task ? 'on' : '' })
+  $('done').textContent = all ? COPY.chapters[at].done : ''
+  $('next')?.classList.toggle('go', all)
+  if ($('fill')) $('fill').hidden = all
+  if (all && at == order.length - 1) $('end').hidden = false
 }
-const pick = i => { active = i; showKnobs() }
-const refresh = () => {
-  showKnobs()
-  $('compare').hidden = !touched
-  $('compare').textContent = before ? page.mine : page.start_sound
-  $('compare').setAttribute('aria-pressed', before)
-  showParts()
-  $('pedal')?.setAttribute('aria-pressed', (before ? start.knobs : knobs).muffler == PEDAL)
-  for (const b of document.querySelectorAll('[data-wave]')) b.setAttribute('aria-pressed', b.dataset.wave == (before ? start.waveform : mine.waveform))
-  for (const b of document.querySelectorAll('[data-drum]')) b.setAttribute('aria-pressed', !!mine.drums[b.dataset.drum] && !before)
-  for (const b of document.querySelectorAll('[data-mark]')) b.setAttribute('aria-pressed', !before && mine.steps[b.dataset.i][b.dataset.mark])
+const compare = on => {
+  if (on) mineText = panel.save()
+  before = on
+  sound.load(on ? startText : mineText)
+  front()
+  $('compare').textContent = on ? page.mine : page.start_sound
 }
-const edit = change => { before = false; touched = true; change(); dirty = true; refresh() }
-
-const controls = c => ({
-  note: `<div class="pair" role="group" aria-label="Wave"><button data-wave="0">Saw</button><button data-wave="1">Square</button></div>`,
-  drums: `<div class="pair" role="group" aria-label="Drums">${Object.keys(DRUMS).map(d => `<button data-drum="${d}">${d}</button>`).join('')}</div>`,
-  drive: `<div class="pair"><button id="pedal">Pedal</button></div>`,
-  pattern: `<div class="steps">${[['accent', 'Accent'], ['slide', 'Slide']].map(([m, t]) => `<p>${t}</p>${mine.steps.map((_, i) =>
-    `<button data-mark="${m}" data-i="${i}" aria-label="${t} on step ${i + 1}"></button>`).join('')}`).join('')}</div>`,
-  ride: `<div class="pair" role="group" aria-label="Drums">${Object.keys(DRUMS).map(d => `<button data-drum="${d}">${d}</button>`).join('')}</div><div class="bars" id="bars" aria-hidden="true">${'<i></i>'.repeat(8)}</div>`,
-})[order[at]] ?? ''
-
+/* The machine the chapter is about comes to the front */
+const front = () => {
+  read()
+  const c = chapter()
+  if ((now.s.machine == 'Drums') != !!(c.drums || c.solo && task)) panel.press('0')
+}
 const show = to => {
-  if (at >= 0) kept[order[at]] = knobs
+  if (at >= 0) {
+    if (before) compare(false)
+    read()
+    if (!chapter().held) mine.line = now.line
+    for (const v of chapter().rows ?? []) mine.rows[v] = now.rows[v] ?? '.'.repeat(16)
+    if (chapter().part) for (const k of DRUM_KNOBS) mine.drums[k] = now.s[k]
+  }
   at = clamp(to, 0, order.length - 1)
   const c = chapter(), t = COPY.chapters[at], last = at == order.length - 1
   been.add(at)
-  start = { knobs: { ...BASE, ...c.set }, waveform: mine.waveform, ...BASE.normal_decay && { normal_decay: (c.set.normal_decay ?? BASE.normal_decay) } }
-  knobs = kept[order[at]] ?? { ...start.knobs }
-  seen = {}
-  row.fill(0)
-  // Whoever jumped here still gets the whole track
-  if (order[at] == 'ride' && !Object.values(mine.drums).some(Boolean)) for (const d in DRUMS) mine.drums[d] = true
-  active = 0
-  before = touched = finished = false
+  // Whoever jumped here still gets the drums of the chapters before
+  order.slice(0, at).forEach((id, i) => { if (!been.has(i)) for (const v of CHAPTERS[id].rows ?? []) mine.rows[v] ??= DRUMS[v] })
+  const values = { ...BASE, ...mine.drums, ...c.set }
+  if (c.part == 2 && !been.has(order.indexOf('grit'))) values.distortion = 1
+  startText = write(values, c.held ? raised(HELD) : mine.line, c.part ? Object.entries(mine.rows).filter(([v]) => !c.rows?.includes(v) || been.has(order[at])) : [], c.solo)
+  been.add(order[at])
+  if (!sound.load(startText)) console.error('session refused', startText)
+  task = 0
+  memo = {}
+  before = false
+  pick = true
   bar = 0
-  $('card').innerHTML = `<h2 tabindex="-1">${html(t.title)}</h2><p>${html(t.lead)}</p><p class="task">${html(t.task)}</p>
-${controls(c)}${c.drums ? `<p class="part">Hear one alone</p>${parts}` : ''}${c.knobs.length ? `<div class="knobs">${c.knobs.map(k => `<div class="knob" id="k-${k}" role="slider" tabindex="0" aria-label="${KNOB[k]}" aria-valuemin="0" aria-valuemax="99">
-<svg viewBox="0 0 100 92" aria-hidden="true"><path class="track" d="${arc(0, TURN)}"/><path class="arc"/><circle class="cap" cx="50" cy="50" r="31"/><path class="hand" d="M50 36V23"/></svg>
-<div class="name">${KNOB[k]}</div><div class="value"></div></div>`).join('')}</div>` : ''}
+  row.fill(0)
+  front()
+  read()
+  first = { notes: now.notes }
+  $('card').innerHTML = `<p class="which">${html(page.parts[c.part ?? 0])}</p><h2 tabindex="-1">${html(t.title)}</h2><p>${keys(t.lead)}</p>
+<ol class="tasks">${t.tasks.map(x => `<li>${keys(x)}</li>`).join('')}</ol>
+${c.rows ? `<p><button id="fill">${html(page.fill)}</button></p>` : ''}${c.part == 2 ? `<div class="switches">${room}</div>` : ''}${last ? `<div class="bars" id="bars" aria-hidden="true">${'<i></i>'.repeat(8)}</div>` : ''}
 <p class="done" id="done" role="status"></p>
-<p><button id="compare" hidden></button></p>
-<div class="nav">${at ? `<button id="back">${html(page.back)}</button>` : ''}${last ? '' : `<button id="next" class="go">${html(page.next)}</button>`}</div>
+<div class="nav">${at ? `<button id="back">${html(page.back)}</button>` : ''}${last ? '' : `<button id="next">${html(page.next)}</button>`}</div>
+<p><button id="compare" class="quiet" hidden>${html(page.start_sound)}</button></p>
 <div id="end" hidden><h2>${html(page.end_title)}</h2><p>${html(page.end_text)}</p><p><a href="./">${html(page.link_panel)}</a> &nbsp; <a href="https://github.com/konstantindenerz/grooveterm">${html(page.link_terminal)}</a></p></div>
-<details><summary>${html(page.more)}</summary>${t.more.map(m => `<h3>${html(m.q)}</h3><p>${html(m.a)}</p>`).join('')}</details>
-<details><summary>${html(page.glossary_title)}</summary><dl>${COPY.glossary.map(g => `<dt>${html(g.term)}</dt><dd>${html(g.text)}</dd>`).join('')}</dl></details>`
+<details><summary>${html(page.more)}</summary>${t.more.map(m => `<h3>${html(m.q)}</h3><p>${keys(m.a)}</p>`).join('')}</details>
+<details><summary>${html(page.glossary_title)}</summary><dl>${COPY.glossary.map(g => `<dt>${html(g.term)}</dt><dd>${html(g.text)}</dd>`).join('')}</dl></details>
+<p class="dim small">${keys(page.keys)}</p>`
   $('card').scrollTop = 0
   $('look').textContent = t.look
   $('chapters').innerHTML = COPY.chapters.map((x, i) => `<li><button data-go="${i}" class="${been.has(i) ? 'been' : ''}" aria-label="${i + 1}: ${html(x.title)}" title="${html(x.title)}" ${i == at ? 'aria-current="step"' : ''}>${i + 1}</button></li>`).join('')
-  c.knobs.forEach((k, i) => bindKnob($('k-' + k), k, i))
   stage.clear(c.view == 'wave' ? .5 : 0)
-  stage.camera({ tones: { turn: -.42, tilt: .5, far: 11, y: .8 }, wave: { turn: -.5, tilt: .42, far: 10.4, y: -.1 }, steps: { turn: -.3, tilt: .62, far: 9.4, y: .3 }, drums: { turn: -.3, tilt: .8, far: 9.6, y: 0 } }[c.view])
-  dirty = true
-  refresh()
-}
-
-const bindKnob = (box, k, i) => {
-  let from = null
-  box.onfocus = () => pick(i)
-  box.onpointerdown = e => { from = [e.clientX, e.clientY, knobs[k]]; box.setPointerCapture(e.pointerId); pick(i) }
-  box.onpointermove = e => { if (from) turnTo(k, from[2] + (from[1] - e.clientY + (e.clientX - from[0]) * .6) * .55) }
-  box.onpointerup = box.onpointercancel = () => { from = null }
-  box.addEventListener('wheel', e => { e.preventDefault(); pick(i); turnTo(k, knobs[k] - Math.sign(e.deltaY) * 2) }, { passive: false })
+  stage.camera({ tones: { turn: -.42, tilt: .5, far: 8.3, y: .7 }, wave: { turn: -.5, tilt: .42, far: 7.8, y: -.1 }, steps: { turn: -.3, tilt: .62, far: 7, y: .2 }, drums: { turn: -.3, tilt: .8, far: 7.2, y: 0 } }[c.view])
+  showParts()
+  showTasks()
+  // The spots of the new chapter are there after the next frame
+  setTimeout(aim, 60)
+  canvas.focus({ preventScroll: true })
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'), d = b?.dataset
   if (!b) return
   if (b.id == 'go') return begin()
   if (b.id == 'listen') return listen()
-  if (d.go) show(+d.go)
-  else if (b.id == 'compare') { before = !before; dirty = true; refresh() }
-  else if (d.part) { heard[d.part] = !heard[d.part]; dirty = true; showParts() }
-  else if (b.id == 'pedal') edit(() => { knobs.muffler = knobs.muffler == PEDAL ? 0 : PEDAL })
-  else if (d.wave) edit(() => { mine.waveform = +d.wave })
-  else if (d.drum) edit(() => { mine.drums[d.drum] = !mine.drums[d.drum] })
-  else if (d.mark) edit(() => { const s = mine.steps[d.i]; s[d.mark] = !s[d.mark]; if (s[d.mark]) seen[d.mark + 's'] = true })
+  if (d.go) return show(+d.go)
+  if (d.part) { heard[d.part] = !heard[d.part]; sent = ''; showParts() }
+  else if (b.id == 'compare') compare(!before)
+  else if (b.id == 'fill') {
+    read()
+    const rows = { ...now.rows }, values = Object.fromEntries(Object.keys(BASE).map(k => [k, now.s[k]]))
+    for (const v of chapter().rows) rows[v] = DRUMS[v]
+    sound.load(write(values, now.line, Object.entries(rows), true))
+    task = Math.max(task, order[at] == 'kick' ? 1 : 0)
+    front()
+  }
   else if (b.id == 'back') show(at - 1)
   else if (b.id == 'next') show(at + 1)
-  else if (b.id == 'play') play(!running())
+  else if (b.id == 'play') panel.press(' ')
 })
 document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return
+  const go = { PageDown: 1, PageUp: -1 }[e.key]
   if (at < 0 && e.key == ' ' && !e.target.closest?.('button,a')) { e.preventDefault(); listen() }
-  if (at < 0 || e.metaKey || e.ctrlKey || e.altKey) return
-  const onButton = e.target.closest?.('button,a,summary'), list = chapter().knobs
-  const by = { ArrowUp: 1, ArrowDown: -1 }[e.key], side = { ArrowRight: 1, ArrowLeft: -1 }[e.key], go = { PageDown: 1, PageUp: -1 }[e.key]
-  if (e.key == ' ' && !onButton) play(!running())
-  else if (go) show(at + go)
-  else if (by && list.length) turnTo(list[active], knobs[list[active]] + by * (e.shiftKey ? 10 : 2))
-  else if (side && list.length > 1) { pick((active + side + list.length) % list.length); $('k-' + list[active]).focus() }
-  else return
-  e.preventDefault()
+  if (at >= 0 && go) { e.preventDefault(); show(at + go) }
 })
+
+/* ---- The panel below the picture. The camera goes to what the task is about */
+const aim = () => {
+  const deck = $('deck'), W = deck.clientWidth, H = deck.clientHeight, zoom = $('zoom'), c = chapter(), t = at < 0 ? null : c.tasks[task]
+  const { width, height } = panel.cell(), all = panel.tell(1).map(([kind, n, x, y, w, h]) => ({ kind, n: +n, x: +x, y: +y, w: +w, h: +h }))
+  const wanted = t ? t.at() : [], spots = all.filter(s => wanted.some(([kind, n]) => s.kind == kind && (n == null || s.n == n)) && (!t.low || s.y > 24))
+  const whole = Math.min(W / 1250, H / 652)
+  let scale = whole, left = 0, top = 0, w = 1250, h = 652
+  // The filter chapters start on CUTOFF, so the arrows work at once and lead to its neighbours
+  if (pick && t && c.view == 'tones') {
+    const s = all.find(s => s.kind == 'control' && s.n == index.CUTOFF)
+    if (s) panel.select(s.x + (s.w >> 1), s.y + (s.h >> 1))
+    pick = false
+  }
+  mark2.hidden = !spots.length
+  if (spots.length) {
+    left = Math.min(...spots.map(s => s.x)) * width; top = Math.min(...spots.map(s => s.y)) * height
+    w = Math.max(...spots.map(s => s.x + s.w)) * width - left; h = Math.max(...spots.map(s => s.y + s.h)) * height - top
+    Object.assign(mark2.style, { left: left - 3 + 'px', top: top - 3 + 'px', width: w + 6 + 'px', height: h + 6 + 'px' })
+    // Wide rows may be cut on a phone, but stay big enough for a finger
+    scale = Math.max(whole, Math.min(1.5, Math.max(.75, W * .94 / w), H * .8 / h))
+  }
+  const to = (from, size, space, full) => full * scale <= space ? (space - full * scale) / 2 : clamp(size * scale > space ? 8 - from * scale : space / 2 - (from + size / 2) * scale, space - full * scale, 0)
+  zoom.style.transform = `translate(${to(left, w, W, 1250)}px,${to(top, h, H, 652)}px) scale(${scale})`
+  // Outlines on the steps that are still missing
+  const cells = Object.entries(t?.ask ?? {}).flatMap(([v, steps]) => missing(v, steps).map(i => all.filter(s => s.kind == 'voice' && s.n == VOICES.indexOf(v) && s.w < 10 && s.h == 1)[i - 1])).filter(Boolean)
+  const key = cells.map(s => s.x + ',' + s.y).join()
+  if (key != aim.key) { aim.key = key; $('asks').innerHTML = cells.map(s => `<i style="left:${s.x * width}px;top:${s.y * height}px;width:${s.w * width - 4}px;height:${s.h * height}px"></i>`).join('') }
+}
 
 /* ---- Pictures */
 const LOW = 45, HIGH = 11000, OCT = Math.log2(HIGH / LOW), W = 7.6, D = 6.5
@@ -218,7 +262,7 @@ let peak = .1
 const ribbon = () => {
   wave.getFloatTimeDomainData(samples)
   // Two waves of the note that plays, so high and low ones look alike
-  const note = chapter().held ? 0 : mine.steps[now.step]?.note ?? 0
+  const note = chapter().held ? 0 : now.notes[now.step]?.note ?? 0
   const period = sound.rate() / (65.4 * 2 ** (note / 12)), span = period * 2.1, step = span / 160
   // The start that fits the row before best, so the wave stands still
   let best = 0, least = Infinity
@@ -234,9 +278,9 @@ const ribbon = () => {
   for (let i = 0; i < 160; i++) row[i] = .5 + .46 * last[i] / peak
 }
 const RED = [.74, .09, .18, 0], DIM = [.2, .12, .14, 0], COLD = [.45, .5, .6, 0]
-const height = s => s.note == null ? .06 : .28 + s.note / 22 * 1.9
+const height = s => s.note == null ? .06 : .28 + Math.max(-3, s.note) / 22 * 1.9
 const blocks = () => {
-  const w = W / 16, steps = before ? LINE : mine.steps
+  const w = W / 16, steps = now.notes
   steps.forEach((s, i) => {
     const x = (i + .5) * w - W / 2, on = now.running && now.step == i, next = steps[(i + 1) % 16]
     const h = height(s), to = s.slide && next.note != null && i < 15 ? height(next) : h
@@ -246,12 +290,11 @@ const blocks = () => {
 }
 const grid = () => {
   const w = W / 16
-  ROWS.forEach(([group, voice], r) => {
-    const hits = DRUMS[group][voice], active = mine.drums[group] && !before
+  ROWS.forEach((voice, r) => {
     for (let i = 0; i < 16; i++) {
-      const hit = hits[i] == 'x', on = now.running && now.drum == i, x = (i + .5) * w - W / 2, z = 2 - r
-      const ink = hit && active ? on ? [1, .6, .5, .6] : RED : i % 4 ? DIM : [.3, .19, .21, 0]
-      stage.box(x, z, w * .8, .76, -.6, hit ? active ? on ? .55 : .1 : -.38 : -.52, ink)
+      const hit = now.rows[voice]?.[i] == 'x', on = now.running && now.drum == i, x = (i + .5) * w - W / 2, z = 2 - r, loud = now.rows.AC?.[i] == 'x'
+      const ink = hit ? on ? [1, .6, .5, .6] : loud ? [1, .3, .26, .55] : RED : i % 4 ? DIM : [.3, .19, .21, 0]
+      stage.box(x, z, w * .8, .76, -.6, hit ? (on ? .55 : .1) + (loud ? .25 : 0) : -.52, ink)
     }
   })
 }
@@ -315,29 +358,36 @@ const curve = k => {
     mark(0, 'step 1', -W / 2, -1.1, 1.5)
     mark(1, 'step 16', W / 2, -1.1, 1.5, false, 1)
   } else {
-    ;[['Kick', 2], ['Snare', 1], ['Clap', 0], ['Hats', -1.5]].forEach(([t, z], i) => mark(i, t, -W / 2 - .12, -.35, z, mine.drums[t], 1))
+    ;[['Kick', 2, 'BD'], ['Snare', 1, 'SD'], ['Clap', 0, 'CP'], ['Hats', -1.5, 'OH']].forEach(([t, z, v], i) => mark(i, t, -W / 2 - .12, -.35, z, hits(v), 1))
   }
 }
 
-const watch = time => {
-  wasm.draw(80, 24, time, sound.heard())
-  const s = Object.fromEntries(sound.tell(2)), step = s.step === '' ? -1 : +s.step
+let still = 0
+const watch = () => {
+  const s = Object.fromEntries(panel.tell(2)), step = s.step === '' ? -1 : +s.step
   now.running = s.running == 'true'
+  now.drum = s.drum_step === '' ? -1 : +s.drum_step
   if (step != now.step) {
     if (step == 0) bar = (bar + 1) % 8
     // A slide does not strike the filter again
-    if (!chapter().held && step >= 0 && mine.steps[step].note != null && !mine.steps[(step + 15) % 16].slide) struck = performance.now()
+    if (!chapter().held && step >= 0 && now.notes[step]?.note != null && !now.notes[(step + 15) % 16]?.slide) struck = performance.now()
     now.step = step
-    for (const b of document.querySelectorAll('[data-mark]')) b.classList.toggle('now', +b.dataset.i == step)
     if ($('bars')) [...$('bars').children].forEach((b, i) => b.classList.toggle('on', now.running && i <= bar))
   }
-  now.drum = s.drum_step === '' ? -1 : +s.drum_step
   const label = now.running ? 'stop' : 'run'
   if ($('run').textContent != label) $('run').textContent = label
-  if (finished || !chapter().done(seen)) return
-  finished = true
-  $('done').textContent = COPY.chapters[at].done
-  if (at == order.length - 1) $('end').hidden = false
+  if (still++ % 3) return
+  read()
+  // High DRIVE is also much louder. Here that is taken back, so only the colour changes
+  sound.level(order[at] == 'drive' ? 10 ** (-Math.max(0, now.s.drive - 50) * .0132) : 1)
+  const c = chapter()
+  if (!before) {
+    const from = task
+    while (c.tasks[task]?.done(now.s, memo)) { task++; memo = {} }
+    if (from != task) showTasks()
+    if (panel.save() != startText && task) $('compare').hidden = false
+  }
+  aim()
 }
 let shown = 0, failed = false, playing = false, began = 0, sent = ''
 const frame = time => {
@@ -347,7 +397,6 @@ const frame = time => {
   shown = time
   if (at < 0) {
     if (playing) {
-      wasm.draw(80, 24, time, sound.heard())
       const text = demo((performance.now() - began) / 60000 * BASE.tempo / 4)
       if (text != sent) { sent = text; sound.load(text) }
       tones()
@@ -356,33 +405,34 @@ const frame = time => {
     stage.draw({ kind: 'blocks', drops: true, time: time / 1000 })
     return
   }
-  if (dirty) { dirty = false; if (!sound.load(session())) console.error('session refused', session()) }
-  if (tick) watch(time)
+  if (tick) watch()
   const c = chapter()
   if (c.view == 'tones' || c.view == 'wave') {
     if (tick && now.running) { c.view == 'tones' ? tones() : ribbon(); stage.push(row, c.view == 'tones') }
-    stage.draw({ kind: 'surface', mid: c.view == 'wave' ? .5 : 0, drops: c.drops, time: time / 1000, heat: c.drops ? knobs.cutoff / 99 : 0 })
+    stage.draw({ kind: 'surface', mid: c.view == 'wave' ? .5 : 0, drops: c.drops, time: time / 1000, heat: c.drops ? now.s.cutoff / 99 : 0 })
   } else {
     c.view == 'steps' ? blocks() : grid()
     stage.draw({ kind: 'blocks' })
   }
-  curve(before ? start.knobs : knobs)
+  curve(now.s)
 }
 
 /* ---- Start */
-const problem = e => { $('card').insertAdjacentHTML('beforeend', `<p id="problem">This page could not start in your browser: ${html(e.message)}</p>`) }
+const problem = e => { failed = true; $('card').insertAdjacentHTML('beforeend', `<p id="problem">This page could not start in your browser: ${html(e.message)}</p>`) }
+const panel = Panel({ canvas, listens: () => at >= 0 })
 const ready = async () => {
-  if (wasm) return
-  sound = Sound()
-  wasm = await sound.begin()
-  spectrum = sound.analyser(2048)
-  wave = sound.analyser(4096)
+  await panel.ready
+  sound = panel.sound
+  sound.wake()
+  spectrum ??= sound.analyser(2048)
+  wave ??= sound.analyser(4096)
 }
+const play = on => { sound.wake(); if (on != panel.running()) panel.press(' ') }
 let busy = false
 const once = async work => {
   if (busy || failed) return
   busy = true
-  try { await work() } catch (e) { failed = true; problem(e) }
+  try { await work() } catch (e) { problem(e) }
   busy = false
 }
 const listen = () => once(async () => {
@@ -403,13 +453,9 @@ const begin = () => once(async () => {
   if (playing) play(false)
   playing = false
   document.body.classList.remove('intro')
-  heard.bass = heard.drums = true
   $('play').hidden = $('chapters').hidden = false
   show(0)
-  sound.load(session())
-  dirty = false
   play(true)
-  $('card').querySelector('h2').focus({ preventScroll: true })
 })
 $('version').textContent = VERSION
 $('l-guide').textContent = page.link_guide
@@ -417,9 +463,14 @@ $('l-panel').textContent = page.link_panel
 $('card').innerHTML = `<h1>${html(page.title)}</h1><p>${html(page.intro)}</p><p><button id="go" class="go">${html(page.start)}</button> <button id="listen">${html(page.listen)}</button></p>
 <div id="parts" hidden>${parts}</div>
 <p class="dim">${html(page.sound_hint)} ${html(page.speaker_hint)}</p><p class="dim">${html(page.inspiration)}</p><p class="dim small">${html(page.notice)}</p>`
+panel.ready.then(() => {
+  for (const [what, n, machine, , name] of panel.tell(0)) if (what == 'control') index[machine == 'Drums' && name in index ? 'drum ' + name : name] ??= +n
+  aim()
+  new ResizeObserver(aim).observe($('deck'))
+}).catch(problem)
 try {
   stage = Stage($('stage'))
   stage.camera({ turn: -.35, tilt: 1.12, far: 9.3, y: 0 })
   requestAnimationFrame(frame)
-} catch (e) { failed = true; problem(e) }
+} catch (e) { problem(e) }
 }
