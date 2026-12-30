@@ -1,6 +1,6 @@
 /* The acid tutorial: the real panel, a picture of the sound and one thing to do. Texts: acid-text.js */
 {
-const $ = id => document.getElementById(id), canvas = $('screen'), mark2 = $('mark')
+const $ = id => document.getElementById(id), canvas = $('screen')
 const html = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const keys = s => html(s).replace(/`([^`]+)`/g, '<kbd>$1</kbd>')
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -9,14 +9,16 @@ const page = COPY.page
 /* ---- The track. Notes in semitones above E flat */
 const ROOT = 3, raised = notes => notes.replace(/\d+/g, n => +n + ROOT > 12 ? +n + ROOT - 12 + '^' : +n + ROOT)
 /* The finished track of the first page: how it builds up, bar by bar */
-const FINAL = '0a 0 0^ 0 3s 0 0^a 0 0 0^s 0a 3 0 0^a 0s 0^'
-const ENTER = { BD: 4, OH: 8, CH: 8, CP: 16, SD: 16, AC: 16 }, BARS = 40
+const FINAL = '0a - 0 0^ 0s 3 0 0^a 0 - 0 0^s 0a 0 1 0^a'
+const ENTER = { BD: 4, CH: 8, OH: 12, CP: 16, AC: 16, SD: 20 }, BARS = 40
+// The roll before the kick is back
+const ROLL = ['x...x...x...x...', 'x.x.x.x.x.x.x.x.', 'xxxxxxxxxxxxxxxx']
 const HELD = '0 ~ ~ ~ ~ ~ - - 0 ~ ~ ~ ~ ~ - -', LINE = '0 0 0^ 0 3 0 0^ 0 0 0^ 0 3 0 0^ 0 0^'
 /* The drums as they are filled in for those who ask */
-const DRUMS = { BD: 'x...x...x...x...', OH: '..x...x...x...x.', CH: 'xx.xxx.xxx.xxx.x', CP: '....x.......x...', SD: '.......x.x.....x', AC: 'x.......x.......' }
+const DRUMS = { BD: 'x...x...x...x...', OH: '..x...x...x...x.', CH: 'xx.xxx.xxx.xxx.x', CP: '....x.......x...', SD: '.......x.x.....x', AC: '..x...x...x...x.' }
 const ROWS = ['BD', 'SD', 'CP', 'OH', 'CH'], VOICES = ['AC', 'BD', 'SD', 'LT', 'HT', 'CY', 'CP', 'OH', 'CH']
-const BASE = { tempo: 136, shuffle: 0, tune: 0, waveform: 0, cutoff: 99, reso: 0, envelope: 0, decay: 90, accent: 80, soft_attack: 0,
-  normal_decay: 50, accent_decay: 42, tracking: 0, drive: 50, slide: 10, volume: 70, bass_drum: 92, bd_tune: 52, bd_decay: 22, hi_hat: 48, snare: 66, cymbal_clap: 76, hat_decay: 44, snappy: 55, drum_accent: 45,
+const BASE = { tempo: 136, shuffle: 0, tune: 0, waveform: 0, cutoff: 99, reso: 0, envelope: 0, decay: 90, accent: 90, soft_attack: 0,
+  normal_decay: 50, accent_decay: 42, tracking: 0, drive: 50, slide: 10, volume: 70, bass_drum: 92, bd_tune: 37, bd_decay: 36, hi_hat: 48, snare: 66, cymbal_clap: 76, hat_decay: 44, snappy: 55, drum_accent: 45,
   drum_volume: 84, muffler: 0, distortion: 0, dist_drive: 42, dist_tone: 74, dist_level: 64 }
 
 /* ---- Chapters: what each starts from, where on the panel its tasks are, and when they are done */
@@ -42,7 +44,7 @@ const CHAPTERS = {
   pattern: { view: 'steps', set: ACID, tasks: [
     { at: () => [['accent']], low: true, done: () => count('accent') > 1 }, { at: () => [['slide']], low: true, done: () => count('slide') > 0 }] },
   drive: { view: 'wave', set: { cutoff: 34, reso: 88, envelope: 62, normal_decay: 50 }, tasks: [
-    { at: () => knob('DRIVE'), done: s => s.drive > 75 }, { at: () => knob('MUFFLER'), done: s => s.muffler == PEDAL }] },
+    { at: () => knob('DRIVE'), done: s => s.drive > 75 }, { at: () => knob('DRIVE'), done: s => s.drive < 65 }, { at: () => knob('MUFFLER'), done: s => s.muffler == PEDAL }] },
   kick: { view: 'drums', part: 1, solo: true, rows: ['BD'], set: { bd_decay: 12 }, tasks: [
     { at: () => [['other']], done: s => s.machine == 'Drums' },
     { at: () => row16('BD'), ask: { BD: [1, 5, 9, 13] }, done: () => !missing('BD', [1, 5, 9, 13]).length },
@@ -55,12 +57,18 @@ const CHAPTERS = {
     { at: () => row16('SD'), done: () => hits('SD') > 0 }] },
   grit: { view: 'drums', part: 1, solo: true, drums: true, rows: ['AC'], set: { dist_drive: 20, distortion: 0 }, tasks: [
     { at: () => knob('DISTORTION'), done: s => s.distortion == 1 },
-    { at: () => knob('drum DRIVE'), done: s => s.dist_drive > 55 }, { at: () => row16('AC'), done: () => hits('AC') > 0 }] },
+    { at: () => knob('drum DRIVE'), done: s => s.dist_drive > 55 },
+    { at: () => knob('LEVEL'), done: s => s.dist_level < 58 }, { at: () => row16('AC'), done: () => hits('AC') > 0 }] },
   line: { view: 'steps', part: 2, set: { cutoff: 20, reso: 88, envelope: 66, normal_decay: 48, drive: 56, muffler: PEDAL }, tasks: [
-    { at: () => [['step']], low: true, done: () => others() > 2 }, { at: () => [['step']], low: true, done: () => others() > 7 }] },
+    { at: () => [['step']], low: true, done: () => others() > 2 },
+    { at: () => [['step']], low: true, done: () => now.notes.filter(n => n.note == null).length > 1 }, { at: () => [['step']], low: true, done: () => others() > 7 }] },
   ride: { view: 'tones', part: 2, set: { cutoff: 16, reso: 86, envelope: 66, normal_decay: 48, drive: 58, muffler: PEDAL }, drops: true, tasks: [
-    { at: () => knob('CUTOFF'), done: s => s.cutoff > 60 }, { at: () => knob('CUTOFF'), done: s => s.cutoff < 34 }] },
+    // Not in one jerk: it takes at least four bars
+    { at: () => knob('CUTOFF'), done: (s, m) => { m.from ??= s.cutoff; if (s.cutoff != m.from) m.since ??= performance.now(); return s.cutoff > 42 && performance.now() - m.since > 7000 } },
+    { at: () => now.s.machine == 'Drums' ? row16('BD') : [['other']], done: s => silent(s) },
+    { at: () => row16('BD'), done: s => !silent(s) }] },
 }
+const silent = s => String(s.muted).split(',')[1]?.includes('true')
 const DRUM_KNOBS = ['bd_decay', 'bd_tune', 'hat_decay', 'snappy', 'distortion', 'dist_drive', 'dist_tone', 'dist_level', 'drum_volume', 'bass_drum', 'snare', 'cymbal_clap', 'hi_hat', 'drum_accent']
 const order = COPY.chapters.map(c => c.id), been = new Set(), index = {}
 /* What goes on from one chapter to the next */
@@ -68,7 +76,7 @@ const mine = { line: raised(LINE), rows: {}, drums: {} }
 
 let sound, stage, spectrum, wave, at = -1, task = 0, memo = {}, first = { notes: [] }, startText = '', mineText = '', before = false
 const now = { step: -1, drum: -1, running: false, notes: [], rows: {}, s: {} }
-let struck = 0, bar = 0, pick = false
+let struck = 0, bar = 0, pick = false, arrow = 0
 const chapter = () => CHAPTERS[order[at]]
 
 /* ---- Session */
@@ -87,11 +95,12 @@ pattern = 1
 patterns = [{${rows.map(([n, r]) => `${n} = "${r}"`).join(', ')}}]
 `
 const demo = bar => {
-  // Opens for a long time, falls back while the kick is away, and comes back wide open
-  const b = bar % BARS, up = b < 24 ? b / 24 * .8 : b < 28 ? .8 - (b - 24) / 4 * .5 : .75 + (b - 28) / 12 * .25
-  // Without the kick just before the end, so its return is felt
-  const drums = Object.entries(DRUMS).filter(([d]) => b >= ENTER[d] && !(d == 'BD' && b >= 24 && b < 28))
-  const values = { ...BASE, ...CHAPTERS.ride.set, distortion: 1, reso: 88, volume: 82, cutoff: Math.round(4 + 44 * up), drive: Math.round(52 + 14 * up) }
+  // One long turn, a short dip when the kick goes, then up through the roll. It is open before the kick is back
+  const b = bar % BARS, up = b < 24 ? b / 24 * .7 : b < 25 ? .7 - (b - 24) * .4 : b < 28 ? .3 + (b - 25) / 3 * .7 : b < 36 ? 1 : 1 - (b - 36) / 4 * .5
+  const gone = b >= 24 && b < 28, roll = gone && b >= 25 ? ROLL[Math.floor(b) - 25] : null
+  const drums = Object.entries(DRUMS).filter(([d]) => b >= ENTER[d] && !(gone && (d == 'BD' || d == 'CP' || d == 'SD')))
+  if (roll) drums.push(['SD', roll])
+  const values = { ...BASE, ...CHAPTERS.ride.set, distortion: 1, reso: 91, volume: Math.round(74 + 14 * up), cutoff: Math.round(4 + 40 * up), drive: Math.round(50 + 8 * up) }
   if (!heard.bass) values.volume = 0
   if (!heard.drums) values.drum_volume = 0
   return write(values, raised(FINAL), drums)
@@ -161,7 +170,7 @@ const show = to => {
   memo = {}
   before = false
   pick = true
-  bar = 0
+  bar = half = 0
   row.fill(0)
   front()
   read()
@@ -193,6 +202,7 @@ document.addEventListener('click', e => {
   if (b.id == 'go') return begin()
   if (b.id == 'listen') return listen()
   if (d.go) return show(+d.go)
+  if (d.half) { half = +d.half; return aim() }
   if (d.part) { heard[d.part] = !heard[d.part]; sent = ''; showParts() }
   else if (b.id == 'compare') compare(!before)
   else if (b.id == 'fill') {
@@ -209,38 +219,72 @@ document.addEventListener('click', e => {
 })
 document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (e.key.startsWith('Arrow')) arrow = performance.now()
   const go = { PageDown: 1, PageUp: -1 }[e.key]
   if (at < 0 && e.key == ' ' && !e.target.closest?.('button,a')) { e.preventDefault(); listen() }
   if (at >= 0 && go) { e.preventDefault(); show(at + go) }
 })
 
-/* ---- The panel below the picture. The camera goes to what the task is about */
+/* ---- The panel floats below the picture. The camera flies to what the task is about, the rest is a blur */
+let half = 0
 const aim = () => {
-  const deck = $('deck'), W = deck.clientWidth, H = deck.clientHeight, zoom = $('zoom'), c = chapter(), t = at < 0 ? null : c.tasks[task]
+  const deck = $('deck'), W = deck.clientWidth, H = deck.clientHeight, c = chapter()
+  // After the last task it stays where it was
+  const t = at < 0 ? null : c.tasks[Math.min(task, c.tasks.length - 1)]
   const { width, height } = panel.cell(), all = panel.tell(1).map(([kind, n, x, y, w, h]) => ({ kind, n: +n, x: +x, y: +y, w: +w, h: +h }))
-  const wanted = t ? t.at() : [], spots = all.filter(s => wanted.some(([kind, n]) => s.kind == kind && (n == null || s.n == n)) && (!t.low || s.y > 24))
-  const whole = Math.min(W / 1250, H / 652)
-  let scale = whole, left = 0, top = 0, w = 1250, h = 652
+  const wanted = t ? t.at() : knob('CUTOFF', 'RESO'), spots = all.filter(s => wanted.some(([kind, n]) => s.kind == kind && (n == null || s.n == n)) && (!t?.low || s.y > 24))
   // The filter chapters start on CUTOFF, so the arrows work at once and lead to its neighbours
   if (pick && t && c.view == 'tones') {
     const s = all.find(s => s.kind == 'control' && s.n == index.CUTOFF)
     if (s) panel.select(s.x + (s.w >> 1), s.y + (s.h >> 1))
     pick = false
   }
-  mark2.hidden = !spots.length
+  // A task about one drum starts with that drum selected, so the keys mean the right row. An arrow
+  // still held from the last task would move on from there
+  const about = wanted.length == 1 && wanted[0][0] == 'voice' && now.s.machine == 'Drums' ? order[at] + task : ''
+  if (about && about != aim.about && performance.now() - arrow > 450) {
+    const s = all.find(s => s.kind == 'voice' && s.n == wanted[0][1] && s.w > 10 && s.h == 1)
+    // A second click on the same name mutes the drum, so that is taken back
+    if (s) {
+      const muted = () => String(panel.tell(2).find(([k]) => k == 'muted'))
+      const was = muted()
+      panel.select(s.x + 2, s.y)
+      if (muted() != was) panel.select(s.x + 2, s.y)
+      aim.about = about
+    }
+  }
+  if (!about) aim.about = ''
+  // Outlines on the steps that are still missing
+  const cells = Object.entries(task < (c?.tasks.length ?? 0) && t?.ask || {}).flatMap(([v, steps]) => missing(v, steps).map(i => all.filter(s => s.kind == 'voice' && s.n == VOICES.indexOf(v) && s.w < 10 && s.h == 1)[i - 1])).filter(Boolean)
+  const key = cells.map(s => s.x + ',' + s.y).join()
+  if (key != aim.key) {
+    aim.key = key
+    $('asks').innerHTML = cells.map(s => `<i style="left:${s.x * width}px;top:${s.y * height}px;width:${s.w * width - 4}px;height:${s.h * height}px"></i>`).join('')
+    if (cells.length) half = +(cells[0].x > 80)
+  }
+  // Whoever went somewhere else sees the whole panel, to find the way back
+  let left = 0, top = 0, w = 1250, h = 652, scale = Math.min(W / 1300, H / 680), cut = false, wide = false
+  // The selected knob stays in view, so the way to the other one can be seen
+  if (task < (c?.tasks.length ?? 0) && spots[0]?.kind == 'control' && now.s.control !== '') spots.push(...all.filter(s => s.kind == 'control' && s.n == now.s.control))
   if (spots.length) {
     left = Math.min(...spots.map(s => s.x)) * width; top = Math.min(...spots.map(s => s.y)) * height
     w = Math.max(...spots.map(s => s.x + s.w)) * width - left; h = Math.max(...spots.map(s => s.y + s.h)) * height - top
-    Object.assign(mark2.style, { left: left - 3 + 'px', top: top - 3 + 'px', width: w + 6 + 'px', height: h + 6 + 'px' })
-    // Wide rows may be cut on a phone, but stay big enough for a finger
-    scale = Math.max(whole, Math.min(1.5, Math.max(.75, W * .94 / w), H * .8 / h))
+    // Rows show their names and the step numbers too
+    wide = w > 500 && spots[0].kind != 'control'
+    if (wide) { const up = Math.min(top, 70); left -= 60; w += 80; top -= up; h += up + 14 }
+    scale = Math.min(1.9, W * .92 / w, H * .62 / h)
+    // A row of 16 steps is too small for a finger on a phone, so it is shown in halves
+    cut = scale < .7
+    if (cut) { scale = Math.min(1, W * .92 / (w * .56), H * .62 / h); w *= .56; left += half * w * .78 }
   }
-  const to = (from, size, space, full) => full * scale <= space ? (space - full * scale) / 2 : clamp(size * scale > space ? 8 - from * scale : space / 2 - (from + size / 2) * scale, space - full * scale, 0)
-  zoom.style.transform = `translate(${to(left, w, W, 1250)}px,${to(top, h, H, 652)}px) scale(${scale})`
-  // Outlines on the steps that are still missing
-  const cells = Object.entries(t?.ask ?? {}).flatMap(([v, steps]) => missing(v, steps).map(i => all.filter(s => s.kind == 'voice' && s.n == VOICES.indexOf(v) && s.w < 10 && s.h == 1)[i - 1])).filter(Boolean)
-  const key = cells.map(s => s.x + ',' + s.y).join()
-  if (key != aim.key) { aim.key = key; $('asks').innerHTML = cells.map(s => `<i style="left:${s.x * width}px;top:${s.y * height}px;width:${s.w * width - 4}px;height:${s.h * height}px"></i>`).join('') }
+  $('halves').hidden = !cut
+  for (const b of document.querySelectorAll('[data-half]')) b.setAttribute('aria-pressed', b.dataset.half == half)
+  const x = left + w / 2, y = top + h / 2, tilt = !spots.length ? [0, 0] : wide ? [10, 0] : [15, -9]
+  $('zoom').style.transform = `translate(${W / 2}px,${H * .54}px) perspective(1500px) rotateX(${tilt[0]}deg) rotateY(${tilt[1]}deg) scale(${scale}) translate(${-x}px,${-y}px)`
+  const blur = $('blur'), soft = 46 / scale
+  blur.style.opacity = +!!spots.length
+  const fade = (way, from, size) => `linear-gradient(${way},#000 ${from - soft}px,transparent ${from}px,transparent ${from + size}px,#000 ${from + size + soft}px)`
+  if (spots.length) blur.style.maskImage = blur.style.webkitMaskImage = fade('90deg', left + 700, w) + ',' + fade('180deg', top + 500, h)
 }
 
 /* ---- Pictures */
@@ -400,6 +444,7 @@ const frame = time => {
       const text = demo((performance.now() - began) / 60000 * BASE.tempo / 4)
       if (text != sent) { sent = text; sound.load(text) }
       tones()
+      if (still++ % 10 == 0) aim()
     }
     face(time / 1000)
     stage.draw({ kind: 'blocks', drops: true, time: time / 1000 })
@@ -419,7 +464,7 @@ const frame = time => {
 
 /* ---- Start */
 const problem = e => { failed = true; $('card').insertAdjacentHTML('beforeend', `<p id="problem">This page could not start in your browser: ${html(e.message)}</p>`) }
-const panel = Panel({ canvas, listens: () => at >= 0 })
+const panel = Panel({ canvas, listens: () => at >= 0, travel: 190 })
 const ready = async () => {
   await panel.ready
   sound = panel.sound
@@ -446,13 +491,14 @@ const listen = () => once(async () => {
   play(playing)
   $('listen').textContent = playing ? page.listen_stop : page.listen
   $('parts').hidden = !playing
+  document.body.classList.toggle('playing', playing)
   showParts()
 })
 const begin = () => once(async () => {
   await ready()
   if (playing) play(false)
   playing = false
-  document.body.classList.remove('intro')
+  document.body.classList.remove('intro', 'playing')
   $('play').hidden = $('chapters').hidden = false
   show(0)
   play(true)

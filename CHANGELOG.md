@@ -27,6 +27,7 @@ Playing:
   `303` still load
 - An icon: a prompt that winks
 - The tutorial runs on the real panel and teaches both machines, bassline and drums
+- On the page a knob turns evenly while you drag it, also past the edge of the panel
 - An evil smiley for the panel. `b` goes through the emblems
 - The program runs [in the browser](https://konstantin-denerz.com/grooveterm/), with a
   [guide](https://konstantin-denerz.com/grooveterm/guide.html)

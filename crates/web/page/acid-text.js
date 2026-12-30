@@ -1,7 +1,7 @@
 const COPY = {
  "page": {
   "title": "Build an acid track",
-  "intro": "Learn the two machines behind acid techno, on the real panel: B4SS plays the bassline, B34T plays the drums. Every key and knob you learn here works the same in the terminal.",
+  "intro": "Learn a bassline machine and a drum machine, the core of an acid track, on the real panel. B4SS plays the bass, B34T plays the drums. Every key and knob works the same in the terminal.",
   "inspiration": "The idea comes from the blood rave in Blade (1998) and the track that plays there, the Pump Panel's remix of New Order's \"Confusion\". We go for its key, its speed, its dirt and its long build-up, but the notes are our own.",
   "start": "Start",
   "sound_hint": "Sound comes on when you press Start. Turn your volume down a little first.",
@@ -150,7 +150,7 @@ const COPY = {
     },
     {
      "q": "Where should they go?",
-     "a": "Start with two or three accents, away from the kick. Then put a slide right before a high note. If every step is accented, none of them stands out."
+     "a": "Try one on step 1 and two between the kicks. Then put a slide right before a high note. If every step is accented, none of them stands out."
     }
    ],
    "tasks": [
@@ -180,10 +180,15 @@ const COPY = {
     {
      "q": "I have a Behringer TD-3-MO. Where is DRIVE?",
      "a": "It's called OVERDRIVE there."
+    },
+    {
+     "q": "Does a real TB-303 have these knobs?",
+     "a": "No. A stock one has no DRIVE, no MUFFLER and only one DECAY. The extra knobs follow a famous modification, the Devil Fish."
     }
    ],
    "tasks": [
-    "Press `2` for MODS, go to DRIVE and turn it past 75.",
+    "Press `2` for MODS, go to DRIVE and turn it past 75. The whistle drowns.",
+    "Go back below 65, until the whistle returns.",
     "Set MUFFLER to 3. That's the pedal."
    ]
   },
@@ -196,7 +201,7 @@ const COPY = {
    "more": [
     {
      "q": "What is this machine modelled on?",
-     "a": "The TR-606, a small Roland drum machine from the early eighties. It was made to stand next to the TB-303: one plays the drums, the other the bass."
+     "a": "The TR-606, a small Roland drum machine from the early eighties. It was made to stand next to the TB-303. The Blade track used its big brother, the TR-909, which hits harder. The steps work the same way."
     },
     {
      "q": "Why every fourth step?",
@@ -205,6 +210,10 @@ const COPY = {
     {
      "q": "Is it a recording?",
      "a": "No, every hit is calculated while you listen. The kick is a low tone that starts a bit higher and drops right away. BD TUNE sets how low, BD DECAY how long it rings."
+    },
+    {
+     "q": "Why does my kick fight the bass?",
+     "a": "Both live in the same low corner. Turn BD TUNE until they stop rubbing against each other. We've set it to a note that fits the bassline."
     }
    ],
    "tasks": [
@@ -280,12 +289,13 @@ const COPY = {
     },
     {
      "q": "How much is too much?",
-     "a": "When the hats turn into one long hiss, go back a little."
+     "a": "When the hats turn into one long hiss, go back a little. And always compare at the same loudness, because louder fools everyone."
     }
    ],
    "tasks": [
     "Switch DISTORTION on. It's under `3`.",
     "Turn DRIVE up past 55. It's under `5`.",
+    "Now it's louder too. Turn LEVEL down below 58. Still better?",
     "Put an ACCENT on a step or two, in the top row of the grid."
    ]
   },
@@ -298,26 +308,27 @@ const COPY = {
    "more": [
     {
      "q": "How do I write a good one?",
-     "a": "Stay on the lowest note most of the time and jump up now and then. `o` changes the octave, and that jump always works. A few notes repeated for minutes is the whole idea."
+     "a": "Stay on the lowest note most of the time and repeat. An octave jump with `o` is an easy way to add movement, but too many sound like an exercise. One sour note, a step above the lowest, goes a long way."
     },
     {
      "q": "Can I play the Blade riff?",
      "a": "You can put in any notes you like. We don't include that riff, because it belongs to the people who wrote it. The key is already set: E flat minor, and E flat is D# on the panel."
     },
     {
-     "q": "What about gaps?",
-     "a": "Press `x` on a step to make it a rest. A gap gives the line room, and the kick comes through."
+     "q": "Why gaps?",
+     "a": "A gap lets the kick through and makes the notes around it count. A long note does the same: `t` ties a step to the one before."
     }
    ],
    "tasks": [
     "Press `7` for the steps. `←` `→` pick a step, `↑` `↓` change its note. Move three notes.",
+    "Press `x` on two steps to make them rests. The gaps make the groove.",
     "Out of ideas? Press `r` and the program rolls you a new line. `z` takes it back."
    ]
   },
   {
    "id": "ride",
-   "title": "Ride the filter",
-   "lead": "Everything's running, and now you play it. One slow turn of CUTOFF can carry the whole track, and the warehouse puts a big room around it.",
+   "title": "Play it",
+   "lead": "Everything's running, and now you play it. One slow turn of CUTOFF can carry the whole track. Then you take the kick away, and everyone waits for it.",
    "done": "You played that.",
    "look": "The whole landscape rises on the right as you open up, then sinks again.",
    "more": [
@@ -331,12 +342,13 @@ const COPY = {
     },
     {
      "q": "What should I try next?",
-     "a": "Do it again with DRIVE a little higher. Or take the kick out on the way up and bring it back when CUTOFF reaches the top."
+     "a": "Turn the bassline down until you feel the kick again. Then mute the hats before a change and let them back in. Muting is half of playing live."
     }
    ],
    "tasks": [
-    "Turn CUTOFF up past 60. Take your time, eight bars or so.",
-    "Now bring it back down."
+    "Turn CUTOFF from 16 to about 45. Take eight bars.",
+    "Press `0` for the drums, then `m` to mute the BASS DRUM.",
+    "Wait four bars. Then press `m` again, right on the first beat."
    ]
   }
  ],

@@ -2,11 +2,17 @@
 body{--red:#d2203a;--ink:#f1e9e4;--dim:#b3a6a4;--edge:#4a2a30;display:grid;grid-template:auto minmax(0,1fr) clamp(220px,41dvh,430px)/minmax(0,1fr) 400px;grid-template-areas:"bar bar" "view card" "deck card";height:100dvh;overflow:hidden;background:#090507;color:var(--ink)}
 .bar{grid-area:bar;background:#090507}
 .view{grid-area:view;position:relative;overflow:hidden}
-.deck{grid-area:deck;position:relative;overflow:hidden;background:#000;border-top:1px solid var(--edge)}
-.zoom{position:absolute;left:0;top:0;width:1250px;height:652px;transform-origin:0 0;transition:transform .55s cubic-bezier(.3,.8,.3,1)}
+.deck{grid-area:deck;position:relative;overflow:hidden;margin-top:-34px}
+.scene{position:absolute;inset:0;-webkit-mask-image:linear-gradient(transparent,#000 70px,#000 calc(100% - 46px),transparent),linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(transparent,#000 70px,#000 calc(100% - 46px),transparent),linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-composite:intersect}
+.zoom{position:absolute;left:0;top:0;width:1250px;height:652px;transform-origin:0 0;transition:transform .8s cubic-bezier(.3,.8,.25,1)}
 #screen{display:block;outline:0;touch-action:none}
-#mark{position:absolute;border:2px solid #fff;border-radius:5px;box-shadow:0 0 0 3px var(--red),0 0 30px 5px var(--red),0 0 0 4000px #09050780;pointer-events:none;transition:all .25s}
-#asks i{position:absolute;border:2px solid #ff8a96;border-radius:3px;pointer-events:none;z-index:1}
+#blur{position:absolute;inset:-500px -700px;pointer-events:none;-webkit-backdrop-filter:blur(7px) brightness(.38) saturate(.7);backdrop-filter:blur(7px) brightness(.38) saturate(.7);transition:opacity .4s}
+#asks i{position:absolute;border:2px solid #ff8a96;border-radius:3px;pointer-events:none;animation:ask 1.2s ease-in-out infinite alternate}
+@keyframes ask{to{border-color:#ff8a9655}}
+#halves{position:absolute;left:0;right:0;bottom:4px;display:flex;justify-content:center;gap:4px}
+#halves button{font:700 13px/1 "JetBrains Mono",Menlo,monospace;min-height:40px;padding:0 16px;border:0;border-radius:4px;background:#2a1a1e;color:var(--ink)}#halves [aria-pressed=true]{background:var(--red);color:#fff}
+.playing .card .dim{display:none}
+.intro:not(.playing) .deck{display:none}.intro:not(.playing) .view{grid-row:2/4}
 .view canvas{position:absolute;inset:0;width:100%;height:100%}
 #stage{touch-action:none;cursor:grab}#stage:active{cursor:grabbing}#lines{pointer-events:none}
 .marks span{position:absolute;left:0;top:0;font:400 13px/1 "JetBrains Mono",Menlo,monospace;color:var(--dim);white-space:nowrap;pointer-events:none}
@@ -46,8 +52,8 @@ dl{margin:0 0 10px}dt{font-weight:650}dd{margin:0 0 10px;color:#d5c9c5}
 #problem{color:#ffb3a4}
 .which{font:700 13px/1.3 "JetBrains Mono",Menlo,monospace;color:#ff6a7c;margin:0 0 6px!important}
 /* Switches like on a machine: a lamp, a lever and the word */
-.switches{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 18px;margin:0 0 14px;border-block:1px solid #38252a}
-.card .switch{display:flex;align-items:center;justify-content:space-between;gap:10px;background:none;padding:0 2px;margin:0;min-height:48px;font-size:16px;border-radius:0;color:var(--dim)}
+.switches{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 18px;margin:0 0 14px;border-block:1px solid #38252a}
+.card .switch{display:flex;align-items:center;justify-content:space-between;gap:10px;background:none;padding:0 2px;margin:0;min-height:44px;font-size:16px;border-radius:0;color:var(--dim)}
 .card .switch:hover{background:none;color:#fff}.card .switch[aria-checked=true]{color:#fff}
 .switch span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#3d2a2e;margin-right:10px;vertical-align:1px}
 .switch[aria-checked=true] span::before{background:#ff4a5f;box-shadow:0 0 10px 2px #ff2f48aa}
@@ -55,7 +61,7 @@ dl{margin:0 0 10px}dt{font-weight:650}dd{margin:0 0 10px;color:#d5c9c5}
 .switch i::before{content:"OFF";position:absolute;right:6px}.switch[aria-checked=true] i::before{content:"ON";right:auto;left:8px;color:#fff}
 .switch i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:20px;border-radius:3px;background:#8d7f7e;transition:transform .12s}
 .switch[aria-checked=true] i{background:var(--red);box-shadow:none}.switch[aria-checked=true] i::after{transform:translateX(30px);background:#fff}
-@media (prefers-reduced-motion:reduce){.switch i::after,.zoom,#mark{transition:none}}
+@media (prefers-reduced-motion:reduce){.switch i::after,.zoom{transition:none}#asks i{animation:none}}
 @media (max-width:900px) and (min-height:521px),(max-aspect-ratio:1/1){
 body{grid-template:auto minmax(0,24fr) minmax(0,29fr) minmax(0,47fr)/minmax(0,1fr);grid-template-areas:"bar" "view" "deck" "card"}
 .card{padding:16px max(18px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
@@ -63,6 +69,6 @@ body{grid-template:auto minmax(0,24fr) minmax(0,29fr) minmax(0,47fr)/minmax(0,1f
 .card h2{font-size:26px;margin-bottom:8px}.intro .card h1{font-size:36px}.intro .card{justify-content:start}.intro .go{width:auto;margin-inline:0}
 #look{font-size:14px;line-height:1.35;left:18px;right:18px;top:6px}}
 @media (max-width:860px){#l-panel,#version{display:none}}
-@media (max-width:620px){.bar>a{display:none!important}.bar h1{margin-right:4px}#version{display:none}#play b{display:none}#chapters{flex:1;justify-content:space-between}#chapters button{padding:0 3px}}
+@media (max-width:620px){.bar>a{display:none!important}.bar h1{margin-right:4px}#version{display:none}#play b{display:none}#chapters{flex:1;justify-content:space-between}#chapters button{padding:0 4px;font-size:12px}}
 @media (max-height:520px) and (min-aspect-ratio:1/1){
 body{grid-template:auto minmax(0,1fr) 50%/minmax(0,1fr) minmax(290px,42%)}.card{padding:10px 14px 14px 4px}.card h2,.intro .card h1{font-size:24px;margin-bottom:6px}.intro .card{justify-content:start}#look{display:none}}

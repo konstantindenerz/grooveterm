@@ -42,9 +42,10 @@ impl App {
             (Pointer::Drag, _) => {
                 let Some(d) = &mut self.drag else { return };
                 let k = &CONTROLS[d.control];
-                // Up and down for the range, sideways for single steps
-                let coarse = (d.y as i32 - y as i32) * (k.max - k.min) / 16;
-                let fine = x as i32 - d.x as i32;
+                // Up and down for the range, sideways for single steps. The page goes on above and left of the
+                // panel, with negative numbers
+                let coarse = (d.y as i32 - y as i16 as i32) * (k.max - k.min) / 16;
+                let fine = x as i16 as i32 - d.x as i32;
                 d.moved |= coarse != 0 || fine != 0;
                 let (control, value) = (d.control, d.value + coarse + fine);
                 self.set_control(control, value);

@@ -198,7 +198,7 @@ impl Bass {
             mufflers: [
                 Muffler::new(2.5, 1.6, 5000.0, rate),
                 Muffler::new(6.0, 2.2, 2200.0, rate),
-                Muffler::new(22.0, 1.7, 5200.0, rate).pedal(),
+                Muffler::new(9.0, 1.35, 5200.0, rate).pedal(),
             ],
             last: 0.0,
             tail: 0.0,

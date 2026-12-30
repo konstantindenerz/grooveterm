@@ -1,5 +1,5 @@
 /* Runs the machines on the canvas and fills its parent with them. Needs sound.js */
-const Panel = ({ canvas, remember = false, listens = () => true, onframe = () => {} }) => {
+const Panel = ({ canvas, remember = false, listens = () => true, travel, onframe = () => {} }) => {
 const g = canvas.getContext('2d'), room = canvas.parentElement
 const sound = Sound(), { wake, feed, heard } = sound
 const NAMED = { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 3, ArrowDown: 4, Enter: 9, Backspace: 10, Tab: 11, Escape: 13 }
@@ -122,12 +122,28 @@ const bind = () => {
     press(c)
   })
   const point = (kind, e) => {
-    const r = canvas.getBoundingClientRect(), at = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v)))
-    wasm.pointer(kind, at((e.clientX - r.left) / r.width * cols, cols), at((e.clientY - r.top) / r.height * rows, rows))
+    // The offset is right even when the panel is zoomed or tilted
+    const at = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v)))
+    wasm.pointer(kind, at(e.offsetX / canvas.clientWidth * cols, cols), at(e.offsetY / canvas.clientHeight * rows, rows))
   }
   canvas.oncontextmenu = e => { e.preventDefault(); point(5, e) }
-  canvas.onpointerdown = e => { if (e.button) return; wake(); canvas.setPointerCapture(e.pointerId); point(0, e) }
-  canvas.onpointermove = e => { if (e.buttons & 1) point(1, e) }
+  canvas.onpointerdown = e => { if (e.button) return; wake(); canvas.setPointerCapture(e.pointerId); grab(e); point(0, e) }
+  // A knob turns with the way of the hand on the screen, however large the panel is, and also beyond its edge
+  let grip = null
+  const grab = e => {
+    const col = Math.floor(e.offsetX / canvas.clientWidth * cols), row = Math.floor(e.offsetY / canvas.clientHeight * rows)
+    const spot = sound.tell(1).find(([kind, , x, y, w, h]) => kind == 'control' && col >= +x && col < +x + +w && row >= +y && row < +y + +h)
+    const range = spot && sound.tell(0).find(([what, n]) => what == 'control' && n == spot[1])?.at(-1).split(' to ').map(Number)
+    grip = range?.length == 2 ? { col, row, x: e.clientX, y: e.clientY, range: range[1] - range[0], way: travel ?? canvas.clientHeight / rows * 16 } : null
+  }
+  canvas.onpointermove = e => {
+    if (!(e.buttons & 1)) return
+    if (!grip) return point(1, e)
+    const { range, way } = grip, by = Math.max(-range, Math.min(range, Math.round((grip.y - e.clientY) / way * range + (e.clientX - grip.x) / way * range / 6)))
+    // The program counts 16 rows for the whole range and a column for one step
+    const lines = Math.trunc(by / range * 16)
+    wasm.pointer(1, grip.col + by - Math.trunc(lines * range / 16), grip.row - lines)
+  }
   // For a finger only lifting it counts as a gesture that may start the sound
   canvas.onpointerup = e => { if (e.button) return; wake(); point(2, e) }
   canvas.addEventListener('wheel', e => {

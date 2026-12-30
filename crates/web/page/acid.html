@@ -20,7 +20,8 @@
 <main class="view"><canvas id="stage" aria-hidden="true"></canvas><canvas id="lines" aria-hidden="true"></canvas>
 <div class="marks" aria-hidden="true"><span id="m0"></span><span id="m1"></span><span id="m2"></span><span id="m3"></span></div>
 <p id="look"></p></main>
-<section class="deck" id="deck"><div class="zoom" id="zoom"><canvas id="screen" tabindex="0" role="application" aria-label="Front panels of a bassline synth and a drum machine, live"></canvas><div id="asks"></div><div id="mark" hidden></div></div></section>
+<section class="deck" id="deck"><div class="scene"><div class="zoom" id="zoom"><canvas id="screen" tabindex="0" role="application" aria-label="Front panels of a bassline synth and a drum machine, live"></canvas><div id="asks"></div><div id="blur"></div></div></div>
+<div id="halves" hidden><button data-half="0">1–8</button><button data-half="1">9–16</button></div></section>
 <section class="card" id="card" aria-live="off"></section>
 <script src="module.js"></script>
 <script src="sound.js"></script>
