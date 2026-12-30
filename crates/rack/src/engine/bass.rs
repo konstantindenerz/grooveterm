@@ -186,13 +186,14 @@ impl Bass {
         }
     }
 
-    /// A slid note keeps the envelopes running, but its accent counts from here on.
+    /// A slid note keeps the envelopes running, but its accent counts from here on. There is
+    /// nothing to slide from once the last note has ended, so that one is struck.
     pub fn note_on(&mut self, freq: f64, semitone: i32, accent: bool, slide: bool) {
         self.target = freq;
         self.semitone = semitone as f64;
-        self.sliding = slide;
+        self.sliding = slide && self.gate;
         self.accented = accent;
-        if slide {
+        if self.sliding {
             return;
         }
         // Locks count from the first sample. The note starts silent, so nothing clicks
@@ -502,6 +503,18 @@ mod tests {
             let done = (b.freq / 65.4).log2() / ratio.log2();
             assert!((0.88..0.97).contains(&done), "{done}");
         }
+    }
+
+    #[test]
+    fn a_slide_from_a_note_that_ended_strikes() {
+        let mut b = bass(&[]);
+        b.note_on(65.4, 0, false, false);
+        play(&mut b, STEP);
+        b.note_off();
+        play(&mut b, STEP);
+        b.note_on(98.0, 7, false, true);
+        assert_eq!(b.freq, 98.0);
+        assert!(rms(&play(&mut b, STEP / 2)) > 0.02);
     }
 
     #[test]
