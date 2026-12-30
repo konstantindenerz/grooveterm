@@ -19,7 +19,8 @@ const COPY = {
   "start_sound": "Hear how it sounded at the start",
   "mine": "Back to my sound",
   "listen": "Hear the finished track",
-  "listen_stop": "Stop the track"
+  "listen_stop": "Stop the track",
+  "notice": "Inspired by the Roland TB-303 and TR-606. grooveterm is an independent project, not affiliated with or endorsed by Roland. Product names belong to their owners and are only used for comparison."
  },
  "chapters": [
   {
@@ -175,8 +176,8 @@ const COPY = {
      "a": "No, every hit is calculated while you listen. The kick is a low tone that starts a bit higher and drops right away. The snare is a short tone with a burst of noise. The hats are six buzzing tones that don't fit together, which is why they sound like metal."
     },
     {
-     "q": "What's a 606?",
-     "a": "A small Roland drum machine from the early eighties, made to go with the 303. The original has no clap, so that one's our addition."
+     "q": "What are these drums modelled on?",
+     "a": "The TR-606, a small Roland drum machine from the early eighties that was made to go with the TB-303. The original has no clap, so that one's our addition."
     },
     {
      "q": "Why add them one by one?",

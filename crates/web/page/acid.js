@@ -397,7 +397,7 @@ $('version').textContent = VERSION
 $('l-guide').textContent = page.link_guide
 $('l-panel').textContent = page.link_panel
 $('card').innerHTML = `<h1>${html(page.title)}</h1><p>${html(page.intro)}</p><p><button id="go" class="go">${html(page.start)}</button> <button id="listen">${html(page.listen)}</button></p>
-<p class="dim">${html(page.sound_hint)} ${html(page.speaker_hint)}</p><p class="dim">${html(page.inspiration)}</p>`
+<p class="dim">${html(page.sound_hint)} ${html(page.speaker_hint)}</p><p class="dim">${html(page.inspiration)}</p><p class="dim small">${html(page.notice)}</p>`
 try {
   stage = Stage($('stage'))
   stage.camera({ turn: -.35, tilt: 1.12, far: 9.3, y: 0 })

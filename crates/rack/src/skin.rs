@@ -2,20 +2,23 @@ use panelkit::{Look, Palette, Theme};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Emblem {
-    Digits,
+    /// The name of the machine
+    Name,
     Smiley,
     /// The smiley after midnight
     Evil,
 }
 
 impl Emblem {
-    pub const ALL: [Emblem; 3] = [Emblem::Digits, Emblem::Smiley, Emblem::Evil];
+    pub const ALL: [Emblem; 3] = [Emblem::Name, Emblem::Smiley, Emblem::Evil];
 
     pub fn name(self) -> &'static str {
-        ["303", "smiley", "evil"][self as usize]
+        ["b4ss", "smiley", "evil"][self as usize]
     }
 
     pub fn find(name: &str) -> Option<Self> {
+        // Files from before the machines had names of their own say 303
+        let name = if name == "303" { "b4ss" } else { name };
         Self::ALL.into_iter().find(|e| e.name() == name)
     }
 
@@ -64,7 +67,7 @@ impl Default for Skin {
 impl Skin {
     /// A palette with the name of an existing one replaces it.
     pub fn add(&mut self, palette: Palette) {
-        let emblem = Emblem::find(&palette.emblem).unwrap_or(Emblem::Digits);
+        let emblem = Emblem::find(&palette.emblem).unwrap_or(Emblem::Name);
         match self.palettes.iter().position(|p| p.name == palette.name) {
             Some(i) => {
                 self.palettes[i] = palette;
@@ -150,7 +153,7 @@ mod tests {
         let mut skin = Skin::default();
         let count = skin.cases().len();
         let text = include_str!("../themes/silver.toml");
-        skin.add(toml::from_str(&text.replace("\"303\"", "\"smiley\"")).unwrap());
+        skin.add(toml::from_str(&text.replace("\"b4ss\"", "\"smiley\"")).unwrap());
         assert_eq!(skin.cases().len(), count);
         skin.pick_case_named("silver");
         assert_eq!(skin.emblem(), Emblem::Smiley);

@@ -23,7 +23,7 @@ const at = (bar, keys, cap, text) => script.push({ time: START + bar * BAR, keys
 const sweep = (from, bars, steps) => steps.forEach((key, i) => at(from + bars * i / steps.length, [key]))
 const times = (n, key) => Array(n).fill(key)
 
-at(-START / BAR, [], '', 'grooveterm, a 303 and a 606 in your terminal')
+at(-START / BAR, [], '', 'grooveterm, acid bassline and drum machine for your terminal')
 at(0, [' '], 'Space', 'runs both machines on one clock')
 at(2, [], '↑ ↓', 'turn the selected knob, here CUTOFF')
 sweep(2, 1.2, times(26, 'ArrowUp'))
@@ -41,8 +41,8 @@ at(10, ['Escape'], '', 'the recorded move plays from here on')
 at(12, ['T'], 'T', 'picks a theme')
 sweep(12.5, 2, times(4, 'ArrowDown'))
 at(14.5, ['ArrowRight'], '← →', 'picks a look')
-at(15, ['Escape'], '', 'grooveterm, a 303 and a 606 in your terminal')
-at(16, [' '], '', 'grooveterm, a 303 and a 606 in your terminal')
+at(15, ['Escape'], '', 'grooveterm, acid bassline and drum machine for your terminal')
+at(16, [' '], '', 'grooveterm, acid bassline and drum machine for your terminal')
 const END = START + 16 * BAR + 1
 
 /* Runs in the page before its own script and takes over time and sound */
@@ -58,6 +58,7 @@ const takeOver = rate => {
     get currentTime() { return now }
     async resume() { this.state = 'running' }
     async close() {}
+    createGain() { return { connect() {} } }
     createBuffer(_, length) { return { duration: length / rate, copyToChannel(x) { this.data = x.slice() } } }
     createBufferSource() { return { connect() {}, start(when) { sound.push([Math.round(when * rate), this.buffer.data]) } } }
   }

@@ -17,6 +17,7 @@ h2{font-size:32px;line-height:1.06;letter-spacing:-.02em;margin:0 0 12px;font-we
 h3{font-size:14px;margin:20px 0 6px;color:#ff8a94;font-weight:600}
 p{margin:0 0 12px}
 .dim{color:#b3a6a4}
+.notice{font-size:12px;line-height:1.4;color:#a09391;margin:0;padding:10px 24px max(12px,env(safe-area-inset-bottom))}
 kbd{font:700 14px/1 "JetBrains Mono",monospace;background:#3b2429;border-radius:4px;padding:3px 6px;white-space:nowrap}
 .row{display:flex;gap:8px;margin-top:18px}
 .row button{font:inherit;min-height:44px;padding:0 16px;border:0;border-radius:4px;background:#2a1a1e;color:#f1e9e4;cursor:pointer}
@@ -60,6 +61,7 @@ body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 270px;grid-template-areas:"b
 <section class="page" id="point" role="tabpanel" aria-labelledby="t-point" hidden></section>
 <section class="page" id="keys" role="tabpanel" aria-labelledby="t-keys" hidden>
 <input id="find" type="search" placeholder="Find a key, such as mute or octave" aria-label="Find a key"><div id="list"></div></section>
+<p class="notice">Inspired by the Roland TB-303 and TR-606. grooveterm is an independent project, not affiliated with or endorsed by Roland. Product names belong to their owners and are only used for comparison.</p>
 </aside>
 <script src="module.js"></script>
 <script src="sound.js"></script>

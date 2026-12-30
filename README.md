@@ -1,6 +1,6 @@
 # grooveterm
 
-A 303 and a 606 in your terminal.
+Acid bassline and drum machine for your terminal.
 
 https://github.com/user-attachments/assets/6b973733-8f20-4cab-afa8-0b7e48ad28bf
 
@@ -9,7 +9,8 @@ https://github.com/user-attachments/assets/6b973733-8f20-4cab-afa8-0b7e48ad28bf
 
 - **Bassline**: saw or square into a diode ladder filter, with accents, slides and Devil Fish style
   mods such as filter drive, separate accent decay and a sub oscillator
-- **Drums**: the seven voices of a 606, plus a clap and distortion
+- **Drums**: bass drum, snare, two toms, cymbal, two hats and a clap, with
+  distortion
 - **Sequencer**: 16 steps, 8 patterns per machine, pattern chains, triplets and odd pattern lengths
 - **Parameter locks**: in write mode, turn a knob while the pattern runs and every step it passes
   remembers it
@@ -96,7 +97,7 @@ To export audio, run `grooveterm --render out.wav --bars 8`.
 For a theme of your own, copy one from [`crates/rack/themes`](crates/rack/themes) to
 `~/.config/grooveterm/themes/` and change the name and colours. It shows up under `T`.
 
-## How close is it to the real thing?
+## How it was measured
 
 The bassline was measured against [Open303](https://github.com/RobinSchmidt/Open303) and an x0xb0x,
 the drums against recordings of two TR-606 and two RD-6. The records on the
@@ -120,6 +121,9 @@ the drums against recordings of two TR-606 and two RD-6. The records on the
 
 The sound engine builds on work from Open303 by Robin Schmidt and from Phosphor, both under the MIT
 License. The mods follow Robin Whittle's Devil Fish. See [THIRD_PARTY.md](THIRD_PARTY.md).
+
+Inspired by the Roland TB-303 and TR-606. grooveterm is an independent project, not affiliated with or
+endorsed by Roland. Product names belong to their owners and are only used for comparison.
 
 ## License
 

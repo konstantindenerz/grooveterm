@@ -41,3 +41,4 @@ program. The state is that of the start of the rework into a workspace.
 | R34 | The sound has to be realistic, because people will criticise that first | checked against Open303 and published 606 values, not against real machines | [22](adr/0022-sound-checked-against-references.md) |
 | R35 | A demo video for the README, no GIF | done, recorded by `docs/demo/record.mjs` | |
 | R36 | A public repository, a first release and a way to install it | done as an alpha | [24](adr/0024-licence-and-releases.md) |
+| R37 | No 303 and 606 as names of the own machines, names of their own instead | done, B4SS and B34T | [31](adr/0031-names-of-their-own.md) |

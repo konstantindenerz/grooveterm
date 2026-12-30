@@ -13,7 +13,7 @@ configurable. Switching had to become easier than remembering a key for each opt
 
 - Look and colours are separate. A palette is a TOML file, light palettes derive their night
   version.
-- The emblem, `303`, `smiley` or `evil`, is stored per palette. Yellow and modded start with the smiley,
+- The emblem, `b4ss`, `smiley` or `evil`, is stored per palette. Yellow and modded start with the smiley,
   silver and C64 with the number.
 - `T` opens a picker for case, look and emblem with live preview. Enter keeps the choice, Esc goes
   back.

@@ -12,7 +12,7 @@ body{--red:#d2203a;--ink:#f1e9e4;--dim:#b3a6a4;--edge:#4a2a30;display:grid;grid-
 .card>*{flex-shrink:0}
 .card h2:focus{outline:0}
 .card h2,.card h1{font-size:34px;line-height:1.06;letter-spacing:-.02em;font-weight:700;margin:0 0 12px;text-wrap:balance}
-.card p{margin:0 0 14px}.dim{color:var(--dim)}
+.card p{margin:0 0 14px}.dim{color:var(--dim)}.card .small{font-size:13px;line-height:1.45}
 .task{font-weight:650;color:#fff}
 #chapters{flex:none;display:flex;list-style:none;margin:0;padding:0}
 #chapters button{padding:0 7px;color:#8d7f7e}#chapters button.been{color:var(--ink)}
