@@ -21,7 +21,10 @@ it first, then record.
 
 6. Builds a track instead of listing features: type a bassline, shape it, write a knob move into the steps,
    add the beat key by key, drop. `perf.mjs` has it as `track`, `sketch.mjs` makes a flat version with sound.
-7. Three bars of themes. Exploded view with "no samples, every sound is made in Rust".
+7. Three bars of themes. The exploded view shows what it is made of, one label per layer, one per beat:
+   - knobs and panel: "terminal UI, drawn with Ratatui"
+   - board: "sound engine in Rust, no samples"
+   - case: "runs in your terminal, and in the browser as WebAssembly"
 8. The cursor stands on a step with a lock when "the steps remember it" appears.
 
 ## Film 4, dark
