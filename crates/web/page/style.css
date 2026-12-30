@@ -10,6 +10,7 @@ a{color:inherit}
 .bar h1{flex:none;font:inherit;font-weight:700;margin:0 10px 0 4px}
 .bar .gap{flex:1}
 .bar button,.bar a{font:inherit;display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 8px;border:0;background:none;color:#b9b6ae;text-decoration:none;cursor:pointer;flex:none}
+.bar svg{width:15px;height:15px;fill:currentColor}
 .bar b{color:#fff}
 .bar button:hover,.bar a:hover{background:#d2203a;color:#fff}
 .stage{position:relative;overflow:hidden;display:grid;place-items:center;background:#000}
