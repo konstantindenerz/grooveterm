@@ -5,32 +5,32 @@ const J=JSON.stringify,FPS=30,only=process.argv[2],quick=process.argv[3]=='quick
 const sweep=(from,bars,keys)=>keys.map((k,i)=>[from+bars*i/keys.length,k]),x=(n,k)=>Array(n).fill(k)
 const cell=(c,r)=>({click:[c,r]})
 // What is typed on a step of a bar. A bit late, as a person would, so the program takes it for this step
-const on=(bar,step,keys)=>[...keys].map((k,i)=>[bar+(step-1+.12+i*.22)/16,k])
+const on=(bar,step,keys)=>[...keys].map((k,i)=>[bar+(step-1+.12+i*.16)/16,k])
 export const FILMS={
- track:{bpm:128,start:3,bars:26,tail:1.6,
-  session:'curves = 2\ncase = "silver"\nlook = "night"\n[knobs]\ntempo = 128\ncutoff = 34\n[bassline]\npatterns = ["","0a 0 0^ 3s 0 0a 0^ 10 0 0^a 7s 3 0 0a 12s 10"]\n[drums]\npatterns = [{}]\n',
+// Rough, not chirping: square wave, little resonance, much drive and the pedal from the first note. Drums in front
+ track:{bpm:134,start:3,bars:26,tail:1.6,
+  session:'curves = 2\ncase = "silver"\nlook = "night"\npinned = "drive"\n[knobs]\ntempo = 134\nshuffle = 0\nwaveform = 1\ncutoff = 30\nreso = 59\nenvelope = 40\ndecay = 80\naccent = 60\nsoft_attack = 0\nnormal_decay = 50\naccent_decay = 40\ntracking = 0\ndrive = 45\nslide = 20\nmuffler = 3\nvolume = 62\nbass_drum = 90\nbd_tune = 16\nbd_decay = 50\nhi_hat = 60\nsnare = 50\ncymbal_clap = 60\nhat_decay = 24\ndrum_volume = 84\n[bassline]\npatterns = ["","9_as 9_ - 12a - 9_a 9 - 7as 7 5_a - 4_a 7a - 9a"]\n[drums]\npatterns = [{}]\n',
   events:[[-.3,'i'],[0,' '],
    // the bassline, letter by letter, in three rounds
-   ...on(0,1,'a'),...on(0,3,'a'),...on(0,6,'e'),...on(0,7,'av'),...on(0,9,'a'),...on(0,11,'u'),...on(0,14,'a'),...on(0,16,'g'),
-   ...on(1,4,'ao'),...on(1,8,'ab'),...on(1,12,'aov'),...on(1,15,'eb'),
-   ...on(2,2,'a'),...on(2,13,'a'),[3.4,'Esc'],[3.45,'1'],
-   // the filter, then both hands
-   ...sweep(4,.95,x(34,'Up')),...sweep(5,.95,x(30,'Down')),...sweep(5,.45,x(30,'[')),...sweep(5.5,.45,x(30,']')),
+   ...on(0,1,'hoovb'),...on(0,6,'hoov'),...on(0,9,'gvb'),...on(0,13,'hoov'),
+   ...on(1,2,'hoo'),...on(1,4,'hv'),...on(1,7,'h'),...on(1,10,'g'),...on(1,14,'hv'),
+   ...on(2,11,'goov'),...on(2,16,'kv'),[2.99,'Esc'],[3,'1'],
+   // the filter, then more level into it
+   ...sweep(3.02,.93,x(30,'Up')),...sweep(4,.93,x(35,']')),
    // written into the steps
-   [5.98,'i'],...sweep(6,.5,x(4,'SUp')),...sweep(6.5,.5,x(5,'SDown')),[7,'Esc'],[7.02,{click:[34,29]}],
-   // the beat, key by key
-   [8,'0'],[8.02,'7'],...[0,1,2,3].flatMap(i=>[[9+i/4,'Enter'],...(i<3?x(4,'Right').map((k,j)=>[9+i/4+.04+j*.04,k]):[])]),
-   ...x(7,'Down').map((k,j)=>[9.8+j*.02,k]),[10,'e'],[10.25,'e'],[10.4,'Up'],...x(10,'Left').map((k,j)=>[10.42+j*.008,k]),
-   ...[0,1,2,3].flatMap(i=>[[10.51+i*.12,'Enter'],...(i<3?x(4,'Right').map((k,j)=>[10.53+i*.12+j*.02,k]):[])]),
-   [10.94,'Up'],...x(10,'Left').map((k,j)=>[10.95+j*.004,k]),[11,'Enter'],...x(8,'Right').map((k,j)=>[11.05+j*.02,k]),[11.25,'Enter'],
-   // no kick, filter open, drop
-   [12,'F1'],[12.02,'0'],[12.03,'1'],...sweep(12.1,.3,x(16,'Down')),...sweep(12.5,1.45,x(56,'Up')),
-   [14,'F1'],[14,cell(85,13)],[14.02,'1'],...sweep(14,.4,x(30,'Down')),...sweep(14.5,1.4,x(30,'Up')),
-   [15.8,cell(76,13)],[15.82,'1'],[15.86,{click:[19,31]}],[15.9,'Enter'],[15.92,'1'],
-   ...sweep(16,.9,x(24,'Down')),
+   [4.98,'i'],...sweep(5,.5,x(3,'SUp')),...sweep(5.5,.5,x(5,'SDown')),[6,'Esc'],[6.02,{click:[44,27]}],
+   // the beat, key by key, each just before it plays
+   [7,'0'],[7.02,'7'],...[0,1,2,3].flatMap(i=>[...x(4,'Right').map((k,j)=>[7.04+i*.25+j*.02,k]),[7.17+i*.25,'Enter']]),
+   ...x(7,'Down').map((k,j)=>[8.02+j*.02,k]),[8.22,'e'],[8.47,'e'],[8.72,'e'],
+   [9.02,'Up'],...[0,1,2,3].flatMap(i=>[...x(i?4:2,'Right').map((k,j)=>[8.99+i*.25+j*.015+(i?0:.04),k]),[9.08+i*.25,'Enter']]),
+   [10.02,'Up'],...x(6,'Right').map((k,j)=>[10.03+j*.02,k]),[10.2,'Enter'],...x(8,'Right').map((k,j)=>[10.3+j*.04,k]),[10.7,'Enter'],
+   // no kick, filter shut and up again, drop
+   [12,'F1'],[12.02,'0'],[12.03,'1'],...sweep(12.05,.4,x(42,'Down')),...sweep(12.6,1.35,x(56,'Up')),
+   [14,'F1'],...sweep(15,.9,x(10,'Down')),
+   [15.86,{click:[19,31]}],[15.9,'Enter'],[15.92,'1'],
    [17,'T'],[17,'Down'],[17,'Enter'],[17,'v'],[18,'T'],[18,'Down'],[18,'Enter'],[18,'v'],[18,'v'],[19,'T'],[19,'Down'],[19,'Enter'],[19,'v'],
-   [20,'T'],[20,'Down'],[20,'Enter'],...sweep(20,.95,x(24,'Up')),
-   [21,'0'],[22,'0'],[22.02,'1'],...sweep(22,1,x(16,'Down')),...sweep(23,1,x(20,'Up')),...sweep(24,1.9,x(50,'Down')),[26,' ']]},
+   [20,'T'],[20,'Down'],[20,'Enter'],...sweep(20,.95,x(12,'Up')),
+   [21,'0'],[22,'0'],[22.02,'1'],...sweep(22,1,x(14,'Down')),...sweep(23,1,x(14,'Up')),...sweep(24,1.9,x(48,'Down')),[26,' ']]},
  studio:{bpm:128,start:3,bars:24,tail:4.6,
   session:'curves = 2\ncase = "silver"\nlook = "night"\nmuted = ["drums"]\n[knobs]\ntempo = 128\n',
   events:[[0,' '],[2,'M'],

@@ -3,8 +3,8 @@
 @font-face{font-family:JB;src:url(/web/fonts/JetBrainsMono-Bold.woff);font-weight:700}</style><canvas id=c width=1920 height=1080></canvas><script>
 const g=c.getContext('2d'),cl=x=>Math.max(0,Math.min(1,x)),ease=x=>x<.5?4*x**3:1-(-2*x+2)**3/2,RED='#d8182c',INK='#141416',WHITE='#ecebe6'
 // words on the picture: from bar, to bar, key, text
-const WORDS=[[0,3.9,'i','type the bassline while it runs'],[4,4.95,'↑ ↓','open the filter'],[5,5.95,'[ ]','and a second knob at the same time'],[6,6.95,'i','write a knob move into the steps'],[7,7.95,'','the steps remember it'],
- [8,8.95,'0','the other machine: Drum 6'],[9,11.9,'','build the beat, key by key'],[12,13.9,'F1','take the kick out'],[14,15.9,'','and back in, with dirt'],[16,16.95,'','next pattern'],[17,20.9,'T','4 cases, 4 looks'],[21,23.4,'','no samples, every sound is made in Rust']]
+const WORDS=[[0,2.95,'i','type the bassline while it runs'],[3,3.95,'↑ ↓','open the filter'],[4,4.95,'[ ]','more drive'],[5,5.95,'i','write a knob move into the steps'],[6,6.95,'','the steps remember it'],
+ [7,7.95,'0','the other machine: Drum 6'],[8,10.9,'','build the beat, key by key'],[12,13.9,'F1','take the kick out'],[14,15.4,'F1','and back in'],[16,16.95,'','next pattern'],[17,20.9,'T','4 cases, 4 looks'],[21,23.4,'','no samples, every sound is made in Rust']]
 window.sketch=async(n,start,bar,end)=>{const t=n/30,b=(t-start)/bar,im=await createImageBitmap(await(await fetch(`/cap/track-sketch/${String(n).padStart(4,'0')}.png`)).blob())
  g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,1920,1080);const type=(s,at,px,w,col,x,y)=>{const k=Math.floor((t-at)*60);if(k<=0)return;g.font=`${w} ${px}px JB`;g.fillStyle=col;g.textAlign='left';g.textBaseline='alphabetic';g.fillText(s.slice(0,k),x??960-s.length*px*.3,y)}
  // the flat panel, at the end in the lower third
