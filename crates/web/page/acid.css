@@ -46,7 +46,7 @@ summary::before{content:"+";font:700 20px/1 "JetBrains Mono",Menlo,monospace;col
 [open]>summary::before{content:"–"}
 details h3{font-size:16px;margin:4px 0 4px;font-weight:650}details p{color:#d5c9c5}
 dl{margin:0 0 10px}dt{font-weight:650}dd{margin:0 0 10px;color:#d5c9c5}
-.intro .card{justify-content:center}.intro .card h1{font-size:46px}.intro .go{padding:0 34px;min-height:54px;font-size:18px}
+.intro .card{justify-content:center}.intro .card h1{font-size:46px}.intro .go{padding:0 34px}.intro .card button{min-height:54px;font-size:18px;margin:0 4px 8px 0}
 #problem{color:#ffb3a4}
 @media (max-width:900px) and (min-height:521px),(max-aspect-ratio:1/1){
 body{grid-template:auto minmax(0,42fr) minmax(0,58fr)/minmax(0,1fr);grid-template-areas:"bar" "view" "card"}

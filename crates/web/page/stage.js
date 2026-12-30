@@ -36,7 +36,7 @@ void main(){
   col*=.38+.75*max(0.,dot(n,normalize(vec3(-.35,.8,.45))));
   float row=g.y*119.+shift,line=1.-smoothstep(0.,1.3,abs(fract(row/5.)-.5)*5./max(fwidth(row),.001)*.5);
   col+=line*mix(vec3(.1,.05,.06),vec3(.9,.35,.3),a)*.55;
-  float front=1.-smoothstep(0.,.012,g.y);col+=front*mix(red,vec3(1.),a);
+  float front=1.-smoothstep(0.,.006,abs(g.y-.0084));col+=front*mix(red,vec3(1.),a);
   col*=1.+heat*.35;
   float fog=smoothstep(.35,1.,g.y);c=vec4(mix(col,vec3(.035,.02,.026),fog),1);}`)
 const solid = program(`
@@ -106,10 +106,12 @@ canvas.addEventListener('pointermove', e => {
 })
 for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => { held = null })
 
-/* A new row at the front, the others move back */
-const push = row => {
-  heights.copyWithin(COLS, 0, COLS * (ROWS - 1))
-  heights.set(row)
+/* A new row at the front, the others move back. The very first one is the wall down to the ground */
+const push = (row, wall) => {
+  heights.copyWithin(COLS * 2, COLS, COLS * (ROWS - 1))
+  heights.set(row, COLS)
+  if (wall) heights.fill(0, 0, COLS)
+  else heights.set(row)
   shift = (shift + 119 - 118) % 5
 }
 const clear = level => heights.fill(level)

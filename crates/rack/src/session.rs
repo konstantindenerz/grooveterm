@@ -287,6 +287,7 @@ impl App {
             deck.pattern = pattern.clamp(1, PATTERNS) - 1;
             deck.slot = deck.pattern;
         }
+        self.changed();
         Ok(())
     }
 
@@ -352,6 +353,31 @@ mod tests {
         assert_eq!((app.song.machine_muted, app.song.voice_muted), ([false; 2], [false; VOICES.len()]));
         assert_eq!(app.song.timing, Song::default().timing);
         assert_eq!(app.song.locks, Song::default().locks);
+    }
+
+    #[test]
+    fn a_session_loaded_while_it_runs_is_heard() {
+        use crate::app::{Position, Sound};
+        use std::{cell::RefCell, rc::Rc};
+        struct Ear(Rc<RefCell<Option<i32>>>);
+        impl Sound for Ear {
+            fn send(&mut self, msg: Msg) -> bool {
+                if let Msg::Song(song) = msg {
+                    *self.0.borrow_mut() = Some(song.knobs[CUTOFF]);
+                }
+                true
+            }
+            fn position(&self) -> Option<Position> {
+                None
+            }
+            fn read(&mut self, _: &mut Vec<f32>) {}
+        }
+        let heard = Rc::new(RefCell::new(None));
+        let mut app = App::new(Song::default(), 1);
+        app.connect(Box::new(Ear(heard.clone())));
+        app.restore("curves = 2\n[knobs]\ncutoff = 7\n").unwrap();
+        app.sync(std::time::Duration::from_millis(30));
+        assert_eq!(*heard.borrow(), Some(7));
     }
 
     #[test]

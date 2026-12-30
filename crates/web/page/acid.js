@@ -8,7 +8,10 @@ const page = COPY.page
 /* ---- The track. Notes in semitones above C */
 const line = text => text.split(' ').map(w => ({
   note: w == '-' ? null : parseInt(w) + (w.includes('^') ? 12 : 0), accent: w.includes('a'), slide: w.includes('s') }))
-const HELD = '0 ~ ~ ~ ~ ~ ~ ~ 0 ~ ~ ~ ~ ~ ~ ~'
+/* The finished track of the first page: how it builds up, bar by bar */
+const FINAL = '0 0^ 0 0a 3s 0 0^a 0 0 10s 0^ 0a 0 3 0^s 0a'
+const ENTER = { Kick: 4, Hats: 8, Clap: 12, Snare: 12 }, BARS = 32
+const HELD = '0 ~ ~ ~ ~ ~ - - 0 ~ ~ ~ ~ ~ - -'
 const LINE = line('0 0^ 0 0 3 0 0^ 0 0 10 0^ 0 0 3 0^ 0')
 const DRUMS = {
   Kick: { BD: 'x...x...x...x...' }, Hats: { CH: 'xx.xxx.xxx.xxx.x', OH: '..x...x...x...x.' },
@@ -22,9 +25,9 @@ const mine = { steps: LINE.map(s => ({ ...s })), drums: {}, waveform: 0 }
 const KNOB = { cutoff: 'CUTOFF', reso: 'RESO', envelope: 'ENVELOPE', normal_decay: 'NORM DEC', drive: 'DRIVE' }
 const CHAPTERS = {
   note: { view: 'wave', held: true, knobs: [], set: { decay: 99 }, done: () => mine.waveform != start.waveform },
-  cutoff: { view: 'tones', held: true, knobs: ['cutoff'], set: { decay: 99 }, filter: true,
+  cutoff: { view: 'tones', knobs: ['cutoff'], set: { decay: 99 }, filter: true,
     done: s => (s.low ||= knobs.cutoff < 12) && knobs.cutoff > 30 },
-  reso: { view: 'tones', held: true, knobs: ['reso', 'cutoff'], set: { decay: 99, cutoff: 38 }, filter: true,
+  reso: { view: 'tones', knobs: ['reso', 'cutoff'], set: { decay: 99, cutoff: 38 }, filter: true,
     done: s => { if (knobs.reso < 88) s.from = null; else s.from ??= knobs.cutoff; return s.from != null && Math.abs(knobs.cutoff - s.from) > 9 } },
   envelope: { view: 'tones', knobs: ['envelope', 'normal_decay'], set: { cutoff: 24, reso: 92 }, filter: true,
     done: s => knobs.envelope > 45 && Math.abs(knobs.normal_decay - start.normal_decay) > 14 },
@@ -37,27 +40,37 @@ const CHAPTERS = {
 }
 const order = COPY.chapters.map(c => c.id), kept = {}, been = new Set()
 
-let sound, wasm, stage, spectrum, wave, at = -1, knobs = { ...BASE }, start = {}, seen = {}, active = 0, before = false, finished = false
+let sound, wasm, stage, spectrum, wave, at = -1, knobs = { ...BASE }, start = {}, seen = {}, active = 0, before = false, touched = false, finished = false
 let dirty = false, now = { step: 0, drum: 0, running: false }, struck = 0, bar = 0
 const chapter = () => CHAPTERS[order[at]]
 
 /* ---- Session */
+// High DRIVE is also much louder. Here that is taken back, so only the colour changes
+const even = v => ({ ...v, volume: Math.round(v.volume * 10 ** (-Math.max(0, v.drive - 50) * .0066)) })
+const write = (values, notes, rows) => `curves = 2
+[knobs]
+${Object.entries(even(values)).map(([n, v]) => `${n} = ${v}`).join('\n')}
+[bassline]
+pattern = 1
+patterns = ["${notes}"]
+[drums]
+pattern = 1
+patterns = [{${rows.map(([n, r]) => `${n} = "${r}"`).join(', ')}}]
+`
+const rowsOf = names => names.flatMap(d => Object.entries(DRUMS[d]))
+const demo = bar => {
+  const b = bar % BARS, up = b < 16 ? b / 16 : b < 24 ? 1 - (b - 16) / 8 * .7 : .3 + (b - 24) / 8 * .7
+  // Without the kick just before the end, so its return is felt
+  const drums = Object.keys(DRUMS).filter(d => b >= ENTER[d] && !(d == 'Kick' && b >= 22 && b < 24))
+  return write({ ...BASE, ...CHAPTERS.ride.set, cutoff: Math.round(8 + 48 * up), drive: Math.round(52 + 14 * up) }, FINAL, rowsOf(drums))
+}
 const session = () => {
   const c = chapter(), k = before ? { ...knobs, ...start.knobs } : knobs
   const steps = before && order[at] == 'pattern' ? LINE : mine.steps
   const word = s => s.note == null ? '-' : (s.note > 12 || s.note == 12 ? s.note - 12 + '^' : s.note) + (s.accent ? 'a' : '') + (s.slide ? 's' : '')
   const drums = before && order[at] == 'drums' ? {} : mine.drums
-  const rows = c.drums ? Object.keys(DRUMS).filter(d => drums[d]).flatMap(d => Object.entries(DRUMS[d])) : []
-  return `curves = 2
-[knobs]
-${Object.entries({ ...k, waveform: before && !at ? start.waveform : mine.waveform }).map(([n, v]) => `${n} = ${v}`).join('\n')}
-[bassline]
-pattern = 1
-patterns = ["${c.held ? HELD : steps.map(word).join(' ')}"]
-[drums]
-pattern = 1
-patterns = [{${rows.map(([n, r]) => `${n} = "${r}"`).join(', ')}}]
-`
+  const rows = c.drums ? rowsOf(Object.keys(DRUMS).filter(d => drums[d])) : []
+  return write({ ...k, waveform: before && !at ? start.waveform : mine.waveform }, c.held ? HELD : steps.map(word).join(' '), rows)
 }
 const running = () => wasm.is_running()
 const play = on => { sound.wake(); if (on != running()) wasm.key(32); sound.feed() }
@@ -77,6 +90,7 @@ const showKnobs = () => chapter().knobs.forEach((k, i) => {
 })
 const turnTo = (k, v) => {
   before = false
+  touched = true
   knobs[k] = clamp(Math.round(v), 0, 99)
   dirty = true
   refresh()
@@ -84,12 +98,14 @@ const turnTo = (k, v) => {
 const pick = i => { active = i; showKnobs() }
 const refresh = () => {
   showKnobs()
-  for (const b of document.querySelectorAll('[data-side]')) b.setAttribute('aria-pressed', (b.dataset.side == 'before') == before)
+  $('compare').hidden = !touched
+  $('compare').textContent = before ? page.mine : page.start_sound
+  $('compare').setAttribute('aria-pressed', before)
   for (const b of document.querySelectorAll('[data-wave]')) b.setAttribute('aria-pressed', b.dataset.wave == (before ? start.waveform : mine.waveform))
   for (const b of document.querySelectorAll('[data-drum]')) b.setAttribute('aria-pressed', !!mine.drums[b.dataset.drum] && !before)
   for (const b of document.querySelectorAll('[data-mark]')) b.setAttribute('aria-pressed', !before && mine.steps[b.dataset.i][b.dataset.mark])
 }
-const edit = change => { before = false; change(); dirty = true; refresh() }
+const edit = change => { before = false; touched = true; change(); dirty = true; refresh() }
 
 const controls = c => ({
   note: `<div class="pair" role="group" aria-label="Wave"><button data-wave="0">Saw</button><button data-wave="1">Square</button></div>`,
@@ -111,14 +127,14 @@ const show = to => {
   // Whoever jumped here still gets the whole track
   if (order[at] == 'ride' && !Object.values(mine.drums).some(Boolean)) for (const d in DRUMS) mine.drums[d] = true
   active = 0
-  before = finished = false
+  before = touched = finished = false
   bar = 0
   $('card').innerHTML = `<h2 tabindex="-1">${html(t.title)}</h2><p>${html(t.lead)}</p><p class="task">${html(t.task)}</p>
 ${controls(c)}${c.knobs.length ? `<div class="knobs">${c.knobs.map(k => `<div class="knob" id="k-${k}" role="slider" tabindex="0" aria-label="${KNOB[k]}" aria-valuemin="0" aria-valuemax="99">
 <svg viewBox="0 0 100 92" aria-hidden="true"><path class="track" d="${arc(0, TURN)}"/><path class="arc"/><circle class="cap" cx="50" cy="50" r="31"/><path class="hand" d="M50 36V23"/></svg>
 <div class="name">${KNOB[k]}</div><div class="value"></div></div>`).join('')}</div>` : ''}
-<div class="pair" role="group" aria-label="Compare"><button data-side="before">${html(page.before)}</button><button data-side="after">${html(page.after)}</button></div>
 <p class="done" id="done" role="status"></p>
+<p><button id="compare" hidden></button></p>
 <div class="nav">${at ? `<button id="back">${html(page.back)}</button>` : ''}${last ? '' : `<button id="next" class="go">${html(page.next)}</button>`}</div>
 <div id="end" hidden><h2>${html(page.end_title)}</h2><p>${html(page.end_text)}</p><p><a href="./">${html(page.link_panel)}</a> &nbsp; <a href="https://github.com/konstantindenerz/grooveterm">${html(page.link_terminal)}</a></p></div>
 <details><summary>${html(page.more)}</summary>${t.more.map(m => `<h3>${html(m.q)}</h3><p>${html(m.a)}</p>`).join('')}</details>
@@ -145,8 +161,9 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'), d = b?.dataset
   if (!b) return
   if (b.id == 'go') return begin()
+  if (b.id == 'listen') return listen()
   if (d.go) show(+d.go)
-  else if (d.side) { before = d.side == 'before'; dirty = true; refresh() }
+  else if (b.id == 'compare') { before = !before; dirty = true; refresh() }
   else if (d.wave) edit(() => { mine.waveform = +d.wave })
   else if (d.drum) edit(() => { mine.drums[d.drum] = !mine.drums[d.drum] })
   else if (d.mark) edit(() => { const s = mine.steps[d.i]; s[d.mark] = !s[d.mark]; if (s[d.mark]) seen[d.mark + 's'] = true })
@@ -155,6 +172,7 @@ document.addEventListener('click', e => {
   else if (b.id == 'play') play(!running())
 })
 document.addEventListener('keydown', e => {
+  if (at < 0 && e.key == ' ' && !e.target.closest?.('button,a')) { e.preventDefault(); listen() }
   if (at < 0 || e.metaKey || e.ctrlKey || e.altKey) return
   const onButton = e.target.closest?.('button,a,summary'), list = chapter().knobs
   const by = { ArrowUp: 1, ArrowDown: -1 }[e.key], side = { ArrowRight: 1, ArrowLeft: -1 }[e.key], go = { PageDown: 1, PageUp: -1 }[e.key]
@@ -177,14 +195,16 @@ const tones = () => {
     let db = bins[a | 0] + (bins[(a | 0) + 1] - bins[a | 0]) * (a % 1)
     for (let j = Math.ceil(a); j < b; j++) db = Math.max(db, bins[j])
     // Quiet high tones are lifted, as the ear does it
-    const h = clamp((db + 78 + 3 * Math.log2(f / 200)) / 62, 0, 1)
+    const h = clamp((db + 78 + 3 * Math.log2(f / 200)) / 62, 0, 1) || 0 // no number at all in complete silence
     row[i] = Math.max(h * h * (3 - 2 * h), row[i] * .8)
   }
 }
 let peak = .1
 const ribbon = () => {
   wave.getFloatTimeDomainData(samples)
-  const span = sound.rate() * .031, step = span / 160, period = sound.rate() / 65.4
+  // Two waves of the note that plays, so high and low ones look alike
+  const note = chapter().held ? 0 : mine.steps[now.step]?.note ?? 0
+  const period = sound.rate() / (65.4 * 2 ** (note / 12)), span = period * 2.1, step = span / 160
   // The start that fits the row before best, so the wave stands still
   let best = 0, least = Infinity
   for (let o = 0; o < Math.min(period * 1.05, 4096 - span - 2); o += 3) {
@@ -195,6 +215,7 @@ const ribbon = () => {
   let top = 0
   for (let i = 0; i < 160; i++) { last[i] = samples[best + i * step | 0]; top = Math.max(top, Math.abs(last[i])) }
   peak = Math.max(.02, top, peak * .96)
+  if (top < .03) return row.fill(.5)
   for (let i = 0; i < 160; i++) row[i] = .5 + .46 * last[i] / peak
 }
 const RED = [.74, .09, .18, 0], DIM = [.2, .12, .14, 0], COLD = [.45, .5, .6, 0]
@@ -226,7 +247,8 @@ FACE[4] = '.###..########..###.'; FACE[5] = '.####...####...####.'; FACE[6] = '#
 const face = time => FACE.forEach((r, y) => [...r].forEach((c, x) => {
   const inside = x > r.indexOf('#') && x < r.lastIndexOf('#')
   if (c != '#' && !inside) return
-  const lift = stage.calm ? 0 : Math.sin(time * 1.6 + x * .35 + y * .2) * .09
+  // While the track plays, each column stands for a range of tones, from low to high
+  const lift = playing ? row[x * 7] * .9 : stage.calm ? 0 : Math.sin(time * 1.6 + x * .35 + y * .2) * .09
   stage.box((x - 9.5) * .27, (y - 7) * .36, .25, .34, -.5, c == '#' ? .12 + lift : -.38, c == '#' ? [.86, .11, .2, 0] : [.13, .05, .07, 0])
 }))
 
@@ -270,10 +292,10 @@ const curve = k => {
     mark(0, 'low tones', -W / 2, -.18, D / 2 + .3)
     mark(1, 'high tones', W / 2, -.18, D / 2 + .3, false, 1)
     mark(2, 'filter', x, y(clamp(edge, 0, OCT)) + .55, D / 2 + .05, true, .5)
-    mark(3, 'a moment ago', W / 2, .1, -D / 2, false, .5)
+    mark(3, 'a moment ago', -W / 2 - .15, 1.6, -D / 2, false, 1)
   } else if (view == 'wave') {
     mark(0, 'now', -W / 2, -1.4, D / 2, true)
-    mark(3, 'a moment ago', W / 2, .2, -D / 2, false, .5)
+    mark(3, 'a moment ago', -W / 2 - .15, .2, -D / 2, false, 1)
   } else if (view == 'steps') {
     mark(0, 'step 1', -W / 2, -1.1, 1.5)
     mark(1, 'step 16', W / 2, -1.1, 1.5, false, 1)
@@ -302,13 +324,19 @@ const watch = time => {
   $('done').textContent = COPY.chapters[at].done
   if (at == order.length - 1) $('end').hidden = false
 }
-let shown = 0, failed = false
+let shown = 0, failed = false, playing = false, began = 0, sent = ''
 const frame = time => {
   requestAnimationFrame(frame)
   if (time - shown < 15) return
   const tick = time - shown > 30 || (frame.odd = !frame.odd)
   shown = time
   if (at < 0) {
+    if (playing) {
+      wasm.draw(80, 24, time, sound.heard())
+      const text = demo((performance.now() - began) / 60000 * BASE.tempo / 4)
+      if (text != sent) { sent = text; sound.load(text) }
+      tones()
+    }
     face(time / 1000)
     stage.draw({ kind: 'blocks', drops: true, time: time / 1000 })
     return
@@ -317,7 +345,7 @@ const frame = time => {
   if (tick) watch(time)
   const c = chapter()
   if (c.view == 'tones' || c.view == 'wave') {
-    if (tick && now.running) { c.view == 'tones' ? tones() : ribbon(); stage.push(row) }
+    if (tick && now.running) { c.view == 'tones' ? tones() : ribbon(); stage.push(row, c.view == 'tones') }
     stage.draw({ kind: 'surface', mid: c.view == 'wave' ? .5 : 0, drops: c.drops, time: time / 1000, heat: c.drops ? knobs.cutoff / 99 : 0 })
   } else {
     c.view == 'steps' ? blocks() : grid()
@@ -328,26 +356,47 @@ const frame = time => {
 
 /* ---- Start */
 const problem = e => { $('card').insertAdjacentHTML('beforeend', `<p id="problem">This page could not start in your browser: ${html(e.message)}</p>`) }
-const begin = async () => {
-  if (sound || failed) return
-  try {
-    sound = Sound()
-    wasm = await sound.begin()
-    spectrum = sound.analyser(2048)
-    wave = sound.analyser(4096)
-    document.body.classList.remove('intro')
-    $('play').hidden = $('chapters').hidden = false
-    show(0)
-    sound.load(session())
-    dirty = false
-    play(true)
-    $('card').querySelector('h2').focus({ preventScroll: true })
-  } catch (e) { failed = true; problem(e) }
+const ready = async () => {
+  if (wasm) return
+  sound = Sound()
+  wasm = await sound.begin()
+  spectrum = sound.analyser(2048)
+  wave = sound.analyser(4096)
 }
+let busy = false
+const once = async work => {
+  if (busy || failed) return
+  busy = true
+  try { await work() } catch (e) { failed = true; problem(e) }
+  busy = false
+}
+const listen = () => once(async () => {
+  await ready()
+  playing = !playing
+  if (playing) {
+    began = performance.now()
+    sound.load(sent = demo(0))
+    row.fill(0)
+  }
+  play(playing)
+  $('listen').textContent = playing ? page.listen_stop : page.listen
+})
+const begin = () => once(async () => {
+  await ready()
+  if (playing) play(false)
+  playing = false
+  document.body.classList.remove('intro')
+  $('play').hidden = $('chapters').hidden = false
+  show(0)
+  sound.load(session())
+  dirty = false
+  play(true)
+  $('card').querySelector('h2').focus({ preventScroll: true })
+})
 $('version').textContent = VERSION
 $('l-guide').textContent = page.link_guide
 $('l-panel').textContent = page.link_panel
-$('card').innerHTML = `<h1>${html(page.title)}</h1><p>${html(page.intro)}</p><p><button id="go" class="go">${html(page.start)}</button></p>
+$('card').innerHTML = `<h1>${html(page.title)}</h1><p>${html(page.intro)}</p><p><button id="go" class="go">${html(page.start)}</button> <button id="listen">${html(page.listen)}</button></p>
 <p class="dim">${html(page.sound_hint)} ${html(page.speaker_hint)}</p><p class="dim">${html(page.inspiration)}</p>`
 try {
   stage = Stage($('stage'))

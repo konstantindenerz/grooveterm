@@ -6,8 +6,6 @@ const COPY = {
   "start": "Start",
   "sound_hint": "Sound comes on when you press Start. Turn your volume down a little first.",
   "speaker_hint": "Use headphones or real speakers if you can. Laptop speakers hardly play any bass.",
-  "before": "Before",
-  "after": "After",
   "more": "Tell me more",
   "less": "Show less",
   "next": "Next",
@@ -17,7 +15,11 @@ const COPY = {
   "end_text": "You built it from one buzzing note and a few drums. The full panel has the same sound with every knob on it, so you can keep going there.",
   "link_panel": "Open the full panel",
   "link_guide": "Learn the panel",
-  "link_terminal": "Get it for your terminal"
+  "link_terminal": "Get it for your terminal",
+  "start_sound": "Hear how it sounded at the start",
+  "mine": "Back to my sound",
+  "listen": "Hear the finished track",
+  "listen_stop": "Stop the track"
  },
  "chapters": [
   {
@@ -140,7 +142,7 @@ const COPY = {
    "lead": "DRIVE sends the note into the filter louder than it can take. The wave gets squashed, and the sound turns thick and rough.",
    "task": "Turn DRIVE up slowly until it growls.",
    "done": "That's the dirt.",
-   "look": "The ribbon's peaks get pressed flat as you turn up.",
+   "look": "The fine ripples are the whistle. DRIVE squashes them until only hard edges are left.",
    "more": [
     {
      "q": "What happens to the wave?",

@@ -150,7 +150,7 @@ impl App {
         self.keep_cursors_inside();
     }
 
-    pub(super) fn changed(&mut self) {
+    pub(crate) fn changed(&mut self) {
         self.playback.unsent = true;
     }
 
