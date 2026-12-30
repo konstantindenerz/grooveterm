@@ -182,7 +182,7 @@ ${c.rows ? `<p><button id="fill">${html(page.fill)}</button></p>` : ''}${last ? 
   $('look').textContent = t.look
   $('chapters').innerHTML = COPY.chapters.map((x, i) => `<li><button data-go="${i}" class="${been.has(i) ? 'been' : ''}" aria-label="${i + 1}: ${html(x.title)}" title="${html(x.title)}" ${i == at ? 'aria-current="step"' : ''}>${i + 1}</button></li>`).join('')
   stage.clear(c.view == 'wave' ? .5 : 0)
-  stage.camera({ tones: { turn: -.2, tilt: .26, far: 9.6, y: 1.05 }, wave: { turn: -.5, tilt: .42, far: 7.8, y: -.1 }, steps: { turn: -.3, tilt: .62, far: 7, y: .2 }, drums: { turn: -.3, tilt: .8, far: 7.2, y: 0 } }[c.view])
+  stage.camera({ tones: { turn: -.55, tilt: .3, far: 10.4, y: .95 }, wave: { turn: -.5, tilt: .42, far: 7.8, y: -.1 }, steps: { turn: -.3, tilt: .62, far: 7, y: .2 }, drums: { turn: -.3, tilt: .8, far: 7.2, y: 0 } }[c.view])
   showParts()
   showTasks()
   // The spots of the new chapter are there after the next frame
@@ -316,14 +316,25 @@ const ribbon = () => {
   for (let i = 0; i < 160; i++) row[i] = .5 + .46 * last[i] / peak
 }
 const RED = [.74, .09, .18, 0], DIM = [.2, .12, .14, 0], COLD = [.45, .5, .6, 0]
-const height = s => s.note == null ? .06 : .28 + Math.max(-3, s.note) / 22 * 1.9
+const height = s => .25 + (s.note + 20) / 36 * 1.9 - .9
+/* As long as the note sounds: a plain one ends within its step, a tie or a slide carries it to the next.
+   A slide moves the pitch at the start of the note it leads to. A rest is a gap */
+const LENGTH = 0.55, GLIDE = .4
 const blocks = () => {
-  const w = W / 16, steps = now.notes
+  const w = W / 16, steps = now.notes, left = i => i * w - W / 2
+  let from = null
   steps.forEach((s, i) => {
-    const x = (i + .5) * w - W / 2, on = now.running && now.step == i, next = steps[(i + 1) % 16]
-    const h = height(s), to = s.slide && next.note != null && i < 15 ? height(next) : h
-    stage.box(x, 0, s.slide || next.tie && i < 15 ? w : w * .8, 1.1, -.9, h - .9 + (on ? .1 : 0), s.accent ? [1, .3, .26, on ? 1 : .55] : [...(on ? [.95, .55, .45] : [.42, .3, .33]), on ? .5 : 0], to - .9 + (on ? .1 : 0))
-    stage.box(x, 1.2, w * .8, .3, -.95, -.9, [...(i % 4 ? DIM : COLD).slice(0, 3), on ? 1 : 0])
+    stage.box(left(i + .5), 1.2, w * .8, .3, -.95, -.9, [...(i % 4 ? DIM : COLD).slice(0, 3), now.running && now.step == i ? 1 : 0])
+    if (s.tie || s.note == null) return
+    let end = i + 1
+    while (steps[end]?.tie) end++
+    const next = steps[end % 16], slides = s.slide && next.note != null && !next.tie
+    const on = now.running && now.step >= i && now.step < end, up = on ? .1 : 0, h = height(s) + up
+    const ink = s.accent ? [1, .3, .26, on ? 1 : .55] : [...(on ? [.95, .55, .45] : [.42, .3, .33]), on ? .5 : 0]
+    const part = (a, b, y0, y1) => stage.box(left((a + b) / 2), 0, (b - a) * w, 1.1, -.9, y0, ink, y1)
+    if (from != null) part(i, i + GLIDE, from + up, h)
+    part(from == null ? i : i + GLIDE, slides ? end : end - 1 + LENGTH, h, h)
+    from = slides && end < 16 ? height(s) : null
   })
 }
 const grid = () => {
@@ -356,16 +367,9 @@ const mark = (n, text, x, y, z, hot, shift = 0, up = 0) => {
   m.className = hot ? 'hot' : ''
   m.style.transform = `translate(${clamp(p[0] - m.offsetWidth * shift, 6, wide - m.offsetWidth - 6)}px,${p[1] - up}px)`
 }
-const axis = (from, to) => {
-  const a = stage.project(...from), b = stage.project(...to), way = Math.atan2(b[1] - a[1], b[0] - a[0])
-  pen.lineWidth = 1.5
-  pen.strokeStyle = '#75645f'
-  pen.beginPath()
-  pen.moveTo(a[0], a[1])
-  pen.lineTo(b[0], b[1])
-  for (const side of [2.6, -2.6]) { pen.moveTo(b[0], b[1]); pen.lineTo(b[0] + 8 * Math.cos(way + side), b[1] + 8 * Math.sin(way + side)) }
-  pen.stroke()
-}
+// Three axes from the corner where the surface is zero: low to high, quiet to loud, now to a moment ago. They stand in the scene, so the surface can cover them
+const CORNER = [-W / 2, 0, D / 2], AXIS = [.27, .22, .2, 1]
+const axes = () => [W + .3, 3, D + .2].forEach((long, way) => stage.arrow(CORNER, way, long, AXIS))
 const curve = k => {
   const c = $('lines'), d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight
   if (c.width != Math.round(w * d) || c.height != Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d) }
@@ -375,11 +379,6 @@ const curve = k => {
   if (at < 0) return
   const view = chapter().view
   if (view == 'tones') {
-    // Low to high, quiet to loud, now to a moment ago
-    const l = -W / 2 - .25, r = W / 2 + .25, f = D / 2 + .3
-    axis([l, 0, f], [r + .3, 0, f])
-    axis([l, 0, f], [l, 2.7, f])
-    axis([r, 0, f], [r, 0, -D / 2])
     const oct = k.envelope / 99 * 5.5, since = (performance.now() - struck) / 1000
     const open = now.running && !chapter().held ? Math.exp(-since / (.015 * 200 ** ((accented ? k.accent_decay : k.normal_decay) / 99))) : 0
     const edge = clamp(6.64 + 5.6 * k.cutoff / 99 + oct * (open - .294) - Math.log2(LOW), -.5, OCT), q = 1.25 - k.reso / 99 * 1.08
@@ -400,11 +399,12 @@ const curve = k => {
     pen.fill()
     pen.lineWidth = 2
     pen.stroke()
-    mark(0, 'low tones', -W / 2, -.2, f)
-    mark(1, 'high tones', W / 2, -.2, f, false, .8)
+    mark(0, 'low tones', -W / 2 + .3, -.2, CORNER[2])
+    mark(1, 'high tones', W / 2 + .1, -.25, CORNER[2], false, .5)
     mark(2, 'filter', x, y(clamp(edge, 0, OCT)), D / 2 + .05, true, .5, 30)
-    mark(3, 'a moment ago', r + .5, .35, D / 5)
-    mark(4, 'louder', l, 2.7, f, false, .5, 20)
+    // Turned the other way, the surface hides this arrow, so its name goes too
+    if (stage.project(CORNER[0], 0, -D / 2)[0] < stage.project(...CORNER)[0] + 20) mark(3, 'a moment ago', CORNER[0] - .25, 0, -D / 2 - .3, false, 1, 8)
+    mark(4, 'louder', CORNER[0], 3.3, CORNER[2], false, .5, 18)
   } else if (view == 'wave') {
     mark(0, 'now', -W / 2, -1.4, D / 2, true)
     mark(3, 'a moment ago', -W / 2 - .15, .2, -D / 2, false, 1)
@@ -462,6 +462,7 @@ const frame = time => {
   const c = chapter()
   if (c.view == 'tones' || c.view == 'wave') {
     if (tick && now.running) { c.view == 'tones' ? tones() : ribbon(); stage.push(row, c.view == 'tones') }
+    if (c.view == 'tones') axes()
     stage.draw({ kind: 'surface', mid: c.view == 'wave' ? .5 : 0, drops: c.drops, time: time / 1000, heat: c.drops ? now.s.cutoff / 99 : 0 })
   } else {
     c.view == 'steps' ? blocks() : grid()

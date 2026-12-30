@@ -125,7 +125,7 @@ const COPY = {
    "title": "Accents and slides",
    "lead": "An accent makes a note louder and opens the filter more. A slide ties a note to the next one, so there's no gap between them. This line gets its push from the accents.",
    "done": "Much better already.",
-   "look": "Taller blocks are higher notes, and wide ones are held. The bright ones have an accent, the ramps are slides.",
+   "look": "Taller blocks are higher notes, wide ones are held, gaps are rests. The bright ones have an accent, the ramps are slides.",
    "more": [
     {
      "q": "What are the 16 steps?",

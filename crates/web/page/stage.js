@@ -128,6 +128,16 @@ const box = (x, z, w, d, y0, y1, ink, y2 = y1) => {
   quad([r, y0, b], [l, y0, b], [l, y1, b], [r, y2, b], [0, 0, -1], ink)
 }
 
+/* A thin arrow along one axis: 0 goes right, 1 up, 2 away from the viewer */
+const arrow = ([x, y, z], way, long, ink) => {
+  const t = .016, [w, h, d] = [0, 1, 2].map(i => i == way ? long : 0)
+  box(x + w / 2, z - d / 2, w + t * 2, d + t * 2, y - t, y + h + t, ink)
+  // The head: four sides that meet in the tip
+  const put = (along, a, b) => way == 0 ? [x + along, y + a, z + b] : way == 1 ? [x + a, y + along, z + b] : [x + a, y + b, z - along]
+  const tip = put(long + (way == 1 ? .34 : .6), 0, 0), foot = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => put(long, a * .1, b * .1))
+  foot.forEach((p, i) => quad(p, foot[(i + 1) % 4], tip, tip, [0, 1, 0], ink))
+}
+
 const draw = ({ kind, size = [7.6, 2.6, 6.5], mid = 0, heat = 0, drops = false, time = 0 }) => {
   const d = Math.min(2, devicePixelRatio || 1)
   width = canvas.clientWidth, height = canvas.clientHeight
@@ -151,7 +161,8 @@ const draw = ({ kind, size = [7.6, 2.6, 6.5], mid = 0, heat = 0, drops = false, 
     gl.uniform1f(surface.at.shift, -shift)
     gl.uniform1f(surface.at.heat, heat)
     gl.drawElements(gl.TRIANGLES, index.length, gl.UNSIGNED_SHORT, 0)
-  } else {
+  }
+  if (tri[0].length) {
     gl.useProgram(solid.p)
     gl.bindVertexArray(heap)
     parts.forEach((b, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tri[i]), gl.DYNAMIC_DRAW) })
@@ -167,6 +178,6 @@ const draw = ({ kind, size = [7.6, 2.6, 6.5], mid = 0, heat = 0, drops = false, 
     gl.drawArrays(gl.LINES, 0, DROPS * 2)
   }
 }
-return { COLS, ROWS, push, clear, box, draw, project, calm,
+return { COLS, ROWS, push, clear, box, arrow, draw, project, calm,
   camera: c => { Object.assign(goal, c); hand.turn = hand.tilt = 0 } }
 }
