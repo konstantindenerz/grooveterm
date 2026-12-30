@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>grooveterm guide</title>
+<meta name="description" content="Learn grooveterm on the real panel: a short tour, an explanation for every control and all keys.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23d2203a'/><path d='M8 8V2' stroke='white' stroke-width='2'/></svg>">
+<link rel="stylesheet" href="style.css">
+<style>
+body{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 370px;grid-template-areas:"bar bar" "stage side";height:100dvh;overflow:hidden}
+.bar{grid-area:bar}.stage{grid-area:stage}
+.side{grid-area:side;background:#232120;display:flex;flex-direction:column;border-left:1px solid #3a3735}
+.tabs{display:flex;padding:0 14px;gap:4px;border-bottom:1px solid #3a3735;flex:none}
+.tabs button{font:inherit;font-size:15px;color:#b9b6ae;background:none;border:0;border-bottom:3px solid transparent;min-height:46px;padding:0 10px;cursor:pointer}
+.tabs button[aria-selected=true]{color:#fff;border-color:#d2203a;font-weight:650}
+.page{padding:18px;overflow-y:auto;flex:1}
+h2{font-size:22px;line-height:1.2;margin:0 0 8px;font-weight:650;text-wrap:balance}
+h3{font-size:14px;margin:20px 0 6px;color:#b9b6ae;font-weight:600}
+p{margin:0 0 12px}
+.dim{color:#b9b6ae}
+kbd{font:700 14px/1 "JetBrains Mono",monospace;background:#3a3735;border-radius:4px;padding:3px 6px;white-space:nowrap}
+.row{display:flex;gap:8px;margin-top:18px}
+.row button{font:inherit;min-height:44px;padding:0 16px;border:0;border-radius:4px;background:#d3d4cf;color:#1b1c1e;cursor:pointer}
+.row .go{background:#d2203a;color:#fff}
+.done{color:#7fd38a;font-weight:650;min-height:1.5em;margin:0}
+.steps{display:flex;gap:4px;margin:0 0 16px;padding:0;list-style:none}
+.steps li{flex:1;height:4px;border-radius:2px;background:#4a4643}
+.steps .on{background:#d2203a}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;align-items:baseline}
+dd{margin:0}
+input{font:inherit;width:100%;min-height:44px;padding:0 12px;border:1px solid #6b6660;border-radius:4px;background:#1b1a19;color:#fff}
+#mark{position:absolute;border:2px solid #fff;border-radius:5px;box-shadow:0 0 0 3px #d2203a;pointer-events:none;transition:all .18s}
+@media (max-width:1000px),(max-aspect-ratio:1/1){
+body{grid-template:auto minmax(0,45fr) minmax(0,55fr)/minmax(0,1fr);grid-template-areas:"bar" "stage" "side"}
+.side{border:0;border-top:1px solid #3a3735}}
+@media (max-width:560px){.bar .wide{display:none}body{grid-template-rows:auto 280px minmax(0,1fr)}}
+@media (max-width:1000px) and (max-height:480px){
+body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 270px;grid-template-areas:"bar bar" "stage side"}.page{padding:12px}}
+@media (prefers-reduced-motion:reduce){#mark{transition:none}}
+</style></head><body>
+<header class="bar">
+<h1>grooveterm guide</h1>
+<button id="play"><b>Space</b><span id="run">run</span></button>
+<button id="prev" class="wide"><b>PgUp</b>back</button>
+<button id="skip" class="wide"><b>PgDn</b>next</button>
+<span class="gap"></span>
+<a href="./">full panel</a>
+</header>
+<main class="stage"><canvas id="screen" tabindex="0" role="application" aria-label="Front panels of a bassline synth and a drum machine, live"></canvas><div id="mark" hidden></div><p id="problem" hidden></p></main>
+<aside class="side">
+<div class="tabs" role="tablist">
+<button role="tab" id="t-tour" aria-controls="tour" aria-selected="true">Tour</button>
+<button role="tab" id="t-point" aria-controls="point" aria-selected="false">What is this?</button>
+<button role="tab" id="t-keys" aria-controls="keys" aria-selected="false">All keys</button>
+</div>
+<section class="page" id="tour" role="tabpanel" aria-labelledby="t-tour"></section>
+<section class="page" id="point" role="tabpanel" aria-labelledby="t-point" hidden></section>
+<section class="page" id="keys" role="tabpanel" aria-labelledby="t-keys" hidden>
+<input id="find" type="search" placeholder="Find a key, such as mute or octave" aria-label="Find a key"><div id="list"></div></section>
+</aside>
+<script src="module.js"></script>
+<script src="panel.js"></script>
+<script src="guide.js"></script>
+</body></html>

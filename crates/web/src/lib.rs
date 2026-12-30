@@ -1,4 +1,4 @@
-//! Exports for `page/index.html`. The page draws the cells, plays the samples and sends the keys.
+//! Exports for `page/panel.js`. The page draws the cells, plays the samples and sends the keys.
 //! Buffers are handed over as pointers into the memory of the module.
 
 use rack::{App, Engine, Key, Msg, Pointer, Position, Song, Sound};
@@ -202,6 +202,21 @@ extern "C" fn restore() -> bool {
 extern "C" fn save() -> usize {
     with(|p| {
         p.text = p.app.session().into_bytes();
+        p.text.len()
+    })
+}
+
+/// Puts what the guide asks for into [`text`] and returns its length: 0 for the catalog of controls and
+/// keys, 1 for the areas on the panel, 2 for the state of the program.
+#[unsafe(no_mangle)]
+extern "C" fn tell(what: u32) -> usize {
+    with(|p| {
+        let text = match what {
+            0 => rack::catalog(),
+            1 => p.app.spots(),
+            _ => p.app.state(),
+        };
+        p.text = text.into_bytes();
         p.text.len()
     })
 }

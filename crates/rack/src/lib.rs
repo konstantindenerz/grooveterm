@@ -5,6 +5,7 @@
 mod app;
 pub mod controls;
 mod engine;
+mod guide;
 mod keymap;
 mod session;
 mod skin;
@@ -14,6 +15,7 @@ mod wav;
 
 pub use app::{App, Pointer, Position, Remote, Sound};
 pub use engine::{Engine, Event, Msg};
+pub use guide::catalog;
 pub use keymap::Key;
 pub use song::{BassPattern, Gate, PATTERNS, STEPS, Song, Step, Timing};
 pub use ui::draw;
