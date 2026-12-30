@@ -1,5 +1,5 @@
 use super::App;
-use crate::controls::Machine;
+use crate::controls::{ACCENT_ALL, Machine};
 use crate::song::Song;
 use std::collections::VecDeque;
 
@@ -77,12 +77,10 @@ impl App {
         h.turning.clear();
         self.written = None;
         // Mutes are part of playing, not of editing
-        self.song = Song {
-            voice_muted: self.song.voice_muted,
-            machine_muted: self.song.machine_muted,
-            accent_all: self.song.accent_all,
-            ..song
-        };
+        let accents = self.song.knobs[ACCENT_ALL];
+        self.song =
+            Song { voice_muted: self.song.voice_muted, machine_muted: self.song.machine_muted, ..song };
+        self.song.knobs[ACCENT_ALL] = accents;
         if moves {
             self.deck_mut().step = step;
         }

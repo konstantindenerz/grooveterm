@@ -42,7 +42,9 @@ pub const DIST_DRIVE: usize = 35;
 pub const DIST_TONE: usize = 36;
 pub const DIST_LEVEL: usize = 37;
 pub const DRUM_VOLUME: usize = 38;
-pub const COUNT: usize = 39;
+/// Accents every note, not only the marked ones
+pub const ACCENT_ALL: usize = 39;
+pub const COUNT: usize = 40;
 
 pub type Knobs = [i32; COUNT];
 
@@ -196,6 +198,7 @@ pub static CONTROLS: [Control; COUNT] = [
     knob("dist_tone", "TONE", Shape, 60, "Low is dark, high is sharp"),
     knob("dist_level", "LEVEL", Shape, 60, "Level after the distortion"),
     knob("drum_volume", "VOLUME", Out, 72, "Output level of the drums"),
+    switch("accent_all", "ACCENT", Out, 0, &["OFF", "ON"], "Accents every note, whatever the pattern says"),
 ];
 
 /// Controls of a section in the order the arrow keys visit them. Both machines share the clock.
@@ -210,7 +213,7 @@ pub fn controls_of(machine: Machine, section: Section) -> &'static [usize] {
         (Clock, _) => &[TEMPO, SHUFFLE],
         (Shape, Bass) => &[SLIDE, SWEEP_SPEED, ACCENT_SWEEP, FILTER_FM],
         (Shape, Drums) => &[DISTORTION, DIST_DRIVE, DIST_TONE, DIST_LEVEL],
-        (Out, Bass) => &[VOLUME, MUFFLER],
+        (Out, Bass) => &[VOLUME, MUFFLER, ACCENT_ALL],
         (Out, Drums) => &[DRUM_VOLUME],
         _ => &[],
     }

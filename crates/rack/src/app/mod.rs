@@ -264,8 +264,6 @@ impl App {
             (Section::Steps, Machine::Drums) => Context::DrumSteps,
             (Section::Patterns, _) => Context::Patterns,
             (Section::Track, _) => Context::Track,
-            // A switch stands next to knobs here, so left and right walk there as well
-            (Section::Shape, _) | (Section::Out, Machine::Bass) => Context::Knobs,
             _ if self.selected_control().is_some_and(|i| CONTROLS[i].is_switch()) => Context::Switches,
             _ => Context::Knobs,
         }
@@ -519,12 +517,17 @@ impl App {
         let Some(selected) = self.selected_control() else { return };
         let here = controls_of(self.machine, self.section());
         let at = here.iter().position(|i| *i == selected).unwrap_or(0) as i32 + by;
-        // The first two sections share a row, so walking past the end crosses over
+        // Sections in one row follow each other, so walking past the end crosses over
         let next = match (self.section(), usize::try_from(at).ok().and_then(|at| here.get(at))) {
             (_, Some(control)) => Some(control),
-            (Section::Sound, _) if by > 0 => controls_of(self.machine, Section::Mods).first(),
-            (Section::Mods, _) if by < 0 => controls_of(self.machine, Section::Sound).last(),
-            _ => None,
+            (Section::Mods, _) if by > 0 => None,
+            (Section::Select, _) if by < 0 => None,
+            (section, _) if by > 0 => {
+                Section::ALL.get(section as usize + 1).and_then(|s| controls_of(self.machine, *s).first())
+            }
+            (section, _) => (section as usize)
+                .checked_sub(1)
+                .and_then(|s| controls_of(self.machine, Section::ALL[s]).last()),
         };
         if let Some(control) = next {
             self.select(*control);

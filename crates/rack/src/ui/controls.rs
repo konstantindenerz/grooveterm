@@ -1,6 +1,6 @@
 use super::Panel;
 use crate::app::Command;
-use crate::controls::{CONTROLS, Section, controls_of};
+use crate::controls::{ACCENT_ALL, CONTROLS, Section, controls_of};
 use crate::keymap::JUMP;
 use panelkit::layout::{even_columns, row, rows};
 use panelkit::{BLACK, Button, Ink, Knob, Meter, Paint, Switch, WHITE, YELLOW};
@@ -64,7 +64,8 @@ impl Panel<'_> {
     pub fn meters(&mut self, area: Rect, section: Section) -> Rect {
         self.tag(row(area, 0), section);
         let mut line = area;
-        for i in controls_of(self.app.machine, section) {
+        // ACCENT stands next to RUN, there is no line left for it
+        for i in controls_of(self.app.machine, section).iter().filter(|i| **i != ACCENT_ALL) {
             line = row(Rect { y: line.y + 1, ..area }, 0);
             let k = &CONTROLS[*i];
             let value = self.app.knob(*i);
@@ -93,12 +94,16 @@ impl Panel<'_> {
     /// Lit sign that accents every note.
     pub fn accent_all(&mut self, area: Rect) {
         let t = self.theme;
-        let on = self.app.song.accent_all;
-        let area = Rect { width: area.width.min(10), ..area };
+        let on = self.app.song.accents_all();
+        let area = Rect { width: area.width.min(12), ..area };
         self.buf.wash(area, if on { t.accent } else { t.slot(0.16, 0.4) });
-        self.buf.text(area.x + 1, area.y, "ACCENT", Ink::new(if on { WHITE } else { t.ink }).bold());
-        self.led(area.x + 8, area.y, on);
-        self.hits.add(area, Command::AccentAll);
+        let ink = Ink::new(if on { WHITE } else { t.ink });
+        self.buf.text(area.x + 1, area.y, "A", ink.bold());
+        let name = if self.is_selected(ACCENT_ALL) { Ink::new(WHITE).on(t.accent) } else { ink };
+        self.buf.text(area.x + 3, area.y, "ACCENT", name.bold());
+        self.led(area.x + 10, area.y, on);
+        self.hits.add(area, Command::Set(ACCENT_ALL, (!on).into()));
+        self.controls.push((ACCENT_ALL, Rect { x: area.x + 9, width: 3, ..area }));
     }
 
     pub fn jump_letters(&mut self) {

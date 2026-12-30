@@ -27,7 +27,12 @@ impl App {
             self.set_lock(i, value);
             return;
         }
-        self.save_turn(i);
+        // Like the mutes it is part of playing, so there is nothing to undo
+        if i == ACCENT_ALL {
+            self.changed();
+        } else {
+            self.save_turn(i);
+        }
         self.song.knobs[i] = value.clamp(CONTROLS[i].min, CONTROLS[i].max);
     }
 
@@ -48,8 +53,9 @@ impl App {
     }
 
     pub(super) fn accent_all(&mut self) {
-        self.song.accent_all = !self.song.accent_all;
-        let what = if self.song.accent_all { "every note is accented" } else { "accents follow the pattern" };
+        self.song.knobs[ACCENT_ALL] ^= 1;
+        let what =
+            if self.song.accents_all() { "every note is accented" } else { "accents follow the pattern" };
         self.message = format!("Bassline: {what}.");
         self.changed();
     }

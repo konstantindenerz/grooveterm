@@ -245,7 +245,7 @@ impl App {
     pub(super) fn hear(&mut self, pattern: usize, i: usize) {
         let step = self.song.bass[pattern][i];
         if !self.playback.running && step.is_note() {
-            let accent = step.accent || self.song.accent_all;
+            let accent = step.accent || self.song.accents_all();
             self.send(Msg::Hold(self.song.locks[pattern][i]));
             self.send(Msg::Audition { semitone: step.semitone(), accent });
         }
@@ -295,7 +295,7 @@ impl App {
         self.decks[Machine::Bass as usize].step = step;
         self.written = Some((pattern, step));
         if new.is_note() {
-            self.send(Msg::Audition { semitone: new.semitone(), accent: self.song.accent_all });
+            self.send(Msg::Audition { semitone: new.semitone(), accent: self.song.accents_all() });
             if ahead {
                 self.send(Msg::Played(step));
             }

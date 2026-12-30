@@ -77,7 +77,6 @@ const ABOUT = {
   octave: ['Octave', 'Moves the note one octave down or up.', 'BassSteps'],
   voice: ['Drum steps', 'One row for each drum, one column for each step. Row AC accents everything on that step. Click a dot to set or clear it.', 'DrumSteps'],
   mute: ['Mute a drum', 'Click the lamp next to a name to silence that drum, and again to bring it back. In the small view of the drums, click the name.', 'Live'],
-  accents: ['ACCENT', 'Click it to accent all notes at once. The knob ACCENT sets how hard they hit.', [['A', 'accent all notes']]],
   timing: ['Length and triplets', 'Patterns can be shorter than 16 steps. Triplets put three steps on a beat instead of four.', [['( )', 'last step'], ['%', 'triplets'], ['R', 'start both machines over at the next bar']]],
   pattern: ['Patterns', 'Eight for each machine. While running, the new one starts when the current one ends.', 'Patterns'],
   track: ['Track', 'A chain of patterns. Turn MODE to TRACK to play it.', 'Track'],
@@ -98,7 +97,7 @@ const explain = (kind, n) => {
   if (kind == 'control') {
     const c = controls[n], sw = !/ to /.test(c.values)
     return `<h2>${html(c.name)}</h2><p>${html(c.text)}.</p><p class="dim">${sw ? 'Positions: ' + html(c.values.replaceAll(' ', ', ')) : 'Goes from ' + html(c.values)}</p>
-<h3>Keys</h3>${list([[c.section[0], 'go to ' + c.section.slice(2)], ...sw && /DIST|OUT|MODS II/.test(c.section) ? [['Enter', 'next position'], ...keysOf('Knobs')] : keysOf(sw ? 'Switches' : 'Knobs')])}
+<h3>Keys</h3>${list([[c.section[0], 'go to ' + c.section.slice(2)], ...keysOf(sw ? 'Switches' : 'Knobs')])}
 <h3>Mouse</h3><p>${sw ? 'Click a position, or use the wheel.' : 'Drag up and down, or use the wheel. The right button pins it, so <kbd>[</kbd> and <kbd>]</kbd> turn it from anywhere.'}</p>`
   }
   const a = ABOUT[kind]

@@ -1,7 +1,7 @@
 //! The session as TOML that can be read and edited by hand. Files are up to the host.
 
 use crate::app::App;
-use crate::controls::{CONTROLS, Machine};
+use crate::controls::{ACCENT_ALL, CONTROLS, Machine};
 use crate::engine::{Engine, Msg, from_first_curves};
 use crate::skin::{Choice, Emblem};
 use crate::song::*;
@@ -186,9 +186,12 @@ impl App {
             case: self.skin.case_to_save().into(),
             pinned: Some(self.pinned.map_or("", |i| CONTROLS[i].key).into()),
             muted: muted.collect(),
-            accent_all: song.accent_all,
+            accent_all: song.accents_all(),
             badge: emblems.map(|(case, e)| (case.into(), e.name().into())).collect(),
-            knobs: CONTROLS.iter().zip(song.knobs).map(|(c, v)| (c.key.into(), v)).collect(),
+            knobs: (0..CONTROLS.len())
+                .filter(|i| *i != ACCENT_ALL)
+                .map(|i| (CONTROLS[i].key.into(), song.knobs[i]))
+                .collect(),
             bassline: Tracks {
                 pattern: pattern(Machine::Bass),
                 track: track(Machine::Bass),
@@ -248,8 +251,8 @@ impl App {
         song.machine_muted = Machine::ALL.map(|m| file.muted.contains(&Part::Machine(m)));
         song.voice_muted =
             VOICES.map(|(short, _)| file.muted.contains(&Part::Voice(Voice(short.to_string()))));
-        song.accent_all = file.accent_all;
-        for (i, value) in song.knobs.iter_mut().enumerate() {
+        song.knobs[ACCENT_ALL] = file.accent_all.into();
+        for (i, value) in song.knobs.iter_mut().enumerate().filter(|(i, _)| *i != ACCENT_ALL) {
             if let Some(v) = file.knobs.get(CONTROLS[i].key) {
                 *value = position(i, *v);
             }
@@ -329,7 +332,7 @@ mod tests {
         app.pinned = None;
         app.song.machine_muted = [true, false];
         app.song.voice_muted[8] = true;
-        app.song.accent_all = true;
+        app.song.knobs[ACCENT_ALL] = 1;
 
         let mut other = App::new(Song::default(), 1);
         other.restore(&app.session()).unwrap();

@@ -169,13 +169,16 @@ pub struct Song {
     pub timing: [[Timing; PATTERNS]; 2],
     pub locks: [[Locks; STEPS]; PATTERNS],
     pub chains: [Chain; 2],
-    pub accent_all: bool,
     pub voice_muted: [bool; VOICES.len()],
     pub machine_muted: [bool; 2],
 }
 
 impl Song {
     /// Follows its chain instead of looping one pattern
+    pub fn accents_all(&self) -> bool {
+        self.knobs[ACCENT_ALL] == 1
+    }
+
     pub fn in_track_mode(&self, machine: Machine) -> bool {
         self.knobs[[MODE, DRUM_MODE][machine as usize]] == 1
     }
@@ -210,7 +213,6 @@ impl Default for Song {
             timing: [[Timing::default(); PATTERNS]; 2],
             locks: [[Locks::default(); STEPS]; PATTERNS],
             chains: [Chain::new(&[0, 0, 1, 0, 2, 2, 3, 1]); 2],
-            accent_all: false,
             voice_muted: [false; VOICES.len()],
             machine_muted: [false; 2],
         }

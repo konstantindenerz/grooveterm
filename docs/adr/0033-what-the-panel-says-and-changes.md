@@ -29,12 +29,16 @@ the wrong number.
 - SLIDE TIME, SWEEP SPD, ACC SWEEP and FILTER FM are one field on the hardware, so they are section 5, MODS II.
   Before, section 2 was in two places with SWEEP in between.
 - The 7 of the bassline is now next to the steps. LAST and TRIPLET come after the patterns.
-- DISTORTION moves next to its knobs. Left and right reach the switch as well, as they do with MUFFLER.
+- DISTORTION moves next to its knobs.
 - The numbers below the keys pick a pattern, as on the hardware. In write mode the letters of the keys are
   there instead.
 
 **Keys and mouse**
 
+- Left and right walk from control to control, up and down turn or set it, for knobs and switches alike. The
+  walk goes on to the next section in the same row. Before, the switches in SELECT had it the other way round.
+- ACCENT is a switch of section 6 and shows its key, `A`. Like the mutes it is part of playing, so undo leaves
+  it alone. On the hardware it works while it is held, but not every terminal reports when a key is let go.
 - In the terminal, keys with Option or Alt do nothing. Before, Option with `q` quit.
 - `Ctrl+Z` and `Ctrl+Y` undo and redo everywhere, also while the letters play.
 - Single keys in the key bar and in the help can be clicked, ranges like `1-9` can not. The wheel also turns switches, the patterns of the

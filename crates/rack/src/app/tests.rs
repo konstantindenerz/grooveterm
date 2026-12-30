@@ -79,8 +79,7 @@ fn arrows_reach_every_control_of_a_section() {
             app.select(*first);
             for i in controls {
                 assert_eq!(app.selected_control(), Some(*i));
-                let down = app.section_context() == Context::Switches;
-                press(&mut app, if down { "j" } else { "l" });
+                press(&mut app, "l");
             }
         }
     }
@@ -1032,4 +1031,43 @@ fn every_section_has_one_label() {
             }
         }
     }
+}
+
+#[test]
+fn the_arrows_walk_along_a_whole_row() {
+    let rows = [
+        &[Section::Sound, Section::Mods][..],
+        &[Section::Select, Section::Clock, Section::Shape, Section::Out],
+    ];
+    for machine in Machine::ALL {
+        for row in rows {
+            let row: Vec<_> = row.iter().flat_map(|s| controls_of(machine, *s)).copied().collect();
+            let mut app = app();
+            app.run(Command::Front(machine));
+            app.select(row[0]);
+            // One more than there are, so the end holds
+            let mut walk = |key: &str| -> Vec<_> {
+                row.iter().map(|_| (app.selected_control().unwrap(), press(&mut app, key)).0).collect()
+            };
+            assert_eq!(walk("l"), row);
+            assert_eq!(walk("h").into_iter().rev().collect::<Vec<_>>(), row);
+        }
+    }
+}
+
+#[test]
+fn accent_is_a_switch_that_undo_leaves_alone() {
+    let mut app = app();
+    press(&mut app, "6ll");
+    assert_eq!(app.selected_control(), Some(ACCENT_ALL));
+    press(&mut app, "k");
+    assert!(app.song.accents_all());
+    press(&mut app, "2kz");
+    assert!(app.song.accents_all());
+    press(&mut app, "A");
+    assert!(!app.song.accents_all());
+    let session = app.session();
+    assert!(!session.contains("accent_all"), "{session}");
+    app.restore("curves = 2\naccent_all = true\n").unwrap();
+    assert!(app.song.accents_all());
 }

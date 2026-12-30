@@ -209,7 +209,7 @@ static MUTE_KEYS: &[Binding] = &[
 ];
 
 static KNOBS: &[Binding] = &[
-    bind("←→", "knob", &[(Left, Walk(-1)), (Right, Walk(1)), (Char('h'), Walk(-1)), (Char('l'), Walk(1))]),
+    bind("←→", "control", &[(Left, Walk(-1)), (Right, Walk(1)), (Char('h'), Walk(-1)), (Char('l'), Walk(1))]),
     bind("↑↓", "turn", &[(Up, Turn(1)), (Down, Turn(-1)), (Char('k'), Turn(1)), (Char('j'), Turn(-1))]),
     bind(
         "Shift+↑↓",
@@ -217,17 +217,12 @@ static KNOBS: &[Binding] = &[
         &[(ShiftUp, Turn(10)), (ShiftDown, Turn(-10)), (Char('K'), Turn(10)), (Char('J'), Turn(-10))],
     ),
     bind("Backspace", "reset", &[(Backspace, Reset)]),
-    // For a switch that stands next to knobs
-    bind("", "", &[(Enter, Cycle)]),
 ];
 
+/// The arrows do the same as on a knob
 static SWITCHES: &[Binding] = &[
-    bind("↑↓", "switch", &[(Up, Walk(-1)), (Down, Walk(1)), (Char('k'), Walk(-1)), (Char('j'), Walk(1))]),
-    bind(
-        "←→",
-        "position",
-        &[(Left, Turn(-1)), (Right, Turn(1)), (Char('h'), Turn(-1)), (Char('l'), Turn(1))],
-    ),
+    bind("←→", "control", &[(Left, Walk(-1)), (Right, Walk(1)), (Char('h'), Walk(-1)), (Char('l'), Walk(1))]),
+    bind("↑↓", "position", &[(Up, Turn(1)), (Down, Turn(-1)), (Char('k'), Turn(1)), (Char('j'), Turn(-1))]),
     bind("Enter", "next position", &[(Enter, Cycle)]),
     bind("Backspace", "reset", &[(Backspace, Reset)]),
 ];

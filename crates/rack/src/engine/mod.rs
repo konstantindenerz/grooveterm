@@ -402,7 +402,7 @@ impl Engine {
             }
             Gate::Note => {
                 let semitone = now.semitone();
-                let accent = now.accent || self.song.accent_all;
+                let accent = now.accent || self.song.accents_all();
                 let slide = self.held && self.sounding != Sounding::Nothing;
                 self.bass.note_on(self.pitch(semitone), semitone, accent, slide);
                 self.sounding = Sounding::Step(self.beat);
