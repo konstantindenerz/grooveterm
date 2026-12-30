@@ -26,7 +26,7 @@ const studio=[
  s(A(20),A(21),bar(21,22),'All in pieces','Knobs, keys, panel and board fly up on the one and hang in the air. On the last beat it all snaps back together.','written in Rust'),
  s(A(22),A(22.5),bar(23),'Low camera','Just above the edge of the table. The keys play pattern 2.','8 patterns per machine, chain them'),
  s(A(23),A(23.6),bar(24),'Wide','The whole machine. The filter opens one last time.','8 patterns per machine, chain them'),
- s(A(24),A(25.9),'Ending','Stop','RUN/STOP goes down. The sound breaks off and the studio goes dark, only the red light stays. Name and address appear above it.','Play it in your browser')]
+ s(A(24),A(25.9),'Ending','Stop','RUN/STOP goes down. The sound breaks off and the studio goes dark, only the red light stays. The name and the GitHub address appear above it.','For your terminal, on macOS and Linux')]
 const blackout=[
  s(0,B(-.25),'Lead-in','An LED flickers','Black. Then the tub comes on, unsteady like an old tube.'),
  s(B(0),B(.5),bar(1),'The bass breathes','The bassline alone with the filter almost shut. The red light follows it.'),
@@ -43,7 +43,7 @@ const blackout=[
  s(B(9.5),B(9.75),bar(10),'From above','A short overview while the camera keeps turning.'),
  s(B(10),B(10.25),bar(11),'Steps, face, grid','Three shots in one bar, the last two for one beat each.'),
  s(B(11),B(11.7),bar(12),'Front','Symmetrical. The camera pulls back and the filter opens.'),
- s(B(12),B(13.9),'Ending','Silence','It stops on the one. The light goes first, then the LEDs, then the name is there.','Play it in your browser')]
+ s(B(12),B(13.9),'Ending','Silence','It stops on the one. The light goes first, then the LEDs, then the name is there.','For your terminal, on macOS and Linux')]
 const mb=f=>existsSync('site/'+f)?(statSync('site/'+f).size/1e6).toFixed(1)+' MB':'?'
 const FILMS=[
  {id:'studio',length:'53 seconds',size:`1080p, 30 frames per second. README version ${mb('grooveterm-studio-readme.mp4')}, master ${mb('grooveterm-studio.mp4')}.`,shots:studio,

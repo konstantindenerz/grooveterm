@@ -34,8 +34,9 @@ const STUDIO=d=>{const T=b=>d.start+b*d.bar,L=[
    if(t>.3?t<1.32:Math.floor(t*5)%2==0)g.fillRect(180+64*1.2+n*38.4+4,H/2-38,34,72)}
   const e=t-T(24);if(e>.35){card(e-.35,T(24)+d.tail-t,120,86,'left')}}}
 const card=(t,left,x,y,al)=>{g.save();g.globalAlpha=cl(left/.5);g.textAlign='left';g.textBaseline='alphabetic'
-  const typed=(s,at,px,w,col,X,Y)=>{const n=Math.floor((t-at)*46);if(n<=0)return;g.font=`${w} ${px}px JB`;g.fillStyle=col;const XX=al=='center'?W/2-s.length*px*.3:X;g.fillText(s.slice(0,n),XX,Y)}
-  typed('grooveterm',0,112,700,WHITE,x-6,y+92);typed('Play it in your browser',.3,34,400,'#a5a6a4',x,y+168);typed('konstantin-denerz.com/grooveterm',.55,34,700,WHITE,x,y+214);g.restore()}
+  const typed=(s,at,px,w,col,X,Y)=>{const n=Math.floor((t-at)*60);if(n<=0)return;g.font=`${w} ${px}px JB`;g.fillStyle=col;const XX=al=='center'?W/2-s.length*px*.3:X;g.fillText(s.slice(0,n),XX,Y)}
+  typed('grooveterm',0,112,700,WHITE,x-6,y+92);typed('For your terminal, on macOS and Linux',.25,34,400,'#a5a6a4',x,y+168);typed('github.com/konstantindenerz/grooveterm',.45,34,700,WHITE,x,y+214)
+  typed('No terminal around? konstantin-denerz.com/grooveterm',.8,24,400,'#8b8d8e',x,y+272);g.restore()}
 const BLACKOUT=d=>{const T=b=>d.start+b*d.bar;return t=>{const e=t-T(12);if(e>1.15)card(e-1.15,d.end-t,0,H/2-150,'center')
   }}
 window.post={async frame(name,n,d,url){const t=n/d.fps;let im=null
