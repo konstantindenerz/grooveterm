@@ -5,8 +5,7 @@ A 303 and a 606 in your terminal.
 https://github.com/user-attachments/assets/6b973733-8f20-4cab-afa8-0b7e48ad28bf
 
 **[Play it in your browser](https://konstantin-denerz.com/grooveterm/)**, nothing to install. The
-[guide](https://konstantin-denerz.com/grooveterm/guide.html) explains the panel while you play. If the
-video doesn't load, [watch it here](https://konstantin-denerz.com/grooveterm/demo.mp4).
+[guide](https://konstantin-denerz.com/grooveterm/guide.html) explains the panel while you play.
 
 - **Bassline**: saw or square into a diode ladder filter, with accents, slides and Devil Fish style
   mods such as filter drive, separate accent decay and a sub oscillator
