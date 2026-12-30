@@ -170,4 +170,11 @@ mod tests {
         skin.toggle_dark();
         assert_eq!(skin.case_name(), "yellow");
     }
+
+    #[test]
+    fn the_old_name_of_the_emblem_is_still_read() {
+        assert!(Emblem::find("303") == Some(Emblem::Name));
+        assert!(Emblem::find("b4ss") == Some(Emblem::Name));
+        assert!(Emblem::find("909").is_none());
+    }
 }

@@ -67,7 +67,7 @@ const takeOver = rate => {
   window.film = {
     key: name => {
       const shiftKey = name.length > 1 && name[0] == '+'
-      const e = new KeyboardEvent('keydown', { key: shiftKey ? name.slice(1) : name, shiftKey, cancelable: true })
+      const e = new KeyboardEvent('keydown', { key: shiftKey ? name.slice(1) : name, shiftKey, cancelable: true, bubbles: true })
       document.getElementById('screen').dispatchEvent(e)
     },
     caption: (cap, text) => { caption = { cap, text } },
@@ -159,7 +159,9 @@ try {
   encoder.stdin.end()
   await encoded
   const pcm = join(dir, 'sound.pcm')
-  writeFileSync(pcm, Buffer.from(await run(`film.sound(${END})`), 'base64'))
+  const sound = Buffer.from(await run(`film.sound(${END})`), 'base64')
+  if (sound.every(byte => !byte)) throw new Error('The recording is silent, so the keys did not reach the panel')
+  writeFileSync(pcm, sound)
   const ffmpeg = (...args) => execFileSync('ffmpeg', ['-nostdin', '-y', '-loglevel', 'error', ...args], { timeout: 60000 })
   ffmpeg('-i', video, '-f', 's16le', '-ar', RATE, '-ac', 1, '-i', pcm,
     '-c:v', 'copy', '-c:a', AAC, '-b:a', '192k', '-movflags', '+faststart', join(HERE, 'demo.mp4'))

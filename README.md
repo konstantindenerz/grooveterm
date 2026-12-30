@@ -5,12 +5,12 @@ Acid bassline and drum machine for your terminal.
 https://github.com/user-attachments/assets/6b973733-8f20-4cab-afa8-0b7e48ad28bf
 
 **[Play it in your browser](https://konstantin-denerz.com/grooveterm/)**, nothing to install. The
-[guide](https://konstantin-denerz.com/grooveterm/guide.html) explains the panel while you play.
+[guide](https://konstantin-denerz.com/grooveterm/guide.html) explains the panel while you play, and the
+[tutorial](https://konstantin-denerz.com/grooveterm/acid.html) builds an acid track step by step.
 
 - **Bassline**: saw or square into a diode ladder filter, with accents, slides and Devil Fish style
   mods such as filter drive, separate accent decay and a sub oscillator
-- **Drums**: bass drum, snare, two toms, cymbal, two hats and a clap, with
-  distortion
+- **Drums**: bass drum, snare, two toms, cymbal, two hats and a clap, plus distortion
 - **Sequencer**: 16 steps, 8 patterns per machine, pattern chains, triplets and odd pattern lengths
 - **Parameter locks**: in write mode, turn a knob while the pattern runs and every step it passes
   remembers it
