@@ -4,21 +4,23 @@ use panelkit::{Look, Palette, Theme};
 pub enum Emblem {
     Digits,
     Smiley,
+    /// The smiley after midnight
+    Evil,
 }
 
 impl Emblem {
-    pub const ALL: [Emblem; 2] = [Emblem::Digits, Emblem::Smiley];
+    pub const ALL: [Emblem; 3] = [Emblem::Digits, Emblem::Smiley, Emblem::Evil];
 
     pub fn name(self) -> &'static str {
-        ["303", "smiley"][self as usize]
+        ["303", "smiley", "evil"][self as usize]
     }
 
     pub fn find(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|e| e.name() == name)
     }
 
-    pub fn other(self) -> Self {
-        if self == Emblem::Digits { Emblem::Smiley } else { Emblem::Digits }
+    pub fn next(self) -> Self {
+        Self::ALL[(self as usize + 1) % Self::ALL.len()]
     }
 }
 
@@ -134,9 +136,8 @@ impl Skin {
         }
     }
 
-    pub fn toggle_emblem(&mut self) {
-        let e = &mut self.choice.emblems[self.choice.case];
-        *e = e.other();
+    pub fn pick_emblem(&mut self, emblem: Emblem) {
+        self.choice.emblems[self.choice.case] = emblem;
     }
 }
 

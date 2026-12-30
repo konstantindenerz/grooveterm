@@ -4,6 +4,10 @@
 
 Sound:
 
+- Bassline fitted to recordings of an x0xb0x: less boom, more low mids. RESO and DRIVE have new curves,
+  and old sessions are converted when they load. Files written by hand need `curves = 2` at the top
+- The lower third of DRIVE can be heard, and high DRIVE sounds cleaner
+- MUFFLER, DRIVE locks and quick notes no longer click
 - Drums are tuned and timed like recordings of a TR-606 and an RD-6: lower snare and high tom, shorter
   drums, brighter cymbal and hats, longer open hat. Turn BD DECAY up to 42 for the old long kick
 - A closed hat on the same step now cuts the open one short
@@ -18,6 +22,7 @@ Playing:
 - Clear a pattern with `C`, bring both machines back together with `R`. A pattern that drifts against the
   bar says so
 - Help in write mode, and all keys fit at 80x24
+- An evil smiley for the panel. `b` goes through the emblems
 - The program runs [in the browser](https://konstantin-denerz.com/grooveterm/), with a
   [guide](https://konstantin-denerz.com/grooveterm/guide.html)
 
@@ -36,7 +41,7 @@ Fixed:
 - Slides and ties carry over into the next pattern of a chain or queue, and its first note is no longer
   lost
 - `0s ~ 12` glides to the last note instead of striking it again
-- No more silent note after a stop in the middle of a slide
+- No more silent note after a stop in the middle of a slide, or after a slide from a note that ended
 - No clicks with strong shuffle. Notes follow the length of their shuffled step
 - Stop always gets through, and notes played over MIDI keep their timing
 - Changing the sound output on a Mac no longer reports a lost device

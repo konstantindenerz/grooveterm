@@ -13,12 +13,12 @@ const FULL_FEEDBACK: f64 = 17.0;
 const FEEDBACK_HIGH_PASS_HZ: f64 = 50.0;
 const COUPLING_HZ: [f64; 2] = [44.5, 24.2];
 
-// Values of a knob at 0, 1/2, 3/4 and at the end. The middle two are fitted to recordings of an
-// x0xb0x. Its full turn is reached at about 84 (CUTOFF) and 92 (ENVELOPE), the rest is extra range
-/// Resting cutoff in octaves above 1 Hz
-const CUTOFF_OCTAVES: [f64; 4] = [6.64, 7.65, 8.1, 12.24];
-const ENVELOPE_OCTAVES: [f64; 4] = [0.0, 1.1, 1.5, 5.5];
-/// Feedback, 1 starts to whistle high up. Low cutoffs need more
+/// Resting cutoff in octaves above 1 Hz at both ends of the knob. Even in between, so a sweep feels the
+/// same all the way
+const CUTOFF_OCTAVES: [f64; 2] = [6.64, 12.24];
+const ENVELOPE_OCTAVES: f64 = 5.5;
+/// Feedback with the knob at 0, 1/2, 3/4 and at the end, 1 starts to whistle high up. Low cutoffs need
+/// more. The middle two are fitted to recordings of an x0xb0x
 const RESO_FEEDBACK: [f64; 4] = [0.0, 0.4, 0.66, 1.04];
 /// End of the curve above on the plain machine
 const PLAIN_FEEDBACK: f64 = 0.93;
@@ -153,13 +153,11 @@ fn drive_octaves(k: f64) -> f64 {
     }
 }
 
-/// Position that sounds like the given one did when the curves of CUTOFF, RESO, ENVELOPE and DRIVE
-/// were not yet fitted to an x0xb0x. For sessions from that time.
+/// Position that sounds like the given one did when RESO and DRIVE had their first curves. For
+/// sessions from that time.
 pub fn from_first_curves(control: usize, value: i32) -> i32 {
     let k = value as f64 / 99.0;
     let (before, now): (f64, fn(f64) -> f64) = match control {
-        CUTOFF => (100f64.log2() + 5.6 * k, |k| through(CUTOFF_OCTAVES, k)),
-        ENVELOPE => (5.5 * k, |k| through(ENVELOPE_OCTAVES, k)),
         RESO => (1.01 * (1.0 - (-3.0 * k).exp()) / (1.0 - (-3f64).exp()), |k| through(RESO_FEEDBACK, k)),
         DRIVE if value > 0 => ((66.6 * k.powf(6.15)).log2(), drive_octaves),
         _ => return value,
@@ -209,7 +207,8 @@ impl Bass {
         let k = |i: usize| knobs[i] as f64 / 99.0;
         let fall = |seconds: f64| (-1.0 / (seconds * self.rate)).exp();
         let rise = |seconds: f64| 1.0 - fall(seconds);
-        let octaves = through(ENVELOPE_OCTAVES, k(ENVELOPE));
+        let octaves = ENVELOPE_OCTAVES * k(ENVELOPE);
+        let [lowest, highest] = CUTOFF_OCTAVES;
         // The last position is the plain machine, the other two let the filter whistle
         let mut feedback = RESO_FEEDBACK;
         if knobs[ACCENT_SWEEP] == 2 {
@@ -217,7 +216,7 @@ impl Bass {
         }
         self.knobs.target = Settings {
             // The envelope also pulls the resting point down, as in the original circuit
-            base: through(CUTOFF_OCTAVES, k(CUTOFF)) - 0.294 * octaves,
+            base: lowest + (highest - lowest) * k(CUTOFF) - 0.294 * octaves,
             octaves,
             reso: through(feedback, k(RESO)),
             reso_knob: k(RESO),
@@ -718,11 +717,9 @@ mod tests {
     fn old_positions_find_their_sound_again() {
         for value in 0..100 {
             let k = value as f64 / 99.0;
-            let now = |i: usize| from_first_curves(i, value) as f64 / 99.0;
-            let cutoff = through(CUTOFF_OCTAVES, now(CUTOFF)) - 100f64.log2() - 5.6 * k;
-            assert!(cutoff.abs() < 0.1, "cutoff {value} is {cutoff} octaves off");
-            let envelope = through(ENVELOPE_OCTAVES, now(ENVELOPE)) - 5.5 * k;
-            assert!(envelope.abs() < 0.1, "envelope {value} is {envelope} octaves off");
+            let before = 1.01 * (1.0 - (-3.0 * k).exp()) / (1.0 - (-3f64).exp());
+            let now = through(RESO_FEEDBACK, from_first_curves(RESO, value) as f64 / 99.0);
+            assert!((now - before).abs() < 0.01, "reso {value} moved from {before} to {now}");
         }
         assert_eq!((from_first_curves(DRIVE, 0), from_first_curves(DRIVE, 50)), (0, 50));
         assert_eq!(from_first_curves(VOLUME, 33), 33);
@@ -840,7 +837,8 @@ mod tests {
 
     /// CUTOFF that rests closest to a frequency with ENVELOPE at 0.
     fn cutoff_at(hz: f64) -> i32 {
-        let off = |v: i32| (through(CUTOFF_OCTAVES, v as f64 / 99.0) - hz.log2()).abs();
+        let [lowest, highest] = CUTOFF_OCTAVES;
+        let off = |v: i32| (lowest + (highest - lowest) * v as f64 / 99.0 - hz.log2()).abs();
         (0..=99).min_by(|a, b| off(*a).total_cmp(&off(*b))).unwrap()
     }
 

@@ -14,7 +14,7 @@ pub use pointer::Pointer;
 
 use crate::controls::*;
 use crate::keymap::{self, Context, Key};
-use crate::skin::{Choice, Skin};
+use crate::skin::{Choice, Emblem, Skin};
 use crate::song::*;
 use edit::Clip;
 use history::History;
@@ -61,7 +61,8 @@ pub enum Command {
     PickCase(usize),
     StepLook(i32),
     PickLook(usize),
-    ToggleEmblem,
+    NextEmblem,
+    PickEmblem(usize),
     DarkMode,
     // Controls
     Walk(i32),
@@ -348,7 +349,8 @@ impl App {
                 self.message = format!("Look: {}", self.skin.choice.look.name());
             }
             PickLook(look) => self.skin.choice.look = panelkit::Look::ALL[look],
-            ToggleEmblem => self.skin.toggle_emblem(),
+            NextEmblem => self.skin.pick_emblem(self.skin.emblem().next()),
+            PickEmblem(i) => self.skin.pick_emblem(Emblem::ALL[i]),
             DarkMode => {
                 self.skin.toggle_dark();
                 self.message = format!("Case: {}", self.skin.case_name());

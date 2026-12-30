@@ -41,7 +41,7 @@ machines at once. If the knobs show up as empty boxes, start it with `--half-blo
 
 1. Press `Space`. The pattern starts.
 2. Turn CUTOFF with `↑` and `↓`, and RESO with `[` and `]`.
-3. For the chirp, keep RESO above 85 and ENVELOPE high, then sweep CUTOFF slowly.
+3. For the chirp, keep RESO above 90 and ENVELOPE high, then sweep CUTOFF slowly.
 4. Press `0` to bring the drums to the front, and `F1` to `F8` to mute single voices.
 5. Press `0` again to go back to the bassline, then `i`. While the pattern runs, the letter keys record
    notes in time. `v` accents the last note, `b` slides it. `Esc` gets you out.
@@ -89,7 +89,7 @@ Your session is saved while you play, to `~/.config/grooveterm/session.toml`. `C
 and closing the window is fine too. If the file can't be written or something else changed it,
 grooveterm tells you and keeps your version.
 
-The file is plain text, and so are the patterns: `0^as` is a C, one octave up, with accent and slide. `-` is a rest, `~` a tie.
+The file is plain text, with `curves = 2` at the top if you write one by hand, and so are the patterns: `0^as` is a C, one octave up, with accent and slide. `-` is a rest, `~` a tie.
 
 To export audio, run `grooveterm --render out.wav --bars 8`.
 
@@ -98,9 +98,8 @@ For a theme of your own, copy one from [`crates/rack/themes`](crates/rack/themes
 
 ## How close is it to the real thing?
 
-The filter, accents and slides were measured against
-[Open303](https://github.com/RobinSchmidt/Open303), the drums against recordings of two TR-606 and two
-RD-6. The records on the [bassline](docs/adr/0022-sound-checked-against-references.md) and the
+The bassline was measured against [Open303](https://github.com/RobinSchmidt/Open303) and an x0xb0x, the drums against recordings of two TR-606 and two
+RD-6. The records on the [bassline](docs/adr/0026-bassline-fitted-to-an-x0xb0x.md) and the
 [drums](docs/adr/0025-drums-fitted-to-recordings.md) have the numbers and what's still open.
 
 ## For developers

@@ -22,6 +22,24 @@ const SMILEY: [&str; 15] = [
     "......########......",
 ];
 
+const EVIL: [&str; 15] = [
+    "......########......",
+    "....###......###....",
+    "...##..........##...",
+    "..##............##..",
+    ".##.##........##.##.",
+    ".#...###....###...#.",
+    "##....###..###....##",
+    "##.....##..##.....##",
+    "##................##",
+    ".#.#............#.#.",
+    ".##.############.##.",
+    "..##.##.####.##.##..",
+    "...##.#..##..#.##...",
+    "....###......###....",
+    "......########......",
+];
+
 const BASSLINE: [&str; 15] = [
     "....................",
     "#####..#####..#####.",
@@ -61,12 +79,24 @@ const DRUMS: [&str; 15] = [
 impl Panel<'_> {
     pub fn emblem(&mut self, area: Rect, machine: Machine) {
         let theme = self.theme;
-        let smiley = machine == Machine::Bass && self.app.skin.emblem() == Emblem::Smiley;
-        let rows = match machine {
-            _ if smiley => &SMILEY,
-            Machine::Bass => &BASSLINE,
-            Machine::Drums => &DRUMS,
+        let (rows, face) = match (machine, self.app.skin.emblem()) {
+            (Machine::Drums, _) => (&DRUMS, false),
+            (_, Emblem::Digits) => (&BASSLINE, false),
+            (_, Emblem::Smiley) => (&SMILEY, true),
+            (_, Emblem::Evil) => (&EVIL, true),
         };
-        self.put(Sprite::new(&theme, rows).filled(smiley), area);
+        self.put(Sprite::new(&theme, rows).filled(face), area);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_are_equally_long() {
+        for picture in [SMILEY, EVIL, BASSLINE, DRUMS] {
+            assert!(picture.iter().all(|row| row.len() == 20));
+        }
     }
 }

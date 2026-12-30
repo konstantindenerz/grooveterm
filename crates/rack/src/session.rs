@@ -322,7 +322,7 @@ mod tests {
         app.song.locks[6][2].set(crate::controls::RESO, 0);
         app.song.chains[1] = Chain::new(&[4, 5]);
         app.skin.pick_case_named("c64");
-        app.skin.toggle_emblem();
+        app.skin.pick_emblem(Emblem::Evil);
         app.skin.choice.look = Look::Blocks;
         app.decks[0].pattern = 6;
         app.pinned = None;

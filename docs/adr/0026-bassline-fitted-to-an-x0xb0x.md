@@ -31,18 +31,24 @@ from 55 Hz to 10 kHz, after taking out the overall level. For each high pass the
 - The high pass goes to 50 Hz. Below that the loops cannot tell the values apart, and a higher one
   keeps more of the bottom on low notes. The two coupling stages take the values of Open303, 44.5 and
   24.2 Hz instead of 30 and 15.
-- CUTOFF, RESO and ENVELOPE follow the x0xb0x up to three quarters of the turn. Its full CUTOFF is
-  at about 84 here and its full ENVELOPE at about 92. The rest is the wider range that the machine
-  had before and that the start sound needs. With ACC SWEEP on 2, RESO ends where the plain machine
-  does.
+- RESO follows the x0xb0x up to three quarters of the turn. With ACC SWEEP on 2 it ends where the plain
+  machine does.
+- CUTOFF and ENVELOPE keep an even travel over their wider range. Curves that follow the x0xb0x were
+  fitted as well, but they squeeze four of the 5.6 octaves of CUTOFF into its last quarter, two
+  semitones for each position. Sweeps and locks could hardly be played that way. To copy a setting:
+
+  | x0xb0x | CUTOFF here | ENVELOPE here |
+  |---|---|---|
+  | half | 18 | 20 |
+  | three quarters | 26 | 27 |
+  | full | 55 | 79 |
 - The decay knobs and ACCENT stay. Half a turn of decay fits. Three quarters and full are two to
   three times as long as on the x0xb0x, which is the wider range of the Devil Fish.
 - DRIVE falls to silence evenly below the middle. From the middle up it is unchanged.
-- The start values moved with the curves: CUTOFF 80, RESO 96, ENVELOPE 92. The factory patterns hold
-  no locks.
+- The start value of RESO moved with its curve, from 92 to 96. The factory patterns hold no locks.
 
-**Old sessions.** The file has a new number, `curves = 2`. If it is missing, CUTOFF, RESO, ENVELOPE
-and DRIVE, also in locks, move to the positions that sound as before. Saving writes the number.
+**Old sessions.** The file has a new number, `curves = 2`. If it is missing, RESO and DRIVE,
+also in locks, move to the positions that sound as before. Saving writes the number.
 
 **Clean switching and high DRIVE.**
 
@@ -59,8 +65,7 @@ are in the comments next to it.
 
 | | before | after |
 |---|---|---|
-| Same positions as the x0xb0x, mean distance | 8.0 dB | 4.7 dB |
-| the same with full CUTOFF at 84 and ENVELOPE at 92 | | 4.5 dB |
+| Mean distance to the x0xb0x, CUTOFF and ENVELOPE translated, else the same positions | | 4.5 dB |
 | Resonance above the bass, RESO 92, 500 Hz | 9.5 dB | 16.6 dB |
 | the same at 200 Hz | 1.4 dB | 10.2 dB |
 | the same at 100 Hz | 1.8 dB | 0.0 dB |
@@ -77,8 +82,8 @@ The distances and the load were taken with scripts outside of the repository.
 - **40 Hz, the first test value**: fits as well as 50 Hz, with less protection for low notes.
 - **Stretch the curves over the whole turn, so that 99 is a full x0xb0x**: the best match with
   settings from guides, but CUTOFF would end at 840 Hz and the start sound could not be set.
-- **An even curve through the lower half and the end**: easier to turn, but three quarters of CUTOFF
-  would be an octave too bright.
+- **Curves of CUTOFF and ENVELOPE that follow the x0xb0x**: with the same positions the distance is 4.7
+  dB instead of 8.0, but the knobs are hard to play, see above.
 - **Eight times oversampling**: twice the load for about 5 dB, judging by the step from two to four times. The
   mean gains 10 dB.
 
@@ -86,7 +91,7 @@ The distances and the load were taken with scripts outside of the repository.
 
 - One x0xb0x was measured, at three positions of each knob, from MP3 files. Another one may be
   trimmed differently. Open303 rests about two octaves higher at half a turn.
-- CUTOFF moves slowly up to 75 and by about two semitones per position above.
+- Positions of CUTOFF and ENVELOPE from guides for a 303 have to be translated with the table above.
 - Old sessions keep their character but not every detail: there is more between 150 and 600 Hz, and
   accents follow the new position of RESO. A session written by hand needs `curves = 2`, otherwise its
   positions count as old ones.

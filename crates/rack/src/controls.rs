@@ -158,9 +158,9 @@ const fn switch(
 #[rustfmt::skip]
 pub static CONTROLS: [Control; COUNT] = [
     Control { min: -50, max: 50, ..knob("tune", "TUNE", Sound, 0, "Pitch of the whole pattern, one octave each way") },
-    knob("cutoff", "CUTOFF", Sound, 80, "Where the filter rests. Low is dark"),
+    knob("cutoff", "CUTOFF", Sound, 42, "Where the filter rests. Low is dark"),
     knob("reso", "RESO", Sound, 96, "Whistle at the cutoff. Above 90 it chirps"),
-    knob("envelope", "ENVELOPE", Sound, 92, "How far each note opens the filter"),
+    knob("envelope", "ENVELOPE", Sound, 80, "How far each note opens the filter"),
     knob("decay", "DECAY", Sound, 78, "How long the volume rings"),
     knob("accent", "ACCENT", Sound, 80, "How hard accented notes hit"),
     knob("soft_attack", "SOFT ATK", Mods, 8, "Softer start on plain notes"),

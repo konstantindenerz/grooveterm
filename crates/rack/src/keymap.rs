@@ -103,7 +103,7 @@ pub static EVERYWHERE: &[Binding] = &[
     bind(
         "v D b",
         "look, dark mode, emblem",
-        &[(Char('v'), StepLook(1)), (Char('D'), DarkMode), (Char('b'), ToggleEmblem)],
+        &[(Char('v'), StepLook(1)), (Char('D'), DarkMode), (Char('b'), NextEmblem)],
     ),
     bind("?", "help", &[(Char('?'), OpenHelp)]),
     bind("q", "quit and save, Ctrl+S saves", &[(Char('q'), Quit)]),
@@ -310,7 +310,7 @@ static THEMES: &[Binding] = &[
         "look",
         &[(Left, StepLook(-1)), (Right, StepLook(1)), (Char('h'), StepLook(-1)), (Char('l'), StepLook(1))],
     ),
-    bind("b", "emblem", &[(Char('b'), ToggleEmblem)]),
+    bind("b", "emblem", &[(Char('b'), NextEmblem)]),
     bind("Enter", "keep", &[(Enter, Close), (Char('T'), Close), (Char(' '), RunStop)]),
     bind("Esc", "undo", &[(Esc, CancelThemes), (Char('q'), CancelThemes)]),
 ];

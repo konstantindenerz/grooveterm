@@ -214,7 +214,7 @@ impl Panel<'_> {
                     "CASE" => Command::PickCase(i),
                     "LOOK" => Command::PickLook(i),
                     _ if i == at => continue,
-                    _ => Command::ToggleEmblem,
+                    _ => Command::PickEmblem(i),
                 };
                 self.hits.add(Choices::line(column, i), command);
             }
