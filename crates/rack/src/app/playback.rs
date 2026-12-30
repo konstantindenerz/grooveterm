@@ -52,6 +52,8 @@ pub struct Playback {
     sound: Option<Box<dyn Sound>>,
     /// The song changed and the engine does not know yet
     unsent: bool,
+    /// Messages the engine had no room for
+    waiting: Vec<Msg>,
     /// Patterns the engine would start with
     cued: Option<[usize; 2]>,
     /// Queued patterns the engine has not confirmed yet
@@ -61,6 +63,31 @@ pub struct Playback {
 }
 
 impl Playback {
+    /// Sends what is overdue, the song first. False if something is left.
+    fn catch_up(&mut self, song: Song) -> bool {
+        let Some(sound) = &mut self.sound else { return false };
+        if self.unsent {
+            self.unsent = !sound.send(Msg::Song(song));
+        }
+        while !self.unsent && self.waiting.first().is_some_and(|msg| sound.send(*msg)) {
+            self.waiting.remove(0);
+        }
+        !self.unsent && self.waiting.is_empty()
+    }
+
+    /// Keeps a message for later if it still matters then. A note does not.
+    fn wait(&mut self, msg: Msg) {
+        match msg {
+            // These two undo whatever was asked for before
+            Msg::Run(_) | Msg::Stop => self.waiting.clear(),
+            Msg::Queue(machine, _) => {
+                self.waiting.retain(|old| !matches!(old, Msg::Queue(m, _) if *m == machine))
+            }
+            _ => return,
+        }
+        self.waiting.push(msg);
+    }
+
     /// Blinks in quarters while running
     pub fn beat(&self) -> bool {
         self.running && self.half_beat.is_multiple_of(2)
@@ -89,15 +116,13 @@ impl App {
         }
         let p = &mut self.playback;
         p.now = now;
+        let up_to_date = p.catch_up(self.song);
         let Some(sound) = &mut p.sound else { return };
         sound.read(&mut p.wave);
         let extra = p.wave.len().saturating_sub(SCOPE_LEN);
         p.wave.drain(..extra);
-        if p.unsent && sound.send(Msg::Song(self.song)) {
-            p.unsent = false;
-        }
         let patterns = self.decks.map(|d| d.pattern);
-        if !p.running && p.cued != Some(patterns) && sound.send(Msg::Cue(patterns)) {
+        if up_to_date && !p.running && p.cued != Some(patterns) && sound.send(Msg::Cue(patterns)) {
             p.cued = Some(patterns);
         }
         let Some(at) = sound.position().filter(|_| p.running) else { return };
@@ -128,11 +153,11 @@ impl App {
     /// Sends the song first if it changed, so the message meets the state on screen.
     pub(super) fn send(&mut self, msg: Msg) {
         let p = &mut self.playback;
-        if let Some(sound) = &mut p.sound {
-            if p.unsent {
-                p.unsent = !sound.send(Msg::Song(self.song));
-            }
-            sound.send(msg);
+        let up_to_date = p.catch_up(self.song);
+        if let Some(sound) = &mut p.sound
+            && !(up_to_date && sound.send(msg))
+        {
+            p.wait(msg);
         }
     }
 
@@ -248,5 +273,86 @@ impl App {
 
     pub fn is_writing(&self) -> bool {
         self.mode == Mode::Write
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::Engine;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    /// An engine behind a buffer that can be full.
+    struct Card {
+        engine: Engine,
+        full: bool,
+    }
+
+    struct Wire(Rc<RefCell<Card>>);
+
+    impl Sound for Wire {
+        fn send(&mut self, msg: Msg) -> bool {
+            let mut card = self.0.borrow_mut();
+            if !card.full {
+                card.engine.handle(msg);
+            }
+            !card.full
+        }
+
+        fn position(&self) -> Option<Position> {
+            None
+        }
+
+        fn read(&mut self, _: &mut Vec<f32>) {}
+    }
+
+    fn wired() -> (App, Rc<RefCell<Card>>) {
+        let song = Song::default();
+        let card = Rc::new(RefCell::new(Card { engine: Engine::new(48000.0, song), full: false }));
+        let mut app = App::new(song, 1);
+        app.connect(Box::new(Wire(card.clone())));
+        (app, card)
+    }
+
+    fn plays(card: &RefCell<Card>) -> bool {
+        let mut card = card.borrow_mut();
+        card.engine.tick();
+        card.engine.step[0].is_some()
+    }
+
+    #[test]
+    fn a_stop_gets_through_after_the_buffer_was_full() {
+        let (mut app, card) = wired();
+        app.run_stop();
+        assert!(plays(&card));
+        card.borrow_mut().full = true;
+        app.queue(Machine::Bass, Some(3));
+        app.run_stop();
+        app.sync(Duration::ZERO);
+        assert!(plays(&card));
+        card.borrow_mut().full = false;
+        app.sync(Duration::ZERO);
+        assert!(!plays(&card));
+        assert!(app.playback.waiting.is_empty());
+    }
+
+    #[test]
+    fn what_waits_stays_in_order_and_does_not_pile_up() {
+        let (mut app, card) = wired();
+        card.borrow_mut().full = true;
+        for i in 0..50 {
+            app.run_stop();
+            app.queue(Machine::Drums, Some(i % 8));
+            app.strike(1);
+        }
+        app.run_stop();
+        app.queue(Machine::Bass, Some(2));
+        app.queue(Machine::Bass, Some(4));
+        assert_eq!(app.playback.waiting.len(), 2);
+        card.borrow_mut().full = false;
+        app.sync(Duration::ZERO);
+        assert!(plays(&card));
+        assert_eq!(card.borrow().engine.pattern, [4, 0]);
     }
 }
