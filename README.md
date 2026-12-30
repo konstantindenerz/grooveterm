@@ -1,3 +1,5 @@
+<img src="crates/web/page/icon.svg" width="96" alt="">
+
 # grooveterm
 
 Acid bassline and drum machine for your terminal.

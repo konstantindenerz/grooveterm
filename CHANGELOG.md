@@ -25,6 +25,7 @@ Playing:
 - Help in write mode, and all keys fit at 80x24
 - The machines are called B4SS and B34T now, also on the panel. Old sessions and themes with
   `303` still load
+- An icon: a prompt that winks
 - An evil smiley for the panel. `b` goes through the emblems
 - The program runs [in the browser](https://konstantin-denerz.com/grooveterm/), with a
   [guide](https://konstantin-denerz.com/grooveterm/guide.html)
