@@ -69,7 +69,7 @@ const order = COPY.chapters.map(c => c.id), been = new Set(), index = {}
 /* What goes on from one chapter to the next */
 const mine = { line: LINE, rows: {}, drums: {} }
 
-let sound, stage, spectrum, wave, at = -1, task = 0, memo = {}, first = { notes: [] }, startText = '', mineText = '', before = false
+let sound, stage, spectrum, wave, at = -1, task = 0, memo = {}, first = { notes: [] }, startText = ''
 const now = { step: -1, drum: -1, running: false, notes: [], rows: {}, s: {} }
 let struck = 0, accented = false, bar = 0, pick = false, arrow = 0
 const chapter = () => CHAPTERS[order[at]]
@@ -122,19 +122,19 @@ const showParts = () => {
 const showTasks = () => {
   const c = chapter(), all = task >= c.tasks.length
   document.querySelectorAll('.tasks li').forEach((li, i) => { li.className = i < task ? 'ok' : i == task ? 'on' : '' })
-  $('done').textContent = all ? COPY.chapters[at].done : ''
-  $('next').classList.toggle('go', all && at < order.length - 1)
+  $('done').textContent = all ? page.done : ''
+  $('next').classList.toggle('go', all)
   if ($('fill')) $('fill').hidden = all
   if (all && at == order.length - 1) $('end').hidden = false
   // The next thing to do stays in view
-  if (task) (all ? at == order.length - 1 ? $('end') : $('done') : document.querySelector('.tasks .on')).scrollIntoView({ block: 'nearest' })
+  if (task) (all ? $('end') ?? document.querySelector('.tasks').lastChild : document.querySelector('.tasks .on')).scrollIntoView({ block: 'nearest' })
 }
-const compare = on => {
-  if (on) mineText = panel.save()
-  before = on
-  sound.load(on ? startText : mineText)
-  front()
-  $('compare').textContent = on ? page.mine : page.start_sound
+/* Back to where the chapter starts, without the notes and hits it is about */
+const reset = () => {
+  been.delete(order[at])
+  if (order[at] == 'pattern') mine.line = LINE
+  if (order[at] == 'line') mine.line = FINAL
+  show(at, false)
 }
 /* The machine the chapter is about comes to the front */
 const front = () => {
@@ -142,9 +142,8 @@ const front = () => {
   const c = chapter()
   if ((now.s.machine == 'Drums') != !!(c.drums || c.solo && task)) panel.press('0')
 }
-const show = to => {
-  if (at >= 0) {
-    if (before) compare(false)
+const show = (to, keep = true) => {
+  if (at >= 0 && keep) {
     read()
     if (!chapter().held) mine.line = now.line
     for (const v of chapter().rows ?? []) mine.rows[v] = now.rows[v] ?? '.'.repeat(16)
@@ -163,22 +162,20 @@ const show = to => {
   if (!sound.load(startText)) console.error('session refused', startText)
   task = 0
   memo = {}
-  before = false
   pick = true
   bar = half = 0
   row.fill(0)
   front()
   read()
   first = { notes: now.notes }
-  $('card').innerHTML = `<div class="read" id="read"><p class="which">${html(page.parts[c.part ?? 0])}</p><h2 tabindex="-1">${html(t.title)}</h2><p>${keys(t.lead)}</p>
+  $('card').innerHTML = `<div class="read" id="read"><p class="which">${html(page.parts[c.part ?? 0])}<button id="reset">${html(page.reset)}</button></p><h2 tabindex="-1">${html(t.title)}</h2><p>${keys(t.lead)}</p>
 <ol class="tasks">${t.tasks.map(x => `<li>${keys(x)}</li>`).join('')}</ol>
 ${c.rows ? `<p><button id="fill">${html(page.fill)}</button></p>` : ''}${last ? `<div class="bars" id="bars" aria-hidden="true">${'<i></i>'.repeat(8)}</div>` : ''}
 <p class="done" id="done" role="status"></p>
-<p><button id="compare" class="quiet" hidden>${html(page.start_sound)}</button></p>
-<div id="end" hidden><h2>${html(page.end_title)}</h2><p>${html(page.end_text)}</p><p><a href="./">${html(page.link_panel)}</a> &nbsp; <a href="https://github.com/konstantindenerz/grooveterm">${html(page.link_terminal)}</a></p></div></div>
+${last ? `<p id="end" hidden><a href="https://github.com/konstantindenerz/grooveterm">${html(page.link_terminal)}</a></p>` : ''}</div>
 <div class="foot"><details name="foot"><summary>${html(page.more)}</summary><div>${t.more.map(m => `<h3>${html(m.q)}</h3><p>${keys(m.a)}</p>`).join('')}</div></details>
 <details name="foot"><summary>${html(page.glossary_title)}</summary><div><dl>${COPY.glossary.map(g => `<dt>${html(g.term)}</dt><dd>${html(g.text)}</dd>`).join('')}</dl></div></details>
-<div class="nav"><button id="back" ${at ? '' : 'disabled'}>${html(page.back)}</button><button id="next" ${last ? 'disabled' : ''}>${html(page.next)}</button></div>
+<div class="nav"><button id="back" ${at ? '' : 'disabled'}>${html(page.back)}</button>${last ? `<a class="button" id="next" href="${html($('l-panel').href)}">${html(page.link_panel)}</a>` : `<button id="next">${html(page.next)}</button>`}</div>
 <p class="dim small">${keys(page.keys)}</p></div>`
   $('read').scrollTop = 0
   $('look').textContent = t.look
@@ -199,7 +196,7 @@ document.addEventListener('click', e => {
   if (d.go) return show(+d.go)
   if (d.half) { half = +d.half; return aim() }
   if (d.part) { heard[d.part] = !heard[d.part]; sent = ''; showParts() }
-  else if (b.id == 'compare') compare(!before)
+  else if (b.id == 'reset') reset()
   else if (b.id == 'fill') {
     read()
     const rows = { ...now.rows }, values = Object.fromEntries(Object.keys(BASE).map(k => [k, now.s[k]]))
@@ -440,12 +437,9 @@ const watch = () => {
   if (still++ % 3) return
   read()
   const c = chapter()
-  if (!before) {
-    const from = task
-    while (c.tasks[task]?.done(now.s, memo)) { task++; memo = {} }
-    if (from != task) showTasks()
-    if (panel.save() != startText && task) $('compare').hidden = false
-  }
+  const from = task
+  while (c.tasks[task]?.done(now.s, memo)) { task++; memo = {} }
+  if (from != task) showTasks()
   aim()
 }
 let shown = 0, failed = false, playing = false, sent = ''

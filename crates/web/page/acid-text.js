@@ -17,13 +17,11 @@ const COPY = {
   "back": "Back",
   "more": "More",
   "glossary_title": "Glossary",
-  "start_sound": "Play it the way it was",
-  "mine": "Back to mine",
-  "end_title": "That's it",
-  "end_text": "You can keep playing in the full panel, or install it and use it in your terminal.",
+  "reset": "Reset",
+  "done": "Done",
   "link_panel": "Open the full panel",
   "link_guide": "Learn the panel",
-  "link_terminal": "Get it for your terminal",
+  "link_terminal": "Terminal version",
   "keys": "`Space` starts and stops, `PgUp` and `PgDn` switch chapters. All other keys go to the panel."
  },
  "chapters": [
@@ -31,7 +29,6 @@ const COPY = {
    "id": "note",
    "title": "Start with one note",
    "lead": "This is the bassline machine with everything turned off, so for now it's just a buzz.",
-   "done": "OK, that's the sound we're starting from.",
    "look": "This is the waveform. A saw looks like a ramp and a square looks like a block.",
    "more": [
     {
@@ -47,7 +44,6 @@ const COPY = {
    "id": "cutoff",
    "title": "Turn down the filter",
    "lead": "CUTOFF is how much of the high end you let through.",
-   "done": "You'll be using that knob a lot.",
    "look": "Bass is on the left, treble on the right, and higher means louder. The right side drops when you turn it down.",
    "more": [
     {
@@ -64,7 +60,6 @@ const COPY = {
    "id": "reso",
    "title": "Add resonance",
    "lead": "RESO makes the sound louder right where the filter cuts off. If you turn it up far enough, it starts to whistle.",
-   "done": "That squelchy sound is what people mean by acid.",
    "look": "You can see the whistle as a peak where the filter cuts off.",
    "more": [
     {
@@ -82,7 +77,6 @@ const COPY = {
    "id": "envelope",
    "title": "Let the notes open the filter",
    "lead": "With ENVELOPE up, every note opens the filter for a moment. NORM DEC is how long it takes to close again.",
-   "done": "Hear how each note has its own little attack now?",
    "look": "The treble jumps up every time a note plays.",
    "more": [
     {
@@ -101,7 +95,6 @@ const COPY = {
    "id": "pattern",
    "title": "Accents and slides",
    "lead": "An accent makes a note louder and opens the filter a bit more. A slide makes it glide into the next one.",
-   "done": "It already sounds a lot less stiff.",
    "look": "Taller blocks are higher notes, wide ones are held, and gaps are rests. The bright ones have an accent. A ramp is a slide.",
    "more": [
     {
@@ -118,7 +111,6 @@ const COPY = {
    "id": "drive",
    "title": "Make it dirty",
    "lead": "You can distort the sound before the filter with DRIVE, or after it with MUFFLER. Setting 3 on MUFFLER works like a fuzz pedal.",
-   "done": "That's more like it.",
    "look": "This is the waveform again. It gets pretty ragged once the pedal is on.",
    "more": [
     {
@@ -144,7 +136,6 @@ const COPY = {
    "id": "kick",
    "title": "Put a kick under it",
    "lead": "Let's do the drums. I muted the bassline for now, but you can press `M` to bring it back.",
-   "done": "That's your kick.",
    "look": "Each row is a drum and each column is a step.",
    "more": [
     {
@@ -162,7 +153,6 @@ const COPY = {
    "id": "hats",
    "title": "Add the hats",
    "lead": "The closed hat keeps things moving. The open one goes in between the kicks.",
-   "done": "It's starting to sound like a track.",
    "look": "The open hats are between the kicks, with the closed ones around them.",
    "more": [
     {
@@ -184,7 +174,6 @@ const COPY = {
    "id": "clap",
    "title": "Add the clap",
    "lead": "The clap goes on two and four, together with the kick.",
-   "done": "That's all the drums we need.",
    "look": "There is a clap on every second kick.",
    "more": [
     {
@@ -200,7 +189,6 @@ const COPY = {
    "id": "line",
    "title": "Write your own bassline",
    "lead": "Both machines are playing now, so go ahead and change the riff.",
-   "done": "Nice, that one's yours.",
    "look": "These are your notes. The taller the block, the higher the note.",
    "more": [
     {
@@ -221,7 +209,6 @@ const COPY = {
    "id": "ride",
    "title": "Play it live",
    "lead": "Now play it. Open the filter slowly, and take the kick out for a bit before the end.",
-   "done": "And that's the track.",
    "look": "The right side fills up while you open the filter.",
    "more": [
     {
