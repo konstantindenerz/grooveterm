@@ -43,7 +43,7 @@ impl Panel<'_> {
         let line = row(middle, 1);
         let title = if song.in_track_mode(machine) { "TRACK" } else { "PATTERN" };
         self.buf.text(line.x + 2, line.y, title, Ink::new(t.dim).bold());
-        let number = format!(" {} ", self.app.decks[machine as usize].pattern + 1);
+        let number = format!(" {} ", self.app.sounding(machine) + 1);
         self.buf.text(line.x + 10, line.y, &number, Ink::new(t.hi).on(t.ink).bold());
         if let Some(next) = self.app.decks[machine as usize].queued {
             let ink = Ink::new(t.emphasis()).bold();
@@ -52,7 +52,7 @@ impl Panel<'_> {
         if muted {
             self.buf.text(line.x + 14, line.y, " MUTE ", Ink::new(WHITE).on(t.accent).bold());
         }
-        let timing = self.app.timing(machine);
+        let timing = song.timing[machine as usize][self.app.sounding(machine)];
         if timing != Default::default() {
             let line = row(middle, 2);
             let scale = if timing.triplets { "triplets" } else { "" };
@@ -93,7 +93,7 @@ impl Panel<'_> {
         self.buf.text(
             area.x + 5,
             area.y,
-            &format!(" {} ", deck.pattern + 1),
+            &format!(" {} ", app.sounding(machine) + 1),
             Ink::new(t.hi).on(t.ink).bold(),
         );
         self.hits.add(Rect { x: area.x + 5, width: 5, ..area }, Command::QueueOther(1));
@@ -117,17 +117,18 @@ impl Panel<'_> {
         let area = Rect { x: area.x + (area.width - width) / 2, width, ..area };
         let [roll, accents, slides, locks] = rows(area, [(6, 1), (1, 0), (1, 0), (1, 0)]);
         let cells = |r| columns(r, [(width / STEPS as u16, 1); STEPS]);
-        self.piano_roll(cells(roll));
-        let pattern = self.app.song.bass[self.app.decks[Machine::Bass as usize].pattern];
-        let steps = self.app.timing(Machine::Bass).steps;
-        for (i, step) in pattern.iter().enumerate().take(steps) {
+        let n = self.app.sounding(Machine::Bass);
+        self.piano_roll(n, cells(roll));
+        let song = &self.app.song;
+        let steps = song.timing[Machine::Bass as usize][n].steps;
+        for (i, step) in song.bass[n].iter().enumerate().take(steps) {
             let (accent, slide) = (step.is_note() && step.accent, step.is_note() && step.slide);
             let (a, s) = (cells(accents)[i], cells(slides)[i]);
             let ink = Ink::new(if accent { t.emphasis() } else { t.dim });
             self.buf.text(a.x, a.y, if accent { "●" } else { "·" }, ink);
             let line = if slide { "━".repeat(s.width as usize) } else { "·".into() };
             self.buf.text(s.x, s.y, &line, Ink::new(if slide { t.ink } else { t.dim }));
-            let (l, locked) = (cells(locks)[i], !self.app.locks(i).is_empty());
+            let (l, locked) = (cells(locks)[i], !song.locks[n][i].is_empty());
             let ink = Ink::new(if locked { t.emphasis() } else { t.dim });
             self.buf.text(l.x, l.y, if locked { "◆" } else { "·" }, ink);
         }
@@ -136,8 +137,8 @@ impl Panel<'_> {
     fn small_grid(&mut self, area: Rect, machine_muted: bool) {
         let t = self.theme;
         let app = self.app;
-        let pattern = app.song.drums[app.decks[Machine::Drums as usize].pattern];
-        let steps = app.timing(Machine::Drums).steps;
+        let pattern = app.song.drums[app.sounding(Machine::Drums)];
+        let steps = app.song.timing[Machine::Drums as usize][app.sounding(Machine::Drums)].steps;
         let grid = inset(area, 3, 0);
         for (v, line) in even_rows::<{ VOICES.len() }>(area).into_iter().enumerate() {
             let silent = machine_muted || app.song.voice_muted[v];

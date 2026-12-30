@@ -16,8 +16,8 @@ review of the first version also missed moving more than one knob over a pattern
 - Each pattern of each machine has a last step from 1 to 16 and a scale: four steps to the beat, or
   three. Steps behind the last one are kept and shown faded.
 - A machine ends its own pattern, and that is when its chain moves on or its queued pattern starts.
-  No common bar pulls the machines back together by itself. Stop and run does that, or a realign at
-  the next bar, see [27](0027-what-follows-a-step.md).
+  No common bar pulls the machines back together by itself. Stop and run does that, or `R` with a
+  realign at the next bar, see [27](0027-what-follows-a-step.md).
 - One clock counts beats, and each machine compares the position of its next step with it. Machines
   of different scale therefore stay together through changes of tempo.
 - Shuffle delays every second sixteenth of the clock, not every second step of the pattern. With an
@@ -30,7 +30,8 @@ review of the first version also missed moving more than one knob over a pattern
   decays and drive. It counts from the start of the step to the start of the next one, also on ties
   and rests.
 - In write mode, turning one of these knobs writes to a step: the one that plays while running, the
-  one under the cursor while stopped. While running, a sweep goes on from where it was, over all
+  one under the cursor while stopped or while the view is held
+  ([28](0028-view-apart-from-playback.md)). While running, a sweep goes on from where it was, over all
   steps it passes. Only steps that pass while the knob turns are written.
 - The knobs on the panel show the position that counts, so locked steps move them.
 

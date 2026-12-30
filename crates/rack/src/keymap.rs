@@ -149,6 +149,7 @@ pub static LIVE: &[Binding] = &[
     ),
     bind("P", "pin or unpin this knob", &[(Char('P'), Pin)]),
     bind("< >", "pattern of other machine", &[(Char('<'), QueueOther(-1)), (Char('>'), QueueOther(1))]),
+    bind("F", "follow or hold the pattern", &[(Char('F'), ToggleFollow)]),
     bind("R", "realign both machines", &[(Char('R'), Realign)]),
 ];
 
@@ -235,6 +236,7 @@ static PATTERNS: &[Binding] = &[
         &[(Left, MoveSlot(-1)), (Right, MoveSlot(1)), (Char('h'), MoveSlot(-1)), (Char('l'), MoveSlot(1))],
     ),
     bind("Enter", "load", &[(Enter, Load)]),
+    bind("e", "edit unheard", &[(Char('e'), EditSlot)]),
     bind("y", "copy", &[(Char('y'), Copy)]),
     bind("p", "paste", &[(Char('p'), Paste)]),
     bind("r", "random", &[(Char('r'), RandomiseSlot)]),
@@ -267,6 +269,11 @@ static PIANO_KEYS: &[Binding] = &[
     bind("Esc", "done", &[(Esc, Close)]),
     bind("?", "help", &[(Char('?'), OpenHelp)]),
     bind("a-k", "play", &[]),
+    bind(
+        "v b o",
+        "accent slide octave",
+        &[(Char('v'), AccentWritten), (Char('b'), SlideWritten), (Char('o'), OctaveWritten)],
+    ),
     bind(".", "rest", &[(Char('.'), WriteRest)]),
     bind(
         "↑↓",

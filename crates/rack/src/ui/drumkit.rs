@@ -67,7 +67,7 @@ impl Panel<'_> {
             let on = line >> i & 1 == 1;
             let cursor = i == deck.step;
             self.buf.wash(cell, if i / 4 % 2 == 1 { t.lo } else { t.key });
-            self.led(cell.x + 1, cell.y, on || app.playback.step[1] == Some(i));
+            self.led(cell.x + 1, cell.y, on || app.playhead(Machine::Drums) == Some(i));
             let ink = match i < app.timing(Machine::Drums).steps {
                 _ if cursor && focused => t.emphasis(),
                 true => t.ink,

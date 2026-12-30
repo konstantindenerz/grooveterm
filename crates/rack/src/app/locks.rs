@@ -5,7 +5,7 @@ use crate::controls::*;
 use crate::song::*;
 
 impl App {
-    /// Length and scale of the pattern a machine is on.
+    /// Length and scale of the pattern in view.
     pub fn timing(&self, machine: Machine) -> Timing {
         self.song.timing[machine as usize][self.decks[machine as usize].pattern]
     }
@@ -43,11 +43,14 @@ impl App {
         }
     }
 
-    /// Step whose locks count at the moment: the one that sounds, or the one being edited.
-    fn locked_step(&self) -> Option<usize> {
+    /// Pattern and step whose locks count at the moment: what sounds, or what is being edited.
+    fn locked_step(&self) -> Option<(usize, usize)> {
+        let deck = self.decks[0];
         let cursor = self.is_writing() || self.section() == Section::Steps;
-        let edited = (self.machine == Machine::Bass && cursor).then_some(self.decks[0].step);
-        if self.playback.running { self.playback.step[0] } else { edited }
+        if self.machine == Machine::Bass && cursor && !self.plays_along(Machine::Bass) {
+            return Some((deck.pattern, deck.step));
+        }
+        self.playback.step[0].map(|step| (self.sounding(Machine::Bass), step))
     }
 
     pub fn locks(&self, step: usize) -> Locks {
@@ -56,7 +59,7 @@ impl App {
 
     /// Where a knob stands, including the locks.
     pub fn knob(&self, control: usize) -> i32 {
-        let lock = self.locked_step().and_then(|step| self.locks(step).get(control));
+        let lock = self.locked_step().and_then(|(pattern, step)| self.song.locks[pattern][step].get(control));
         lock.unwrap_or(self.song.knobs[control])
     }
 
@@ -75,13 +78,13 @@ impl App {
     }
 
     pub(super) fn set_lock(&mut self, control: usize, value: i32) {
-        let Some(step) = self.locked_step() else { return };
+        let Some((pattern, step)) = self.locked_step() else { return };
         let k = &CONTROLS[control];
         let value = value.clamp(k.min, k.max);
         // One undo step for a sweep, apart from turning the knob itself
         self.save_turn(CONTROLS.len() + control);
-        self.song.locks[self.decks[0].pattern][step].set(control, value);
-        self.recorded = self.playback.running.then_some((control, value));
+        self.song.locks[pattern][step].set(control, value);
+        self.recorded = self.plays_along(Machine::Bass).then_some((control, value));
     }
 
     pub(super) fn next_lock(&mut self, by: i32) {

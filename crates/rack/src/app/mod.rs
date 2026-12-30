@@ -45,6 +45,8 @@ pub enum Command {
     PinControl(usize),
     TurnPinned(i32),
     QueueOther(i32),
+    /// Keeps the pattern in view while others play, or goes back to the one that plays
+    ToggleFollow,
     Realign,
     // Popups and modes
     OpenJump,
@@ -90,6 +92,10 @@ pub enum Command {
     SetGate(Gate),
     PlayNote(i8),
     WriteRest,
+    // These three change the note that was just written
+    AccentWritten,
+    SlideWritten,
+    OctaveWritten,
     AccentAt(usize),
     SlideAt(usize),
     // Drum steps
@@ -105,6 +111,8 @@ pub enum Command {
     MoveSlot(i32),
     Load,
     LoadSlot(usize),
+    /// Opens the pattern under the cursor without playing it
+    EditSlot,
     Copy,
     Paste,
     RandomiseSlot,
@@ -138,7 +146,12 @@ pub enum Mode {
 /// Cursors and playback position of one machine.
 #[derive(Clone, Copy, Default)]
 pub struct Deck {
+    /// Shown and edited. Stopped, also the one a start begins with
     pub pattern: usize,
+    /// Only counts while running, see [`App::sounding`]
+    playing: usize,
+    /// Keeps `pattern` in view, whatever plays
+    pub held: bool,
     pub queued: Option<usize>,
     pub step: usize,
     /// Cursor in the pattern row
@@ -174,6 +187,8 @@ pub struct App {
     pub lock_knob: usize,
     /// Position of a knob while its turns are recorded
     recorded: Option<(usize, i32)>,
+    /// Pattern and step of the last note or rest from the letter keys
+    written: Option<(usize, usize)>,
     random: u32,
 }
 
@@ -203,6 +218,7 @@ impl App {
             drag: None,
             lock_knob: CUTOFF,
             recorded: None,
+            written: None,
             random: seed | 1,
         }
     }
@@ -301,6 +317,7 @@ impl App {
             }
             TurnPinned(by) => self.turn_pinned(by),
             QueueOther(by) => self.queue_other(by),
+            ToggleFollow => self.toggle_follow(),
             Realign => self.realign(),
 
             OpenJump => self.mode = Mode::Jump,
@@ -375,14 +392,14 @@ impl App {
                 self.hear_step();
             }
             ToggleSlide => self.edit_note(|s| s.slide = !s.slide),
-            NextOctave => self.edit_note(|s| s.octave = if s.octave == 1 { -1 } else { s.octave + 1 }),
+            NextOctave => self.edit_note(Step::next_octave),
             SetOctave(octave) => self.edit_note(|s| s.octave = if s.octave == octave { 0 } else { octave }),
             SetGate(gate) => self.set_gate(gate),
             PlayNote(note) => self.write_note(note),
-            WriteRest => {
-                self.set_gate(Gate::Rest);
-                self.move_step(1);
-            }
+            WriteRest => self.write_rest(),
+            AccentWritten => self.edit_written(|s| s.accent = !s.accent),
+            SlideWritten => self.edit_written(|s| s.slide = !s.slide),
+            OctaveWritten => self.edit_written(Step::next_octave),
             AccentAt(step) => {
                 self.pick_step(step);
                 self.edit_note(|s| s.accent = !s.accent);
@@ -425,6 +442,7 @@ impl App {
                 self.focus(crate::controls::Section::Patterns);
                 self.load(self.machine, slot);
             }
+            EditSlot => self.edit_slot(),
             Copy => self.copy(),
             Paste => self.paste(),
             RandomiseSlot => self.randomise(self.deck().slot),
@@ -509,6 +527,7 @@ impl App {
     fn start_writing(&mut self) {
         self.focus(Section::Steps);
         self.mode = Mode::Write;
+        self.written = None;
     }
 }
 

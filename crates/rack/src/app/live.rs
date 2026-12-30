@@ -1,7 +1,8 @@
-//! What a player reaches for without looking: drum mutes, a second knob, the machine behind.
+//! What a player reaches for without looking: drum mutes, a second knob, the machine behind,
+//! and which pattern is in view.
 
 use super::{App, Mode};
-use crate::controls::CONTROLS;
+use crate::controls::{CONTROLS, Machine, Section};
 use crate::song::PATTERNS;
 
 impl App {
@@ -31,7 +32,63 @@ impl App {
     pub(super) fn queue_other(&mut self, by: i32) {
         let machine = self.machine.other();
         let deck = self.decks[machine as usize];
-        let from = deck.queued.unwrap_or(deck.pattern) as i32;
+        let from = deck.queued.unwrap_or(self.sounding(machine)) as i32;
         self.load(machine, (from + by).rem_euclid(PATTERNS as i32) as usize);
+    }
+
+    /// The pattern a machine plays, or starts with. Not always the one in view.
+    pub fn sounding(&self, machine: Machine) -> usize {
+        let deck = &self.decks[machine as usize];
+        if self.playback.running { deck.playing } else { deck.pattern }
+    }
+
+    /// The step that sounds, if the pattern in view has it.
+    pub fn playhead(&self, machine: Machine) -> Option<usize> {
+        let shown = self.decks[machine as usize].pattern == self.sounding(machine);
+        self.playback.step[machine as usize].filter(|_| shown)
+    }
+
+    /// The letters and lock turns go to the step that plays instead of the cursor.
+    pub fn plays_along(&self, machine: Machine) -> bool {
+        self.playback.running && !self.decks[machine as usize].held
+    }
+
+    pub(super) fn toggle_follow(&mut self) {
+        if !self.playback.running {
+            self.message = "Nothing plays, so there is nothing to follow.".into();
+            return;
+        }
+        if self.deck().held {
+            let playing = self.sounding(self.machine);
+            self.show(playing, false);
+            self.message = format!("Follows what plays, now pattern {}.", playing + 1);
+        } else {
+            let shown = self.deck().pattern;
+            self.show(shown, true);
+            self.message = format!("Pattern {} stays in view. F follows again.", shown + 1);
+        }
+    }
+
+    /// Opens the pattern under the cursor. What plays goes on.
+    pub(super) fn edit_slot(&mut self) {
+        let slot = self.deck().slot;
+        if self.playback.running {
+            self.show(slot, true);
+            let playing = self.sounding(self.machine) + 1;
+            self.message = format!("Pattern {} in view, {playing} plays. F follows again.", slot + 1);
+        } else {
+            self.load(self.machine, slot);
+        }
+        self.focus(Section::Steps);
+    }
+
+    fn show(&mut self, pattern: usize, held: bool) {
+        self.end_turn();
+        self.recorded = None;
+        self.written = None;
+        let deck = self.deck_mut();
+        deck.pattern = pattern;
+        deck.held = held;
+        self.keep_cursors_inside();
     }
 }

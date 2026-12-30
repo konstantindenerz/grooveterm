@@ -120,7 +120,7 @@ fn a_popup_covers_the_panel() {
 
 #[test]
 fn no_key_panics_anywhere() {
-    let keys = "()%*&hjklHLJK\n\x08aosxtrnypmecbvTDAMZz+-?.iq\x1b ";
+    let keys = "()%*&CFRhjklHLJK\n\x08aosxtrnypmecbvTDAMZz+-?.iq\x1b ";
     for machine in Machine::ALL {
         for section in Section::ALL {
             for (i, a) in keys.char_indices() {
@@ -532,6 +532,30 @@ fn one_wrong_key_does_not_end_the_set() {
     assert!(app.quit);
 }
 
+/// Plays along like [`Late`] and writes down the messages.
+struct Log(std::rc::Rc<std::cell::RefCell<Position>>, std::rc::Rc<std::cell::RefCell<Vec<String>>>);
+
+impl Sound for Log {
+    fn send(&mut self, msg: crate::engine::Msg) -> bool {
+        use crate::engine::Msg::*;
+        let line = match msg {
+            Audition { semitone, .. } => format!("play {semitone}"),
+            Played(step) => format!("played {step}"),
+            Realign => "realign".into(),
+            Run(patterns) => format!("run {patterns:?}"),
+            _ => return true,
+        };
+        self.1.borrow_mut().push(line);
+        true
+    }
+
+    fn position(&self) -> Option<Position> {
+        Some(self.0.borrow().clone())
+    }
+
+    fn read(&mut self, _: &mut Vec<f32>) {}
+}
+
 #[test]
 fn new_notes_do_not_inherit_what_was_there() {
     let mut app = app();
@@ -558,6 +582,18 @@ fn random_rests_hide_nothing() {
             assert_eq!(*step, Step { gate: step.gate, ..Step::REST });
         }
     }
+}
+
+#[test]
+fn accent_slide_and_octave_follow_the_note_just_written() {
+    let mut app = app();
+    press(&mut app, "iavsbdvbo.v");
+    assert_eq!(app.song.bass[0][..4], parse_bass("0a 2s 4^as -")[..4]);
+    assert_eq!(app.decks[0].step, 4);
+    assert!(app.message.contains("No note on step 4"));
+    // After a move they belong to the cursor again
+    press(&mut app, "\x08\x08v");
+    assert_eq!(app.song.bass[0][2], parse_bass("4^s")[0]);
 }
 
 #[test]
@@ -620,27 +656,105 @@ fn the_help_lists_every_key_in_every_size() {
     assert_eq!(contexts, SIZES.len() * 8);
 }
 
-/// Plays along like [`Late`] and writes down the messages.
-struct Log(std::rc::Rc<std::cell::RefCell<Position>>, std::rc::Rc<std::cell::RefCell<Vec<String>>>);
-
-impl Sound for Log {
-    fn send(&mut self, msg: crate::engine::Msg) -> bool {
-        use crate::engine::Msg::*;
-        let line = match msg {
-            Audition { semitone, .. } => format!("play {semitone}"),
-            Realign => "realign".into(),
-            Run(patterns) => format!("run {patterns:?}"),
-            _ => return true,
-        };
-        self.1.borrow_mut().push(line);
-        true
+#[test]
+fn another_pattern_can_be_edited_while_one_plays() {
+    let mut app = app();
+    let at = late(&mut app);
+    let start = app.song;
+    press(&mut app, " 8llle");
+    app.sync(std::time::Duration::ZERO);
+    assert_eq!((app.decks[0].pattern, app.sounding(Machine::Bass)), (3, 0));
+    assert_eq!((app.decks[0].queued, app.playhead(Machine::Bass)), (None, None));
+    press(&mut app, "ia");
+    app.key(Key::Up);
+    assert_eq!(app.song.bass[3][0], Step { gate: Gate::Note, ..Step::REST });
+    assert_eq!(app.song.locks[3][1].get(CUTOFF), Some(start.knobs[CUTOFF] + 1));
+    assert_eq!((app.song.bass[0], app.song.locks[0]), (start.bass[0], start.locks[0]));
+    for (width, height) in SIZES {
+        let shown = text(&draw(&mut app, width, height));
+        assert!(shown.contains("SHOWS 4  PLAYS 1") && shown.contains("▸1"), "{width}x{height}");
     }
+    // The view stays when the playing pattern changes, until it follows again
+    at.borrow_mut().pattern[0] = 5;
+    app.sync(std::time::Duration::ZERO);
+    assert_eq!((app.decks[0].pattern, app.sounding(Machine::Bass)), (3, 5));
+    press(&mut app, "F");
+    assert_eq!((app.decks[0].pattern, app.playhead(Machine::Bass)), (5, Some(0)));
+    assert!(!text(&draw(&mut app, 80, 24)).contains("SHOWS"));
+}
 
-    fn position(&self) -> Option<Position> {
-        Some(self.0.borrow().clone())
-    }
+#[test]
+fn holding_one_machine_leaves_the_other_alone() {
+    let mut app = app();
+    let at = late(&mut app);
+    press(&mut app, " F0");
+    at.borrow_mut().pattern = [1, 2];
+    app.sync(std::time::Duration::ZERO);
+    assert_eq!((app.decks[0].pattern, app.decks[1].pattern), (0, 2));
+    // In the background it shows what plays, and < counts from there
+    assert!(text(&draw(&mut app, 80, 24)).contains("BASS  2 "));
+    press(&mut app, ">");
+    assert_eq!(app.decks[0].queued, Some(2));
+}
 
-    fn read(&mut self, _: &mut Vec<f32>) {}
+#[test]
+fn a_stop_keeps_the_pattern_in_view_and_starts_with_it() {
+    let log = std::rc::Rc::<std::cell::RefCell<Vec<String>>>::default();
+    let mut app = app();
+    let at = late(&mut app);
+    app.connect(Box::new(Log(at, log.clone())));
+    press(&mut app, " 8lle ");
+    assert_eq!((app.decks[0].pattern, app.decks[0].held), (2, false));
+    press(&mut app, "F ");
+    assert_eq!(*log.borrow(), ["run [0, 0]", "run [2, 0]"]);
+}
+
+#[test]
+fn bassline_keys_are_recorded_where_the_pattern_plays() {
+    let log = std::rc::Rc::<std::cell::RefCell<Vec<String>>>::default();
+    let ms = std::time::Duration::from_millis;
+    let mut app = app();
+    let at = late(&mut app);
+    app.connect(Box::new(Log(at.clone(), log.clone())));
+    press(&mut app, "i ");
+    log.borrow_mut().clear();
+    at.borrow_mut().step[0] = 5;
+    app.sync(ms(0));
+    press(&mut app, "sv");
+    assert_eq!(app.song.bass[0][5], parse_bass("2a")[0]);
+    // Past the middle of the step it belongs to the next one, which must not strike again
+    app.sync(ms(100));
+    press(&mut app, "d");
+    assert_eq!(app.song.bass[0][6], parse_bass("4")[0]);
+    assert_eq!(*log.borrow(), ["play 2", "play 4", "played 6"]);
+    press(&mut app, ".");
+    assert_eq!(app.song.bass[0][6], Step::REST);
+    // Before the end it lands in the pattern that comes next
+    app.run(Command::LoadSlot(4));
+    at.borrow_mut().queued[0] = Some(4);
+    at.borrow_mut().step[0] = 15;
+    app.sync(ms(200));
+    app.sync(ms(300));
+    let last = app.song.bass[0];
+    press(&mut app, "f");
+    assert_eq!((app.song.bass[4][0], app.song.bass[0]), (parse_bass("5")[0], last));
+    // One change for each note
+    app.run(Command::Undo);
+    assert_eq!(app.song.bass[4], Song::default().bass[4]);
+}
+
+#[test]
+fn a_held_view_takes_notes_at_the_cursor_and_no_drums() {
+    let mut app = app();
+    let at = late(&mut app);
+    at.borrow_mut().step = [9, 9];
+    press(&mut app, " Fi");
+    app.sync(std::time::Duration::ZERO);
+    press(&mut app, "sd");
+    assert_eq!(app.song.bass[0][..2], parse_bass("2 4")[..2]);
+    press(&mut app, "0Fia");
+    assert_eq!(app.song.drums, Song::default().drums);
+    assert!(app.message.contains("Not recorded"));
 }
 
 #[test]

@@ -58,12 +58,14 @@ impl App {
 
     pub(super) fn move_step(&mut self, by: i32) {
         self.end_turn();
+        self.written = None;
         self.deck_mut().step =
             (self.deck().step as i32 + by).rem_euclid(self.timing(self.machine).steps as i32) as usize;
     }
 
     pub(super) fn pick_step(&mut self, step: usize) {
         self.end_turn();
+        self.written = None;
         self.focus(Section::Steps);
         self.deck_mut().step = step;
     }
@@ -93,17 +95,56 @@ impl App {
     /// A new note is plain. Only a click on the keyboard changes the pitch of one that is there.
     pub(super) fn write_note(&mut self, note: i8) {
         self.focus(Section::Steps);
-        self.save();
-        let writing = self.is_writing();
-        let step = self.bass_step();
-        *step = match step.is_note() && !writing {
-            true => Step { note, ..*step },
-            false => Step { note, gate: Gate::Note, ..Step::REST },
-        };
-        self.hear_step();
-        if writing {
-            self.move_step(1);
+        let new = Step { note, gate: Gate::Note, ..Step::REST };
+        if self.is_writing() {
+            if !self.record_step(new) {
+                self.write_step(new);
+            }
+            return;
         }
+        self.save();
+        let step = self.bass_step();
+        *step = if step.is_note() { Step { note, ..*step } } else { new };
+        self.hear_step();
+    }
+
+    pub(super) fn write_rest(&mut self) {
+        if !self.record_step(Step::REST) {
+            self.write_step(Step::REST);
+        }
+    }
+
+    /// Step entry: writes at the cursor and moves on.
+    fn write_step(&mut self, new: Step) {
+        self.save();
+        *self.bass_step() = new;
+        self.hear_step();
+        let deck = self.decks[Machine::Bass as usize];
+        self.move_step(1);
+        self.written = Some((deck.pattern, deck.step));
+    }
+
+    /// Changes what the letters wrote last, or the note under the cursor if that moved since.
+    pub(super) fn edit_written(&mut self, change: impl Fn(&mut Step)) {
+        let deck = self.decks[Machine::Bass as usize];
+        let (pattern, i) = self.written.unwrap_or((deck.pattern, deck.step));
+        if !self.song.bass[pattern][i].is_note() {
+            self.message = format!("No note on step {}.", i + 1);
+            return;
+        }
+        self.save();
+        let step = &mut self.song.bass[pattern][i];
+        change(step);
+        let signs = [
+            (step.octave > 0, "octave up"),
+            (step.octave < 0, "octave down"),
+            (step.accent, "accent"),
+            (step.slide, "slide"),
+        ];
+        let signs: Vec<_> = signs.into_iter().filter(|(on, _)| *on).map(|(_, name)| name).collect();
+        let signs = if signs.is_empty() { "plain".into() } else { signs.join(", ") };
+        self.message = format!("Step {}: {signs}.", i + 1);
+        self.hear(pattern, i);
     }
 
     /// Only a note has octave, accent and slide. Otherwise they would come back with the next one.
@@ -152,6 +193,7 @@ impl App {
     /// Changes the pattern of a machine, at the end of the current one while it runs.
     pub(super) fn load(&mut self, machine: Machine, slot: usize) {
         self.end_turn();
+        self.written = None;
         let track_mode = self.song.in_track_mode(machine);
         let deck = &mut self.decks[machine as usize];
         deck.slot = slot;
@@ -162,7 +204,7 @@ impl App {
         } else if track_mode {
             self.message = format!("{}: the track picks the patterns while it runs.", machine.name());
         } else {
-            let queued = (slot != deck.pattern).then_some(slot);
+            let queued = (slot != deck.playing).then_some(slot);
             deck.queued = queued;
             self.message = match queued {
                 Some(_) => format!("{}: pattern {} when this one ends.", machine.name(), slot + 1),

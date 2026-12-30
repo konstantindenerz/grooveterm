@@ -74,6 +74,7 @@ impl Panel<'_> {
         let [_, _, button, write] = rows(inset(run, 1, 1), [(1, 0), (1, 0), (5, 1), (1, 0)]);
         self.run_button(Rect { height: button.height - 1, ..button }, Ink::new(block_ink).bold());
         let (text, ink) = match app.is_writing() {
+            true if app.plays_along(Machine::Bass) => ("RECORDING", Ink::new(WHITE).on(t.accent).bold()),
             true => ("WRITE MODE", Ink::new(WHITE).on(t.accent).bold()),
             false => ("i = WRITE", Ink::new(block_ink.mix(block, 0.25))),
         };
@@ -81,7 +82,7 @@ impl Panel<'_> {
         self.hits.add(write, Command::StartWriting);
 
         let deck = app.decks[Machine::Bass as usize];
-        let sounding = app.playback.step[0].filter(|_| !app.is_writing());
+        let sounding = app.playhead(Machine::Bass).filter(|_| !app.is_writing());
         let shown = app.song.bass[deck.pattern][sounding.unwrap_or(deck.step)];
         self.keys(keys, shown.is_note().then_some(shown.note));
         self.time_block(time, &shown);

@@ -27,6 +27,8 @@ impl Panel<'_> {
     pub fn status(&mut self, area: Rect) {
         let [upper, lower] = [row(area, 0), row(area, 1)].map(|r| inset(r, 2, 2));
         let message = &self.app.message;
+        let sign = self.held_sign(upper);
+        let upper = inset(upper, sign, 0);
         let end = match self.selection() {
             Some((title, info)) => {
                 self.buf.text(upper.x, upper.y, &title, Ink::new(self.theme.trace()).bold());
@@ -73,6 +75,20 @@ impl Panel<'_> {
         self.buf.text(lower.x, lower.y, &bar, Ink::new(WHITE));
     }
 
+    /// Says which pattern is in view and which one plays, as long as the view does not follow.
+    fn held_sign(&mut self, area: Rect) -> u16 {
+        let app = self.app;
+        let deck = app.deck();
+        if !deck.held {
+            return 0;
+        }
+        let text = format!(" SHOWS {}  PLAYS {} ", deck.pattern + 1, app.sounding(app.machine) + 1);
+        let width = text.len() as u16;
+        self.buf.text(area.x, area.y, &text, Ink::new(WHITE).on(self.theme.accent).bold());
+        self.hits.add(Rect { width, ..area }, Command::ToggleFollow);
+        width + 2
+    }
+
     fn selection(&self) -> Option<(String, String)> {
         let app = self.app;
         if app.context() == Context::DrumSteps {
@@ -92,10 +108,10 @@ impl Panel<'_> {
         }
         if app.context() == Context::Piano {
             let k = &CONTROLS[app.lock_knob];
-            let to = if app.playback.running { "the step that plays" } else { "this step" };
+            let to = if app.plays_along(Machine::Bass) { "the step that plays" } else { "the cursor" };
             return Some((
                 format!("{} {}", k.name, k.show(app.knob(app.lock_knob))),
-                format!("↑↓ locks it to {to}"),
+                format!("letters and ↑↓ write to {to}"),
             ));
         }
         let i = app.selected_control().filter(|_| app.mode == Mode::Normal)?;
@@ -121,7 +137,13 @@ impl Panel<'_> {
             (false, _) => (EVERYWHERE, bindings(self.app.section_context())),
         };
         let notes: &[&str] = match (writing, bass) {
-            (true, true) => &["a s d f g h j k are the white keys,", "w e t y u the black ones above them."],
+            (true, true) => &[
+                "a s d f g h j k are the white keys,",
+                "w e t y u the black ones above them.",
+                "While a pattern runs, notes land on",
+                "the step that plays. F holds the view",
+                "and writes at the cursor instead.",
+            ],
             (true, false) => &["While a pattern runs, hits land on", "the step that plays."],
             _ => &["h j k l work like the arrows.", "The mouse drags knobs, the right", "button pins them."],
         };

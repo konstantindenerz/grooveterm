@@ -48,13 +48,14 @@ pub fn step_cells(area: Rect) -> [Rect; STEPS] {
 }
 
 impl Panel<'_> {
-    /// Notes as a curve, one cell for each step.
-    pub fn piano_roll(&mut self, cells: [Rect; STEPS]) {
+    /// Notes of a pattern as a curve, one cell for each step.
+    pub fn piano_roll(&mut self, n: usize, cells: [Rect; STEPS]) {
         let paper = self.theme.trace();
-        let pattern = self.app.song.bass[self.app.decks[0].pattern];
-        let steps = self.app.timing(Machine::Bass).steps;
+        let pattern = self.app.song.bass[n];
+        let steps = self.app.song.timing[0][n].steps;
+        let playhead = self.app.playback.step[0].filter(|_| self.app.sounding(Machine::Bass) == n);
         for (i, (cell, note)) in cells.into_iter().zip(melody(&pattern)).enumerate() {
-            let playing = self.app.playback.step[0] == Some(i);
+            let playing = playhead == Some(i);
             self.buf.wash(cell, if playing { BLACK.mix(paper, 0.35) } else { BLACK });
             let Some((height, accent)) = note.filter(|_| i < steps) else { continue };
             let top = ((1.0 - height) * (cell.height as f32 * 4.0 - 2.0)).round() as i32;
@@ -79,7 +80,7 @@ impl Panel<'_> {
             step_cells(Rect { x: line.x + label_width, width, ..line })
         };
         if !roll.is_empty() {
-            self.piano_roll(cells(roll));
+            self.piano_roll(self.app.decks[0].pattern, cells(roll));
             self.buf.text(roll.x + 2, roll.y, "PITCH", Ink::new(t.dim).bold());
         }
 
@@ -90,7 +91,7 @@ impl Panel<'_> {
         for (i, step) in pattern.iter().enumerate() {
             let at = |line: Rect| cells(line)[i];
             let note = step.is_note();
-            let playing = app.playback.step[0] == Some(i);
+            let playing = app.playhead(Machine::Bass) == Some(i);
             // Steps behind the last one stay readable but fade
             let fade = |ink: Rgb| if i < steps { ink } else { ink.mix(t.lo, 0.65) };
 
@@ -157,7 +158,11 @@ impl Panel<'_> {
             if muted {
                 self.buf.text(status, middle, "M", Ink::new(t.emphasis()).bold());
             } else {
-                self.led(status, middle, app.playback.step[1].is_some_and(|s| pattern[v] >> s & 1 == 1));
+                self.led(
+                    status,
+                    middle,
+                    app.playhead(Machine::Drums).is_some_and(|s| pattern[v] >> s & 1 == 1),
+                );
             }
             self.hits.add(Rect { width: label_width, ..line }, Command::PickVoice(v));
 
@@ -166,7 +171,7 @@ impl Panel<'_> {
                 columns(Rect { x: line.x + label_width, width, ..line }, [(width / STEPS as u16, 1); STEPS]);
             for (i, cell) in cells.into_iter().enumerate() {
                 let on = pattern[v] >> i & 1 == 1;
-                let playing = app.playback.step[1] == Some(i);
+                let playing = app.playhead(Machine::Drums) == Some(i);
                 let accented = v > 0 && pattern[0] >> i & 1 == 1;
 
                 // Beats and rows get slightly different shades
@@ -199,7 +204,7 @@ impl Panel<'_> {
         }
     }
 
-    /// The numbers of all patterns.
+    /// The numbers of all patterns. If the one in view does not play, a sign marks the one that does.
     pub fn pattern_row(&mut self, area: Rect) {
         let t = self.theme;
         let app = self.app;
@@ -214,6 +219,10 @@ impl Panel<'_> {
                 self.cursor(deck.pattern == i, false, plain)
             };
             self.number(area, "PATTERN", i, i, ink, Command::LoadSlot(i));
+            if app.sounding(app.machine) == i && deck.pattern != i {
+                let x = area.x + Tag::width("PATTERN") + 1 + i as u16 * 3;
+                self.buf.text(x, area.y, "▸", Ink::new(t.emphasis()).bold());
+            }
         }
     }
 

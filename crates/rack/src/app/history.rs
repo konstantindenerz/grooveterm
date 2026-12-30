@@ -67,6 +67,7 @@ impl App {
         };
         to.push_back(self.song);
         h.turning.clear();
+        self.written = None;
         // Mutes are part of playing, not of editing
         self.song = Song {
             voice_muted: self.song.voice_muted,

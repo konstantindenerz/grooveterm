@@ -56,6 +56,11 @@ impl Step {
     pub fn is_note(&self) -> bool {
         self.gate == Gate::Note
     }
+
+    /// Normal, up, down
+    pub fn next_octave(&mut self) {
+        self.octave = if self.octave == 1 { -1 } else { self.octave + 1 };
+    }
 }
 
 pub type BassPattern = [Step; STEPS];

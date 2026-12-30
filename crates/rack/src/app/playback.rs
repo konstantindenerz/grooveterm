@@ -94,9 +94,9 @@ impl Playback {
         self.running && self.half_beat.is_multiple_of(2)
     }
 
-    /// Drum step to write to when playing live. True if it is still to come
-    pub(super) fn nearest_step(&self, timing: Timing, tempo: i32) -> Option<(usize, bool)> {
-        let m = Machine::Drums as usize;
+    /// Step to write to when playing live. True if it is still to come
+    fn nearest_step(&self, machine: Machine, timing: Timing, tempo: i32) -> Option<(usize, bool)> {
+        let m = machine as usize;
         let step = self.step[m].filter(|_| self.running)?;
         let half = Duration::from_secs_f64(timing.beats() * 30.0 / tempo as f64);
         let ahead = self.now.saturating_sub(self.step_since[m]) > half;
@@ -135,7 +135,10 @@ impl App {
             }
         }
         for (m, deck) in self.decks.iter_mut().enumerate() {
-            deck.pattern = at.pattern[m];
+            deck.playing = at.pattern[m];
+            if !deck.held {
+                deck.pattern = deck.playing;
+            }
             let queued = at.queued[m];
             // What was asked for last counts until the engine had time to answer
             if p.asked[m].is_none_or(|asked| asked == queued || asked == Some(at.pattern[m])) {
@@ -180,7 +183,9 @@ impl App {
 
     pub(super) fn run_stop(&mut self) {
         self.playback.running = !self.playback.running;
+        self.written = None;
         if self.playback.running {
+            self.show_start();
             self.send(Msg::Run(self.decks.map(|d| d.pattern)));
             self.message = "Running.".into();
             return;
@@ -190,12 +195,20 @@ impl App {
         self.message = "Stopped.".into();
     }
 
+    fn show_start(&mut self) {
+        for deck in &mut self.decks {
+            deck.playing = deck.pattern;
+        }
+    }
+
+    /// Stopped, the pattern in view is also the one to start with.
     fn show_stop(&mut self) {
         self.playback.step = [None; 2];
         self.playback.cued = None;
         self.playback.asked = [None; 2];
         for deck in &mut self.decks {
             deck.queued = None;
+            deck.held = false;
             deck.chain_pos = 0;
         }
     }
@@ -204,6 +217,7 @@ impl App {
         match remote {
             Remote::Started => {
                 self.playback.running = true;
+                self.show_start();
                 self.message = "Started by MIDI.".into();
             }
             Remote::Stopped => {
@@ -224,11 +238,15 @@ impl App {
     }
 
     pub(super) fn hear_step(&mut self) {
-        let step = *self.bass_step();
+        let deck = self.decks[Machine::Bass as usize];
+        self.hear(deck.pattern, deck.step);
+    }
+
+    pub(super) fn hear(&mut self, pattern: usize, i: usize) {
+        let step = self.song.bass[pattern][i];
         if !self.playback.running && step.is_note() {
             let accent = step.accent || self.song.accent_all;
-            let deck = self.decks[Machine::Bass as usize];
-            self.send(Msg::Hold(self.song.locks[deck.pattern][deck.step]));
+            self.send(Msg::Hold(self.song.locks[pattern][i]));
             self.send(Msg::Audition { semitone: step.semitone(), accent });
         }
     }
@@ -246,27 +264,55 @@ impl App {
         }
     }
 
-    /// Drum pattern that plays when the current one ends.
-    fn next_drum_pattern(&self) -> usize {
-        let deck = self.decks[Machine::Drums as usize];
-        if self.song.in_track_mode(Machine::Drums) {
-            let chain = self.song.chains[Machine::Drums as usize].as_slice();
+    /// Pattern that plays when the current one ends.
+    fn next_pattern(&self, machine: Machine) -> usize {
+        let deck = self.decks[machine as usize];
+        if self.song.in_track_mode(machine) {
+            let chain = self.song.chains[machine as usize].as_slice();
             return chain[(deck.chain_pos + 1) % chain.len()] as usize;
         }
-        deck.queued.unwrap_or(deck.pattern)
+        deck.queued.unwrap_or(deck.playing)
+    }
+
+    /// Pattern and step that something played by hand belongs to, and if it is still to come.
+    fn place(&self, machine: Machine) -> Option<(usize, usize, bool)> {
+        if !self.plays_along(machine) {
+            return None;
+        }
+        let playing = self.sounding(machine);
+        let timing = self.song.timing[machine as usize][playing];
+        let (step, ahead) = self.playback.nearest_step(machine, timing, self.song.knobs[TEMPO])?;
+        // Just before the end it belongs to the first step of what comes next
+        let pattern = if ahead && step == 0 { self.next_pattern(machine) } else { playing };
+        Some((pattern, step, ahead))
+    }
+
+    /// Writes a bassline step in time with what plays. False if nothing plays along.
+    pub(super) fn record_step(&mut self, new: Step) -> bool {
+        let Some((pattern, step, ahead)) = self.place(Machine::Bass) else { return false };
+        self.save();
+        self.song.bass[pattern][step] = new;
+        self.decks[Machine::Bass as usize].step = step;
+        self.written = Some((pattern, step));
+        if new.is_note() {
+            self.send(Msg::Audition { semitone: new.semitone(), accent: self.song.accent_all });
+            if ahead {
+                self.send(Msg::Played(step));
+            }
+        }
+        true
     }
 
     /// Plays a voice by hand. While running it is also written to the nearest step.
     pub(super) fn tap(&mut self, voice: usize) {
         self.voice = voice;
-        let timing = self.timing(Machine::Drums);
-        let Some((step, ahead)) = self.playback.nearest_step(timing, self.song.knobs[TEMPO]) else {
+        let Some((pattern, step, ahead)) = self.place(Machine::Drums) else {
+            if self.playback.running {
+                self.message = "Not recorded while the pattern is held. F follows again.".into();
+            }
             self.strike(voice);
             return;
         };
-        let deck = self.decks[Machine::Drums as usize];
-        // Just before the end it belongs to the first step of what comes next
-        let pattern = if ahead && step == 0 { self.next_drum_pattern() } else { deck.pattern };
         self.save();
         self.song.drums[pattern][voice] |= 1 << step;
         self.decks[Machine::Drums as usize].step = step;

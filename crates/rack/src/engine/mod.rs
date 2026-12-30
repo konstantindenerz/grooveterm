@@ -34,6 +34,8 @@ pub enum Msg {
         semitone: i32,
         accent: bool,
     },
+    /// The note just auditioned was recorded on this step, which is still to come
+    Played(usize),
     /// Knob positions for the notes auditioned from now on
     Hold(Locks),
     /// Hold a note played on another device. Unlike the ones below this and the next two are not
@@ -102,6 +104,8 @@ pub struct Engine {
     /// The note lasts until the next step
     held: bool,
     skip: Option<(usize, usize)>,
+    /// Bassline step that already sounds
+    played: Option<usize>,
     gain: [f64; 2],
     /// MIDI clock pulses sent since the start, 24 to the beat
     pulses: u32,
@@ -132,6 +136,7 @@ impl Engine {
             glides: false,
             held: false,
             skip: None,
+            played: None,
             gain: [1.0; 2],
             pulses: 0,
             outside: Follower::new(rate),
@@ -180,6 +185,7 @@ impl Engine {
                 self.lock(Locks::default());
                 self.silence();
                 self.skip = None;
+                self.played = None;
                 self.running = true;
             }
             Msg::Stop => {
@@ -218,6 +224,7 @@ impl Engine {
                 self.sounding = Sounding::Audition(0.16 * self.rate);
                 self.outbox.push(Event::Note { semitone, accent, slide: false });
             }
+            Msg::Played(step) => self.played = Some(step),
             Msg::Play { semitone, accent, slide } => {
                 // The key before may have ended with a stop
                 let slide = slide && self.sounding != Sounding::Nothing;
@@ -377,12 +384,19 @@ impl Engine {
 
     fn play_bass(&mut self, step: usize) {
         self.lock(self.song.locks[self.pattern[0]][step]);
+        let played = self.played.take() == Some(step);
         let now = self.song.bass[self.pattern[0]][step];
         match now.gate {
             Gate::Rest => self.silence(),
             Gate::Tie => {
                 if let Sounding::Step(start) = &mut self.sounding {
                     *start = self.beat;
+                }
+            }
+            // It was struck by hand and from here on lasts like any other
+            Gate::Note if played => {
+                if let Sounding::Audition(_) = self.sounding {
+                    self.sounding = Sounding::Step(self.beat);
                 }
             }
             Gate::Note => {
@@ -1066,5 +1080,35 @@ mod tests {
         e.handle(Msg::Realign);
         e.handle(Msg::Stop);
         assert_eq!(e.bar, None);
+    }
+
+    #[test]
+    fn a_recorded_note_is_not_struck_twice() {
+        let mut song = Song::default();
+        song.bass[0] = parse_bass("- 5 -");
+        for (played, notes) in [(1, 1), (9, 2)] {
+            let mut e = running(song);
+            while e.beat < 0.2 {
+                e.tick();
+            }
+            e.events().for_each(drop);
+            e.handle(Msg::Audition { semitone: 5, accent: false });
+            e.handle(Msg::Played(played));
+            while e.step[0] != Some(2) {
+                e.tick();
+            }
+            assert_eq!(e.events().filter(|e| matches!(e, Event::Note { .. })).count(), notes);
+        }
+    }
+
+    #[test]
+    fn a_recorded_note_slides_and_ends_like_any_other() {
+        for (text, next) in [("- 5s 7", (7, true)), ("- 5 7", (7, false))] {
+            let mut e = running(song(&[text]));
+            notes(&mut e, 5000);
+            e.handle(Msg::Audition { semitone: 5, accent: false });
+            e.handle(Msg::Played(1));
+            assert_eq!(notes(&mut e, 8000), [(5, false), next], "{text}");
+        }
     }
 }
