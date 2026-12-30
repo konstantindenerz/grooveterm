@@ -356,6 +356,16 @@ const mark = (n, text, x, y, z, hot, shift = 0, up = 0) => {
   m.className = hot ? 'hot' : ''
   m.style.transform = `translate(${clamp(p[0] - m.offsetWidth * shift, 6, wide - m.offsetWidth - 6)}px,${p[1] - up}px)`
 }
+const axis = (from, to) => {
+  const a = stage.project(...from), b = stage.project(...to), way = Math.atan2(b[1] - a[1], b[0] - a[0])
+  pen.lineWidth = 1.5
+  pen.strokeStyle = '#75645f'
+  pen.beginPath()
+  pen.moveTo(a[0], a[1])
+  pen.lineTo(b[0], b[1])
+  for (const side of [2.6, -2.6]) { pen.moveTo(b[0], b[1]); pen.lineTo(b[0] + 8 * Math.cos(way + side), b[1] + 8 * Math.sin(way + side)) }
+  pen.stroke()
+}
 const curve = k => {
   const c = $('lines'), d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight
   if (c.width != Math.round(w * d) || c.height != Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d) }
@@ -365,6 +375,11 @@ const curve = k => {
   if (at < 0) return
   const view = chapter().view
   if (view == 'tones') {
+    // Low to high, quiet to loud, now to a moment ago
+    const l = -W / 2 - .25, r = W / 2 + .25, f = D / 2 + .3
+    axis([l, 0, f], [r + .3, 0, f])
+    axis([l, 0, f], [l, 2.7, f])
+    axis([r, 0, f], [r, 0, -D / 2])
     const oct = k.envelope / 99 * 5.5, since = (performance.now() - struck) / 1000
     const open = now.running && !chapter().held ? Math.exp(-since / (.015 * 200 ** ((accented ? k.accent_decay : k.normal_decay) / 99))) : 0
     const edge = clamp(6.64 + 5.6 * k.cutoff / 99 + oct * (open - .294) - Math.log2(LOW), -.5, OCT), q = 1.25 - k.reso / 99 * 1.08
@@ -374,8 +389,8 @@ const curve = k => {
       const o = i / 160 * OCT, p = stage.project((i / 160 - .5) * W, y(o), D / 2 + .05)
       i ? pen.lineTo(p[0], p[1]) : pen.moveTo(p[0], p[1])
     }
-    pen.lineWidth = 3
-    pen.strokeStyle = '#fff'
+    pen.lineWidth = 2.5
+    pen.strokeStyle = '#d8a79f'
     pen.lineJoin = 'round'
     pen.stroke()
     const x = (clamp(edge / OCT, 0, 1) - .5) * W, top = stage.project(x, y(clamp(edge, 0, OCT)), D / 2 + .05)
@@ -385,22 +400,11 @@ const curve = k => {
     pen.fill()
     pen.lineWidth = 2
     pen.stroke()
-    mark(0, 'low tones', -W / 2, -.18, D / 2 + .3)
-    mark(1, 'high tones', W / 2, -.18, D / 2 + .3, false, .8)
+    mark(0, 'low tones', -W / 2, -.2, f)
+    mark(1, 'high tones', W / 2, -.2, f, false, .8)
     mark(2, 'filter', x, y(clamp(edge, 0, OCT)), D / 2 + .05, true, .5, 30)
-    mark(3, 'a moment ago', W / 2 + 1.1, .7, D / 4)
-    // The height is how loud a tone is
-    const foot = stage.project(-W / 2 - .2, 0, D / 2 + .05), tip = stage.project(-W / 2 - .2, 2.7, D / 2 + .05)
-    pen.lineWidth = 2
-    pen.strokeStyle = '#b5a9a6'
-    pen.beginPath()
-    pen.moveTo(foot[0], foot[1])
-    pen.lineTo(tip[0], tip[1])
-    pen.moveTo(tip[0] - 5, tip[1] + 8)
-    pen.lineTo(tip[0], tip[1])
-    pen.lineTo(tip[0] + 5, tip[1] + 8)
-    pen.stroke()
-    mark(4, 'louder', -W / 2 - .2, 2.7, D / 2 + .05, false, .5, 20)
+    mark(3, 'a moment ago', r + .5, .35, D / 5)
+    mark(4, 'louder', l, 2.7, f, false, .5, 20)
   } else if (view == 'wave') {
     mark(0, 'now', -W / 2, -1.4, D / 2, true)
     mark(3, 'a moment ago', -W / 2 - .15, .2, -D / 2, false, 1)
