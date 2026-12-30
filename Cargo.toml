@@ -21,6 +21,8 @@ panelkit = { path = "crates/panelkit" }
 rack = { path = "crates/rack" }
 ratatui = "0.30"
 rtrb = "0.4"
+# The version that crossterm uses
+signal-hook = "0.3"
 
 [profile.dev]
 opt-level = 2

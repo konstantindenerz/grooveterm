@@ -1,17 +1,24 @@
 mod audio;
 mod files;
 mod input;
+mod keeper;
 mod midi;
 mod td3;
 
 use audio::Audio;
+use keeper::Keeper;
 use rack::{App, Song};
 use ratatui::DefaultTerminal;
-use ratatui::crossterm::event::{self, DisableMouseCapture, EnableMouseCapture};
+use ratatui::crossterm::event::{DisableMouseCapture, EnableMouseCapture, Event};
 use ratatui::crossterm::execute;
+use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+use std::collections::VecDeque;
 use std::error::Error;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use std::{fs, io};
 use td3::{Device, Memory, Slot};
@@ -21,7 +28,7 @@ Acid bassline and drum machine for the terminal
 
 usage: grooveterm [options]
 
-  --session FILE    session to open and to save on quit,
+  --session FILE    session to open and to keep saved,
                     ~/.config/grooveterm/session.toml if not given
   --half-blocks     for terminals without the Unicode 13 block glyphs
   --render FILE     write the session to a WAV file instead of playing
@@ -186,14 +193,13 @@ fn start() -> io::Result<()> {
     let mut app = App::new(Song::default(), seed);
     let fail = |e: Box<dyn Error>| io::Error::other(e.to_string());
     let config = files::config_dir();
+    let mut notices = VecDeque::new();
     if let Some(dir) = &config {
         files::load_themes(&mut app, &dir.join("themes"))?;
     }
     let session = args.session.or_else(|| Some(config?.join("session.toml")));
-    if let Some(path) = &session {
-        // Starting over would replace the file on quit, so better stop here
-        files::load_session(&mut app, path)?;
-    }
+    // Starting over would replace a broken file with the first change, so better stop here
+    let known = session.as_deref().map(|path| files::load_session(&mut app, path)).transpose()?.flatten();
     if let Some(path) = args.render {
         let samples = app.render(RENDER_RATE, args.bars.unwrap_or(4));
         return rack::write_wav(&path, RENDER_RATE, &samples).map_err(|e| files::at(&path, e));
@@ -206,7 +212,7 @@ fn start() -> io::Result<()> {
             if let Some(copy) = files::back_up(path)? {
                 println!("The session as it was before is in {}.", copy.display());
             }
-            files::save_session(&app, path)?;
+            files::save_session(path, &app.session(), known.as_deref()).map_err(|e| files::at(path, e))?;
         }
         return Ok(());
     }
@@ -214,28 +220,58 @@ fn start() -> io::Result<()> {
     let (_midi, links) = midi::open(&args.midi).map_err(fail)?;
     match Audio::start(app.song, links) {
         Ok(audio) => app.connect(Box::new(audio)),
-        Err(e) => app.message = format!("No sound: {e}"),
+        Err(e) => notices.push_front(format!("No sound: {e}")),
+    }
+
+    let mut keeper = Keeper::new(&app, session, known);
+    if keeper.warning().is_some() || !notices.is_empty() {
+        app.message.clear();
+    }
+    let stop = Arc::new(AtomicBool::new(false));
+    for signal in [SIGTERM, SIGINT, SIGHUP] {
+        signal_hook::flag::register(signal, stop.clone())?;
     }
 
     let mut terminal = ratatui::init();
     execute!(io::stdout(), EnableMouseCapture)?;
-    let result = run(&mut terminal, &mut app, args.half_blocks);
+    let result = run(&mut terminal, &mut app, &mut keeper, notices, &stop, args.half_blocks);
+    // First, because the terminal may be gone
+    let rescued = keeper.leave(&app);
     let _ = execute!(io::stdout(), DisableMouseCapture);
-    ratatui::restore();
-    if let Some(path) = &session {
-        files::save_session(&app, path)?;
-    }
+    let _ = ratatui::try_restore();
     // The sound has to end before MIDI does, or the last notes would hang
     drop(app);
-    result
+    if let Some(text) = rescued {
+        let _ = writeln!(io::stderr(), "{text}");
+    }
+    // Without a terminal nothing can be drawn, that is no mistake after a signal
+    if stop.load(Relaxed) { Ok(()) } else { result }
 }
 
 const RENDER_RATE: u32 = 48000;
 
-fn run(terminal: &mut DefaultTerminal, app: &mut App, half_blocks: bool) -> io::Result<()> {
+fn run(
+    terminal: &mut DefaultTerminal,
+    app: &mut App,
+    keeper: &mut Keeper,
+    mut notices: VecDeque<String>,
+    stop: &AtomicBool,
+    half_blocks: bool,
+) -> io::Result<()> {
     let start = Instant::now();
-    while !app.quit {
+    let mut listener = input::Listener::start();
+    // The last key was a q that could not save
+    let mut refused = false;
+    let mut warning = String::new();
+    while !stop.load(Relaxed) {
         app.sync(start.elapsed());
+        keeper.tick(app, start.elapsed());
+        if app.message.is_empty() || app.message == warning {
+            app.message = notices.pop_front().unwrap_or_else(|| {
+                warning = keeper.warning().unwrap_or_default();
+                warning.clone()
+            });
+        }
         terminal.draw(|frame| {
             rack::draw(app, frame.buffer_mut());
             if half_blocks {
@@ -243,11 +279,24 @@ fn run(terminal: &mut DefaultTerminal, app: &mut App, half_blocks: bool) -> io::
             }
         })?;
 
-        let mut wait = Duration::from_millis(if app.playback.running { 25 } else { 100 });
-        while event::poll(wait)? {
+        let wait = Duration::from_millis(if app.playback.running { 25 } else { 100 });
+        for event in listener.events(wait)? {
             app.sync(start.elapsed());
-            input::handle(app, event::read()?);
-            wait = Duration::ZERO;
+            let is_key = matches!(event, Event::Key(_));
+            if input::handle(app, event) {
+                app.message = keeper.save(app);
+            }
+            refused &= app.quit || !is_key;
+        }
+        if app.quit {
+            match keeper.close(app) {
+                Err(why) if !refused => {
+                    app.message = why;
+                    app.quit = false;
+                    refused = true;
+                }
+                _ => break,
+            }
         }
     }
     Ok(())

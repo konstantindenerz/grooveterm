@@ -615,6 +615,7 @@ dependencies = [
  "rack",
  "ratatui",
  "rtrb",
+ "signal-hook",
 ]
 
 [[package]]

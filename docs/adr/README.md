@@ -2,7 +2,7 @@
 
 Requirements are listed in [requirements.md](../requirements.md).
 
-The records were written on 2026-12-29, after the first version ran, and cover the decisions of
+Records 1 to 24 were written on 2026-12-29, after the first version ran, and cover the decisions of
 that day. Alternatives without a result were weighed on paper or added while writing, not tried.
 
 1. [Rust with ratatui and cpal](0001-rust-ratatui-cpal.md)
@@ -32,4 +32,5 @@ that day. Alternatives without a result were weighed on paper or added while wri
 25. [Fit the drums to recordings of a 606 and an RD-6](0025-drums-fitted-to-recordings.md)
 27. [A step looks at what really follows it](0027-what-follows-a-step.md)
 28. [The pattern in view can differ from the one that plays](0028-view-apart-from-playback.md)
+29. [Save while it runs, never replace what others wrote](0029-saving-while-it-runs.md)
 30. [The browser version is on GitHub Pages](0030-page-on-github-pages.md)
