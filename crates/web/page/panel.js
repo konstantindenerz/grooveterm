@@ -7,6 +7,8 @@ const BRAILLE = [[1, 8], [2, 16], [4, 32], [64, 128]]
 let wasm, cols = 80, rows = 24, cw = 9, ch = 18, font = 15, shown = []
 
 const code = e => {
+  // Undo and redo, the only keys with Ctrl or Cmd
+  if (e.ctrlKey || e.metaKey) return e.altKey ? 0 : { z: e.shiftKey ? 23 : 22, Z: 23, y: e.ctrlKey ? 23 : 0 }[e.key] ?? 0
   if (/^F[1-8]$/.test(e.key)) return 13 + +e.key[1]
   const c = NAMED[e.key] ?? (e.key.length == 1 ? e.key.codePointAt(0) : 0)
   return e.shiftKey && c >= 1 && c <= 4 ? c + 4 : e.shiftKey && c == 11 ? 12 : c
@@ -53,6 +55,12 @@ const paint = (x, y, c, fg, bg) => {
     g.beginPath()
     g.arc(a + w / 2, b + h / 2, w * .44, 0, 7)
     g.fill()
+  } else if (c == 0x25cb) {
+    g.beginPath()
+    g.arc(a + w / 2, b + h / 2, w * .36, 0, 7)
+    g.lineWidth = Math.max(1, w * .13)
+    g.strokeStyle = css(fg)
+    g.stroke()
   } else {
     g.font = (fg >> 24 ? '700 ' : '400 ') + font * d + 'px "JetBrains Mono",Menlo,monospace'
     g.fillText(String.fromCodePoint(c), a + w / 2, b + h / 2 + d * .5)
@@ -117,7 +125,7 @@ const bind = () => {
     if (!listens()) return
     if (e.target.closest('input') || e.target.closest('a,button') && ['Enter', ' ', 'Tab'].includes(e.key)) return
     const c = code(e)
-    if (!c || e.metaKey || e.ctrlKey || e.altKey && e.key.length > 1) return
+    if (!c || e.altKey && e.key.length > 1) return
     e.preventDefault()
     press(c)
   })

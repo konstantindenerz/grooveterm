@@ -177,4 +177,37 @@ mod tests {
         assert!(Emblem::find("number") == Some(Emblem::Name));
         assert!(Emblem::find("909").is_none());
     }
+
+    /// Contrast as defined by the WCAG, from 1 to 21.
+    fn contrast(a: panelkit::Rgb, b: panelkit::Rgb) -> f32 {
+        let light = |c: panelkit::Rgb| {
+            let [r, g, b] = c.0.map(|v| {
+                let v = v / 255.0;
+                if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+            });
+            0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
+        };
+        let (a, b) = (light(a), light(b));
+        a.max(b) / a.min(b)
+    }
+
+    #[test]
+    fn every_case_can_be_read() {
+        let mut skin = Skin::default();
+        for case in 0..skin.cases().len() {
+            skin.pick_case(case);
+            for look in Look::ALL {
+                skin.choice.look = look;
+                let (t, name) = (skin.theme(), format!("{} {}", skin.case_name(), look.name()));
+                for paper in [t.hi, t.lo] {
+                    let lamp = if t.dark { t.led } else { t.accent };
+                    for (what, ink, least) in [("ink", t.ink, 4.5), ("dim", t.dim, 4.5), ("lamp", lamp, 3.0)]
+                    {
+                        let c = contrast(ink, paper);
+                        assert!(c >= least, "{what} of {name}: {c}");
+                    }
+                }
+            }
+        }
+    }
 }
