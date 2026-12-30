@@ -172,6 +172,19 @@ impl App {
         }
     }
 
+    /// Takes the notes and the locks. Length and scale stay.
+    pub(super) fn clear(&mut self, slot: usize) {
+        self.save();
+        match self.machine {
+            Machine::Bass => {
+                self.song.bass[slot] = [Step::REST; STEPS];
+                self.song.locks[slot] = Default::default();
+            }
+            Machine::Drums => self.song.drums[slot] = Default::default(),
+        }
+        self.message = format!("Pattern {} cleared. z undoes it.", slot + 1);
+    }
+
     pub(super) fn copy(&mut self) {
         let slot = self.deck().slot;
         self.clip = Some(match self.machine {

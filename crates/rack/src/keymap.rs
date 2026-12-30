@@ -193,6 +193,7 @@ static BASS_STEPS: &[Binding] = &[
     bind("r", "random", &[(Char('r'), Randomise)]),
     bind("( )", "last step", &[(Char('('), ChangeLength(-1)), (Char(')'), ChangeLength(1))]),
     bind("%", "triplets", &[(Char('%'), ToggleTriplets)]),
+    bind("C", "clear pattern", &[(Char('C'), ClearPattern)]),
     bind("* &", "clear locks, all locks", &[(Char('*'), ClearLocks), (Char('&'), ClearAllLocks)]),
 ];
 
@@ -215,6 +216,7 @@ static DRUM_STEPS: &[Binding] = &[
     bind("r", "random", &[(Char('r'), Randomise)]),
     bind("( )", "last step", &[(Char('('), ChangeLength(-1)), (Char(')'), ChangeLength(1))]),
     bind("%", "triplets", &[(Char('%'), ToggleTriplets)]),
+    bind("C", "clear pattern", &[(Char('C'), ClearPattern)]),
 ];
 
 static PATTERNS: &[Binding] = &[
@@ -227,6 +229,7 @@ static PATTERNS: &[Binding] = &[
     bind("y", "copy", &[(Char('y'), Copy)]),
     bind("p", "paste", &[(Char('p'), Paste)]),
     bind("r", "random", &[(Char('r'), RandomiseSlot)]),
+    bind("C", "clear", &[(Char('C'), ClearSlot)]),
 ];
 
 static TRACK: &[Binding] = &[

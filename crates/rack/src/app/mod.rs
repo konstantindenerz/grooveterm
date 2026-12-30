@@ -75,6 +75,7 @@ pub enum Command {
     Randomise,
     ChangeLength(i32),
     ToggleTriplets,
+    ClearPattern,
     // Bassline steps
     TurnLock(i32),
     NextLock(i32),
@@ -106,6 +107,7 @@ pub enum Command {
     Copy,
     Paste,
     RandomiseSlot,
+    ClearSlot,
     MoveLink(i32),
     PickLink(usize),
     ChangeLink(i32),
@@ -352,6 +354,7 @@ impl App {
 
             ChangeLength(by) => self.change_length(by),
             ToggleTriplets => self.toggle_triplets(),
+            ClearPattern => self.clear(self.deck().pattern),
 
             TurnLock(by) => self.turn(self.lock_knob, by),
             NextLock(by) => self.next_lock(by),
@@ -419,6 +422,7 @@ impl App {
             Copy => self.copy(),
             Paste => self.paste(),
             RandomiseSlot => self.randomise(self.deck().slot),
+            ClearSlot => self.clear(self.deck().slot),
             MoveLink(by) => {
                 let last = self.song.chains[self.machine as usize].len as i32 - 1;
                 self.deck_mut().link = (self.deck().link as i32 + by).clamp(0, last) as usize;

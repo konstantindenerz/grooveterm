@@ -559,3 +559,23 @@ fn random_rests_hide_nothing() {
         }
     }
 }
+
+#[test]
+fn a_pattern_can_be_cleared_and_brought_back() {
+    for keys in ["7", "8", "07", "08"] {
+        let mut app = app();
+        app.song.locks[0][3].set(CUTOFF, 3);
+        app.song.timing = [[Timing { steps: 12, triplets: true }; PATTERNS]; 2];
+        let before = app.song;
+        press(&mut app, &format!("{keys}C"));
+        if app.machine == Machine::Bass {
+            assert_eq!(app.song.bass[0], [Step::REST; STEPS]);
+            assert!(app.locks(3).is_empty());
+        } else {
+            assert_eq!(app.song.drums[0], DrumPattern::default());
+        }
+        assert_eq!(app.song.timing, before.timing);
+        press(&mut app, "z");
+        assert_eq!(app.song, before, "after {keys}");
+    }
+}
