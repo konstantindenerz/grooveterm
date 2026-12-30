@@ -204,7 +204,7 @@ def build(font_dir=WEB+'/fonts'):
         q=obj('slot',bm,[M_hole],root,False); q.location=(cx,cy,.0085); R['decks'][deck]+=[o,q]
 
     # ---- LED domes, all of them look at the picture below
-    sites=[(107,11),(12,17)]+[(x,17) for x in(24,31,45,52,59,76,84,91)]+[(x,19) for x in(78,83,89,94)]+[(20+7*i,20) for i in range(8)]+[(x,26) for x in(12,17,23,29,36,42,48,54,61,67,73,79,86,92,98,104)]
+    sites=[(109,11),(12,17)]+[(x,17) for x in(24,31,45,52,59,76,84,91)]+[(x,19) for x in(78,83,89,94)]+[(20+7*i,20) for i in range(8)]+[(x,26) for x in(12,17,23,29,36,42,48,54,61,67,73,79,86,92,98,104)]
     grid=[(118+i,r) for i in range(16) for r in range(11,20)]
     dsites=[(35,17)]+[(40+6*i,16) for i in range(16)]+[(37,r) for r in range(22,31)]
     R['sites']={'b':sites,'d':dsites}
