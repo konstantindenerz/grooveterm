@@ -42,7 +42,7 @@ jobs:
       - run: rustup update stable && rustup default stable && rustup target add ${{ matrix.target }}
       - run: cargo build --release --locked --target ${{ matrix.target }}
       - name: Render a bar
-        run: target/${{ matrix.target }}/release/grooveterm --session none.toml --render bar.wav --bars 1 && test -s bar.wav
+        run: target/${{ matrix.target }}/release/grooveterm --render bar.wav --bars 1 && test -s bar.wav
       - name: Pack
         run: |
           name=grooveterm-${{ matrix.target }}

@@ -11,7 +11,9 @@ https://github.com/user-attachments/assets/6b973733-8f20-4cab-afa8-0b7e48ad28bf
   mods such as filter drive, separate accent decay and a sub oscillator
 - **Drums**: the seven voices of a 606, plus a clap and distortion
 - **Sequencer**: 16 steps, 8 patterns per machine, pattern chains, triplets and odd pattern lengths
-- **Parameter locks**: turn a knob while the pattern runs and every step remembers it
+- **Parameter locks**: in write mode, turn a knob while the pattern runs and every step it passes
+  remembers it
+- **Prepare the next pattern**: edit one while another plays
 - **MIDI**: clock and notes in and out, and pattern transfer to and from a Behringer TD-3
 - **Made for the keyboard**: every section and every knob is a key or two away. The mouse works too
 
@@ -41,8 +43,8 @@ machines at once. If the knobs show up as empty boxes, start it with `--half-blo
 2. Turn CUTOFF with `↑` and `↓`, and RESO with `[` and `]`.
 3. For the chirp, keep RESO above 85 and ENVELOPE high, then sweep CUTOFF slowly.
 4. Press `0` to bring the drums to the front, and `F1` to `F8` to mute single voices.
-5. Press `0` again to go back to the bassline, then `i`, and play notes on the letter keys. `Esc` gets
-   you out.
+5. Press `0` again to go back to the bassline, then `i`. While the pattern runs, the letter keys record
+   notes in time. `v` accents the last note, `b` slides it. `Esc` gets you out.
 
 ## Keys
 
@@ -54,13 +56,18 @@ machines at once. If the knobs show up as empty boxes, start it with `--half-blo
 | `f` | jump to any knob |
 | arrows or `hjkl` | select and turn, hold Shift for steps of 10 |
 | `[` `]` | turn the pinned knob, `P` pins the selected one |
-| `i` | write mode: play notes or drums, `↑` `↓` lock a knob to a step |
+| `i` | write mode: play notes or drums, `v` `b` `o` for accent, slide and octave, `↑` `↓` lock a knob to a step |
+| `F` | hold the pattern in view, or follow what plays |
+| `e` | edit a pattern without playing it, in the pattern section |
+| `C` | clear the pattern, in the steps and pattern sections |
+| `R` | start both machines over at the next bar |
 | `(` `)` `%` | pattern length and triplets, in the steps section |
 | `<` `>` | previous or next pattern on the other machine |
 | `F1`–`F8`, `M` | mute a drum, mute the other machine |
 | `z` `Z` | undo, redo |
 | `T` | themes |
 | `?` | all keys |
+| `Ctrl+S` | save now |
 | `q` | save and quit, press it twice while running |
 
 ## MIDI
@@ -78,8 +85,11 @@ See `--help` for channels and clock settings.
 
 ## Sessions and themes
 
-Your session is saved on quit to `~/.config/grooveterm/session.toml`. It's plain text, and so are the
-patterns: `0^as` is a C, one octave up, with accent and slide. `-` is a rest, `~` a tie.
+Your session is saved while you play, to `~/.config/grooveterm/session.toml`. `Ctrl+S` saves right away,
+and closing the window is fine too. If the file can't be written or something else changed it,
+grooveterm tells you and keeps your version.
+
+The file is plain text, and so are the patterns: `0^as` is a C, one octave up, with accent and slide. `-` is a rest, `~` a tie.
 
 To export audio, run `grooveterm --render out.wav --bars 8`.
 
@@ -89,9 +99,9 @@ For a theme of your own, copy one from [`crates/rack/themes`](crates/rack/themes
 ## How close is it to the real thing?
 
 The filter, accents and slides were measured against
-[Open303](https://github.com/RobinSchmidt/Open303), the drums against published values of the TR-606.
-They haven't been compared with real machines yet.
-[This record](docs/adr/0022-sound-checked-against-references.md) has the numbers and what's still open.
+[Open303](https://github.com/RobinSchmidt/Open303), the drums against recordings of two TR-606 and two
+RD-6. The records on the [bassline](docs/adr/0022-sound-checked-against-references.md) and the
+[drums](docs/adr/0025-drums-fitted-to-recordings.md) have the numbers and what's still open.
 
 ## For developers
 

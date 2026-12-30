@@ -12,7 +12,7 @@ specifically.
 
 | Project | Close because | Different |
 |---|---|---|
-| [acidflow](https://github.com/1ay1/acidflow) | 303 and synthesised drums in one terminal window, MIT | bars instead of knobs in the screenshot, no Devil Fish mods documented |
+| [acidflow](https://github.com/1ay1/acidflow) | 303 and synthesised drums in one terminal window, MIT. By December 2026 also effects, ratchets, a CLAP plugin and Windows | no Devil Fish mods, no 606 kit, no triplets, no exchange with a TD-3 |
 | [kazoo](https://github.com/tomWhiting/kazoo) | 303 and 808 in Rust | separate commands, AGPL |
 | [ion](https://github.com/Arithrix/ion) | Open303 with drum kits | tracker, Linux only, GPL |
 | [terminal-techno](https://github.com/matuskalis/terminal-techno) | drums, bass and an acid lead | plain grid, few sound controls |
