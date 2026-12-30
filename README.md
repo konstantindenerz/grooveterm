@@ -4,6 +4,12 @@
 
 Acid bassline and drum machine for your terminal.
 
+![The grooveterm panel as a silver machine with red light under it](docs/demo/grooveterm-poster.jpg)
+
+### A track in 51 seconds
+
+One bassline, then drums, then the filter opens. The case is a 3D model, the panel on it is the real program.
+
 https://github.com/user-attachments/assets/bdebdffe-6a5e-421f-aef1-0e82cdc3d400
 
 **[Play it in your browser](https://konstantin-denerz.com/grooveterm/)**
