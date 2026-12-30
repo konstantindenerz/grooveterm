@@ -1,0 +1,60 @@
+/* The acid tutorial: a dark stage with the picture of the sound, and one card with one thing to do */
+body{--red:#d2203a;--ink:#f1e9e4;--dim:#b3a6a4;--edge:#4a2a30;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 410px;grid-template-areas:"bar bar" "view card";height:100dvh;overflow:hidden;background:#090507;color:var(--ink)}
+.bar{grid-area:bar;background:#090507}
+.view{grid-area:view;position:relative;overflow:hidden}
+.view canvas{position:absolute;inset:0;width:100%;height:100%}
+#stage{touch-action:none;cursor:grab}#stage:active{cursor:grabbing}#lines{pointer-events:none}
+.marks span{position:absolute;left:0;top:0;font:400 13px/1 "JetBrains Mono",Menlo,monospace;color:var(--dim);white-space:nowrap;pointer-events:none}
+.marks .hot{color:#fff;font-weight:700}
+#look{position:absolute;left:24px;right:24px;top:18px;margin:0;color:var(--dim);max-width:62ch;pointer-events:none;text-wrap:balance}
+.card{grid-area:card;overflow-y:auto;overflow-x:hidden;padding:28px 30px max(24px,env(safe-area-inset-bottom)) 10px;display:flex;flex-direction:column}
+[hidden]{display:none!important}
+.card>*{flex-shrink:0}
+.card h2:focus{outline:0}
+.card h2,.card h1{font-size:34px;line-height:1.06;letter-spacing:-.02em;font-weight:700;margin:0 0 12px;text-wrap:balance}
+.card p{margin:0 0 14px}.dim{color:var(--dim)}
+.task{font-weight:650;color:#fff}
+#chapters{flex:none;display:flex;list-style:none;margin:0;padding:0}
+#chapters button{padding:0 7px;color:#8d7f7e}#chapters button.been{color:var(--ink)}
+#chapters [aria-current]{background:var(--red);color:#fff}
+.knobs{display:flex;gap:22px;margin:4px 0 14px}
+.knob{width:138px;text-align:center;touch-action:none;cursor:ns-resize;user-select:none;-webkit-user-select:none;border-radius:8px;padding-bottom:4px}
+.knob svg{display:block;width:100%}
+.knob .name{font:700 14px/1.3 "JetBrains Mono",Menlo,monospace}.knob .value{font:400 14px/1.3 "JetBrains Mono",Menlo,monospace;color:var(--dim)}
+.track{fill:none;stroke:#38252a;stroke-width:5;stroke-linecap:round}.arc{fill:none;stroke:#6e4b51;stroke-width:5;stroke-linecap:round}
+.active .arc{stroke:var(--red)}.cap{fill:#1b1215;stroke:#5a3a40;stroke-width:1.5}.active .cap{stroke:#a8626d}.hand{stroke:#fff;stroke-width:4;stroke-linecap:round}
+.card button{font:inherit;min-height:44px;border:0;border-radius:4px;cursor:pointer;color:var(--ink);background:#2a1a1e;padding:0 16px}
+.card button:hover{background:#3d252b}
+.card .go,.card .go:hover{background:var(--red);color:#fff;font-weight:650}
+.card [aria-pressed=true]{background:#efe6df;color:#170d10}
+.pair{display:flex;gap:2px;margin:0 0 14px}.pair button{flex:1}
+.pair button:first-child{border-radius:4px 0 0 4px}.pair button:last-child{border-radius:0 4px 4px 0}.pair:has(:nth-child(4)) button:not(:first-child,:last-child){border-radius:0}
+.steps{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px;margin:0 0 14px}
+.steps p{grid-column:1/-1;margin:4px 0 0;font:700 13px/1.4 "JetBrains Mono",Menlo,monospace}
+.steps button{min-height:40px;padding:0;border-radius:3px}
+.steps button:nth-of-type(4n+1){background:#3b2429}
+.steps button:disabled{opacity:.35;cursor:default}
+.steps .now{box-shadow:0 0 0 2px var(--red)}
+.steps [aria-pressed=true]{background:var(--red)}
+.bars{display:flex;gap:4px;margin:0 0 14px}.bars i{flex:1;height:8px;border-radius:2px;background:#2a1a1e}.bars .on{background:var(--red)}
+.done{color:#ffb3a4;font-weight:650;min-height:1.5em}
+.nav{display:flex;gap:8px;margin:0 0 20px}
+details{border-top:1px solid var(--edge)}
+summary{min-height:46px;display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;font-weight:650}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";font:700 20px/1 "JetBrains Mono",Menlo,monospace;color:#ff6a7c;width:14px}
+[open]>summary::before{content:"–"}
+details h3{font-size:16px;margin:4px 0 4px;font-weight:650}details p{color:#d5c9c5}
+dl{margin:0 0 10px}dt{font-weight:650}dd{margin:0 0 10px;color:#d5c9c5}
+.intro .card{justify-content:center}.intro .card h1{font-size:46px}.intro .go{padding:0 34px;min-height:54px;font-size:18px}
+#problem{color:#ffb3a4}
+@media (max-width:900px) and (min-height:521px),(max-aspect-ratio:1/1){
+body{grid-template:auto minmax(0,42fr) minmax(0,58fr)/minmax(0,1fr);grid-template-areas:"bar" "view" "card"}
+.card{padding:16px max(18px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.card>*{width:100%;max-width:620px;margin-inline:auto}
+.card h2{font-size:26px;margin-bottom:8px}.intro .card h1{font-size:36px}.intro .card{justify-content:start}.intro .go{width:auto;margin-inline:0}
+#look{font-size:14px;line-height:1.35;left:18px;right:18px;top:6px}.knob{width:116px}}
+@media (max-width:860px){#l-panel,#version{display:none}}
+@media (max-width:620px){.bar>a{display:none!important}.bar h1{margin-right:4px}#version{display:none}#play b{display:none}#chapters{flex:1;justify-content:space-between}}
+@media (max-height:520px) and (min-aspect-ratio:1/1){
+body{grid-template-columns:minmax(0,1fr) minmax(300px,44%)}.card{padding:10px 14px 14px 4px}.card h2,.intro .card h1{font-size:24px;margin-bottom:6px}.intro .card{justify-content:start}.knob{width:92px}#look{display:none}}

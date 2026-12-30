@@ -110,8 +110,8 @@ const showPoint = (kind, n) => {
 }
 const lookup = e => {
   if (tab != 'point') return
-  const r = canvas.getBoundingClientRect(), { width, height } = panel.cell()
-  const x = (e.clientX - r.left) / width, y = (e.clientY - r.top) / height
+  const r = canvas.getBoundingClientRect(), { cols, rows } = panel.cell()
+  const x = (e.clientX - r.left) / r.width * cols, y = (e.clientY - r.top) / r.height * rows
   const hit = spots().findLast(s => x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h)
   if (!hit || !explain(hit.kind, hit.n)) return
   const id = hit.kind + hit.n
@@ -155,7 +155,10 @@ const state = () => Object.fromEntries(panel.tell(2))
 const spots = () => panel.tell(1).map(([kind, n, x, y, w, h]) => ({ kind, n: +n, x: +x, y: +y, w: +w, h: +h }))
 const place = () => {
   const all = target ? spots().filter(s => s.kind == target[0] && (target[1] == null || s.n == target[1])) : []
+  const spot = tab == 'tour' && !finished && all.length > 0
   mark.hidden = !all.length
+  mark.classList.toggle('spot', spot)
+  if (!spot) $('zoom').style.transform = 'none'
   if (!all.length) return
   const { width, height } = panel.cell(), pad = 3
   const x = Math.min(...all.map(s => s.x)), y = Math.min(...all.map(s => s.y))
@@ -164,6 +167,12 @@ const place = () => {
   mark.style.top = canvas.offsetTop + y * height - pad + 'px'
   mark.style.width = (right - x) * width + pad * 2 + 'px'
   mark.style.height = (bottom - y) * height + pad * 2 + 'px'
+  if (!spot) return
+  // The camera goes closer to what the step is about, never past the edge of the panel
+  const W = $('zoom').clientWidth, H = $('zoom').clientHeight, w = (right - x) * width, h = (bottom - y) * height
+  const scale = Math.max(1, Math.min(W < 700 ? 2.2 : 1.6, W * .8 / w, H * .7 / h))
+  const to = (from, size, room) => Math.min(0, Math.max(room - room * scale, room / 2 - (from + size / 2) * scale))
+  $('zoom').style.transform = `translate(${to(canvas.offsetLeft + x * width, w, W)}px,${to(canvas.offsetTop + y * height, h, H)}px) scale(${scale})`
 }
 const open = name => {
   tab = name
@@ -179,6 +188,7 @@ const open = name => {
 for (const t of ['tour', 'point', 'keys']) $('t-' + t).onclick = () => open(t)
 canvas.addEventListener('pointermove', lookup)
 canvas.addEventListener('pointerdown', lookup)
+$('version').textContent = VERSION
 $('play').onclick = () => panel.press(' ')
 
 const panel = Panel({ canvas, onframe: () => {

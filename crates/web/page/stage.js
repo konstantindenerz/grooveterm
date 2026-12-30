@@ -86,7 +86,7 @@ const look = () => {
   const a = eye.turn + hand.turn, b = Math.max(.05, Math.min(1.5, eye.tilt + hand.tilt))
   const [sa, ca, sb, cb] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b)]
   // A narrow window needs more distance for the same width
-  const f = 1.9, aspect = width / height, far = eye.far * Math.max(1, 1.25 / aspect)
+  const f = 1.9, aspect = width / height, far = eye.far * Math.max(1, 1.12 / aspect)
   const n = .1, z = 60, A = (z + n) / (n - z), B = 2 * z * n / (n - z), y = -eye.y
   const X = [ca, 0, -sa], Y = [-sa * sb, cb, -ca * sb], Z = [sa * cb, sb, ca * cb]
   const m = [0, 1, 2].map(i => [X[i], Y[i], Z[i]]), t = [y * X[1], y * Y[1], y * Z[1] - far]

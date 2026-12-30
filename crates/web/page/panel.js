@@ -122,7 +122,7 @@ const bind = () => {
   })
   const point = (kind, e) => {
     const r = canvas.getBoundingClientRect(), at = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v)))
-    wasm.pointer(kind, at((e.clientX - r.left) / cw, cols), at((e.clientY - r.top) / ch, rows))
+    wasm.pointer(kind, at((e.clientX - r.left) / r.width * cols, cols), at((e.clientY - r.top) / r.height * rows, rows))
   }
   canvas.oncontextmenu = e => { e.preventDefault(); point(5, e) }
   canvas.onpointerdown = e => { if (e.button) return; wake(); canvas.setPointerCapture(e.pointerId); point(0, e) }
@@ -157,6 +157,6 @@ return {
   press: key => { press(typeof key == 'string' ? key.codePointAt(0) : key); canvas.focus({ preventScroll: true }) },
   running: () => wasm.is_running(),
   tell: sound.tell,
-  cell: () => ({ width: cw, height: ch }),
+  cell: () => ({ width: cw, height: ch, cols, rows }),
 }
 }

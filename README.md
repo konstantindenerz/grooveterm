@@ -98,8 +98,9 @@ For a theme of your own, copy one from [`crates/rack/themes`](crates/rack/themes
 
 ## How close is it to the real thing?
 
-The bassline was measured against [Open303](https://github.com/RobinSchmidt/Open303) and an x0xb0x, the drums against recordings of two TR-606 and two
-RD-6. The records on the [bassline](docs/adr/0026-bassline-fitted-to-an-x0xb0x.md) and the
+The bassline was measured against [Open303](https://github.com/RobinSchmidt/Open303) and an x0xb0x,
+the drums against recordings of two TR-606 and two RD-6. The records on the
+[bassline](docs/adr/0026-bassline-fitted-to-an-x0xb0x.md) and the
 [drums](docs/adr/0025-drums-fitted-to-recordings.md) have the numbers and what's still open.
 
 ## For developers
