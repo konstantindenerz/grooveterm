@@ -579,3 +579,43 @@ fn a_pattern_can_be_cleared_and_brought_back() {
         assert_eq!(app.song, before, "after {keys}");
     }
 }
+
+#[test]
+fn write_mode_shows_the_way_out_and_the_help() {
+    for keys in ["i", "0i"] {
+        let mut app = app();
+        press(&mut app, keys);
+        let small = text(&draw(&mut app, 80, 24));
+        assert!(small.contains("Esc done  ? help"), "{small}");
+        let before = app.song;
+        press(&mut app, "?");
+        assert!(text(&draw(&mut app, 80, 24)).contains("HELP, LETTER KEYS"));
+        press(&mut app, "a");
+        assert_eq!((app.is_writing(), app.song == before), (true, true));
+    }
+}
+
+#[test]
+fn the_help_lists_every_key_in_every_size() {
+    let mut contexts = 0;
+    for (width, height) in SIZES {
+        for keys in ["1", "3", "7", "8", "9", "07", "i", "0i"] {
+            let mut app = app();
+            press(&mut app, keys);
+            let writing = app.is_writing();
+            let here = if writing { app.context() } else { app.section_context() };
+            press(&mut app, "?");
+            let shown = text(&draw(&mut app, width, height));
+            let panel = if writing { &[][..] } else { keymap::EVERYWHERE };
+            let all = panel.iter().chain(keymap::bindings(here)).chain(keymap::LIVE);
+            for b in all.filter(|b| !b.label.is_empty()) {
+                let found = shown
+                    .match_indices(b.label)
+                    .any(|(at, _)| shown[at + b.label.len()..].trim_start().starts_with(b.does));
+                assert!(found, "{} {} at {width}x{height} after {keys}", b.label, b.does);
+            }
+            contexts += 1;
+        }
+    }
+    assert_eq!(contexts, SIZES.len() * 8);
+}

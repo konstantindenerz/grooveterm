@@ -100,11 +100,13 @@ pub static EVERYWHERE: &[Binding] = &[
     bind("z Z", "undo, redo", &[(Char('z'), Undo), (Char('Z'), Redo)]),
     bind("A", "accent all notes", &[(Char('A'), AccentAll)]),
     bind("T", "themes", &[(Char('T'), OpenThemes)]),
-    bind("v", "next look", &[(Char('v'), StepLook(1))]),
-    bind("D", "dark mode", &[(Char('D'), DarkMode)]),
-    bind("b", "303 or smiley", &[(Char('b'), ToggleEmblem)]),
+    bind(
+        "v D b",
+        "look, dark mode, emblem",
+        &[(Char('v'), StepLook(1)), (Char('D'), DarkMode), (Char('b'), ToggleEmblem)],
+    ),
     bind("?", "help", &[(Char('?'), OpenHelp)]),
-    bind("q", "quit and save, twice while running", &[(Char('q'), Quit)]),
+    bind("q", "save, quit, twice if running", &[(Char('q'), Quit)]),
 ];
 
 /// Also work while the letters play, so a hand on them never has to leave a mode first.
@@ -191,8 +193,11 @@ static BASS_STEPS: &[Binding] = &[
     bind("t", "tie", &[(Char('t'), SetGate(Gate::Tie))]),
     bind("x", "rest", &[(Char('x'), SetGate(Gate::Rest))]),
     bind("r", "random", &[(Char('r'), Randomise)]),
-    bind("( )", "last step", &[(Char('('), ChangeLength(-1)), (Char(')'), ChangeLength(1))]),
-    bind("%", "triplets", &[(Char('%'), ToggleTriplets)]),
+    bind(
+        "( ) %",
+        "last step, triplets",
+        &[(Char('('), ChangeLength(-1)), (Char(')'), ChangeLength(1)), (Char('%'), ToggleTriplets)],
+    ),
     bind("C", "clear pattern", &[(Char('C'), ClearPattern)]),
     bind("* &", "clear locks, all locks", &[(Char('*'), ClearLocks), (Char('&'), ClearAllLocks)]),
 ];
@@ -214,8 +219,11 @@ static DRUM_STEPS: &[Binding] = &[
     bind("e", "every 4/2/1", &[(Char('e'), FillVoice)]),
     bind("c", "clear", &[(Char('c'), ClearVoice), (Char('x'), ClearVoice)]),
     bind("r", "random", &[(Char('r'), Randomise)]),
-    bind("( )", "last step", &[(Char('('), ChangeLength(-1)), (Char(')'), ChangeLength(1))]),
-    bind("%", "triplets", &[(Char('%'), ToggleTriplets)]),
+    bind(
+        "( ) %",
+        "last step, triplets",
+        &[(Char('('), ChangeLength(-1)), (Char(')'), ChangeLength(1)), (Char('%'), ToggleTriplets)],
+    ),
     bind("C", "clear pattern", &[(Char('C'), ClearPattern)]),
 ];
 
@@ -253,8 +261,11 @@ static TRACK: &[Binding] = &[
     bind("Enter", "track mode on/off", &[(Enter, ToggleTrackMode)]),
 ];
 
+// The way out comes first, narrow screens cut off the end
 static PIANO_KEYS: &[Binding] = &[
-    bind("a w s e d f t g y h u j k", "play and advance", &[]),
+    bind("Esc", "done", &[(Esc, Close)]),
+    bind("?", "help", &[(Char('?'), OpenHelp)]),
+    bind("a-k", "play", &[]),
     bind(".", "rest", &[(Char('.'), WriteRest)]),
     bind(
         "↑↓",
@@ -265,16 +276,16 @@ static PIANO_KEYS: &[Binding] = &[
     bind("*", "clear locks", &[(Char('*'), ClearLocks)]),
     bind("Backspace", "back", &[(Backspace, MoveStep(-1)), (Left, MoveStep(-1)), (Right, MoveStep(1))]),
     bind("", "", &[(Char(' '), RunStop), (Char('0'), Swap), (Char('i'), Close)]),
-    bind("Esc", "done", &[(Esc, Close)]),
 ];
 
 static PAD_KEYS: &[Binding] = &[
+    bind("Esc", "done", &[(Esc, Close)]),
+    bind("?", "help", &[(Char('?'), OpenHelp)]),
     bind("a s d f", "BD SD LT HT", &[]),
     bind("g h j k", "CY CP OH CH", &[]),
     bind("Space", "run to record", &[(Char(' '), RunStop)]),
     bind("z", "undo", &[(Char('z'), Undo)]),
     bind("", "", &[(Char('0'), Swap), (Char('i'), Close)]),
-    bind("Esc", "done", &[(Esc, Close)]),
 ];
 
 static JUMP_KEYS: &[Binding] =

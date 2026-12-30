@@ -126,7 +126,10 @@ pub enum Mode {
         writing: bool,
     },
     Jump,
-    Help,
+    /// Also returns to playing with letters
+    Help {
+        writing: bool,
+    },
     /// Keeps the choice to return to
     Themes(Choice),
 }
@@ -229,7 +232,7 @@ impl App {
             (Mode::Write, Machine::Drums) => Context::Pads,
             (Mode::Mute { .. }, _) => Context::Mute,
             (Mode::Jump, _) => Context::Jump,
-            (Mode::Help, _) => Context::Help,
+            (Mode::Help { .. }, _) => Context::Help,
             (Mode::Themes(_), _) => Context::Themes,
             (Mode::Normal, _) => self.section_context(),
         }
@@ -305,7 +308,7 @@ impl App {
                     self.select(control);
                 }
             }
-            OpenHelp => self.mode = Mode::Help,
+            OpenHelp => self.mode = Mode::Help { writing: self.is_writing() },
             OpenThemes => self.mode = Mode::Themes(self.skin.choice.clone()),
             CancelThemes => {
                 if let Mode::Themes(before) = std::mem::replace(&mut self.mode, Mode::Normal) {
@@ -313,6 +316,7 @@ impl App {
                 }
             }
             Close if matches!(self.mode, Mode::Mute { .. }) => self.end_mute(),
+            Close if self.mode == Mode::Help { writing: true } => self.mode = Mode::Write,
             Close => {
                 self.mode = Mode::Normal;
                 self.recorded = None;

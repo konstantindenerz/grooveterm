@@ -75,7 +75,8 @@ impl Panel<'_> {
         }
         self.status(below(screen, panels.height));
         match self.app.mode {
-            Mode::Help => self.help(panels),
+            Mode::Help { .. } if fits(PANEL) => self.help(panels),
+            Mode::Help { .. } => self.help(screen),
             Mode::Themes(_) => self.themes(panels),
             _ => {}
         }

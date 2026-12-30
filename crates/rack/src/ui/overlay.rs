@@ -110,24 +110,46 @@ impl Panel<'_> {
         Popup::inner(area)
     }
 
+    /// Keys of the panel or of the letters on the left, keys of the section on the right. The live
+    /// keys follow where there is room.
     pub fn help(&mut self, area: Rect) {
-        let here = self.app.section_context();
-        let height = EVERYWHERE.len() as u16 + 6;
-        let inner = self.popup(center(area, 76, height), "HELP", "Any key closes this.");
-        let [left, right] = columns(inner, [(36, 1), (34, 1)]);
-        self.key_list(left, EVERYWHERE, 8);
-        let used = self.key_list(right, bindings(here), 11);
-        let rest = below(right, used + (right.height > 17) as u16);
-        let used = self.key_list(rest, LIVE, 9);
-        let right = below(rest, used);
-        let notes =
-            ["h j k l work like the arrows.", "The mouse drags knobs, the right", "button pins them."];
-        if right.height < notes.len() as u16 {
+        let writing = self.app.mode == Mode::Help { writing: true };
+        let bass = self.app.machine == Machine::Bass;
+        let (first, second) = match (writing, bass) {
+            (true, true) => (bindings(Context::Piano), &[][..]),
+            (true, false) => (bindings(Context::Pads), &[][..]),
+            (false, _) => (EVERYWHERE, bindings(self.app.section_context())),
+        };
+        let notes: &[&str] = match (writing, bass) {
+            (true, true) => &["a s d f g h j k are the white keys,", "w e t y u the black ones above them."],
+            (true, false) => &["While a pattern runs, hits land on", "the step that plays."],
+            _ => &["h j k l work like the arrows.", "The mouse drags knobs, the right", "button pins them."],
+        };
+        let lines = |list: &[Binding]| list.iter().filter(|b| !b.label.is_empty()).count() as u16;
+        let gap = |list: &[Binding]| !list.is_empty() as u16;
+        let right_side = lines(second) + gap(second) + lines(LIVE);
+        let left_side = lines(first) + if writing { notes.len() as u16 + 1 } else { 0 };
+        let height = left_side.max(right_side + if writing { 0 } else { notes.len() as u16 + 1 });
+        let title = if writing { "HELP, LETTER KEYS" } else { "HELP" };
+        let inner = self.popup(center(area, 76, height + 5), title, "Any key closes this.");
+        let [left, right] = columns(inner, [(37, 1), (34, 1)]);
+
+        let used = self.key_list(left, first, if writing { 11 } else { 8 });
+        let under_left = below(left, used);
+        let used = self.key_list(right, second, 11);
+        let spare = right_side <= right.height;
+        let rest = below(right, used + if spare { gap(second) } else { 0 });
+        let fit = LIVE.len().min(rest.height as usize);
+        let used = self.key_list(rest, &LIVE[..fit], 9);
+        self.key_list(under_left, &LIVE[fit..], 8);
+
+        let place = if writing { under_left } else { below(rest, used) };
+        if place.height <= notes.len() as u16 {
             return;
         }
-        for (i, line) in notes.into_iter().enumerate() {
-            let y = right.bottom().saturating_sub((notes.len() - i) as u16);
-            self.buf.text(right.x, y, line, Ink::new(GREY));
+        for (i, line) in notes.iter().enumerate() {
+            let y = place.bottom() - (notes.len() - i) as u16;
+            self.buf.text(place.x, y, line, Ink::new(GREY));
         }
     }
 
