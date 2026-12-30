@@ -6,20 +6,20 @@ const keys = s => html(s).replace(/`([^`]+)`/g, '<kbd>$1</kbd>')
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const page = COPY.page
 
-/* ---- The track. Notes in semitones above E flat */
-const ROOT = 3, raised = notes => notes.replace(/\d+/g, n => +n + ROOT > 12 ? +n + ROOT - 12 + '^' : +n + ROOT)
+/* ---- The track. Notes in semitones above F */
+const ROOT = 5, raised = notes => notes.replace(/\d+/g, n => +n + ROOT > 12 ? +n + ROOT - 12 + '^' : +n + ROOT)
 /* The finished track of the first page: how it builds up, bar by bar */
-const FINAL = '0as 0s 0^s 0 3s 0s 0^as 0 0s 0s 0^s 0a 1s 0s 0^as 0'
-const ENTER = { BD: 0, CH: 4, OH: 8, CP: 16, SD: 16, AC: 16 }, BARS = 40
-/* The bassline sound of the finished track, set by measuring the record: dark, and one note runs into the next */
-const SOUND = { reso: 98, envelope: 24, normal_decay: 82, accent_decay: 80, muffler: 3 }
-const HELD = '0 ~ ~ ~ ~ ~ - - 0 ~ ~ ~ ~ ~ - -', LINE = '0 0 0^ 0 3 0 0^ 0 0 0^ 0 3 0 0^ 0 0^'
+const FINAL = '0a - 0 0^ 0a - 3 0s 0^a 0 - 7 0a 10 0 -', TURN = '0a - 0 0^ 0a - 3 0s 0^a 0 - 7a 5s 3a 1 -'
+const ENTER = { BD: 4, CH: 8, OH: 8, CP: 12, SD: 16, AC: 8 }, BARS = 32
+/* The bassline sound the chapters lead to. The pedal comes after the filter, so its dirt stays */
+const SOUND = { reso: 75, envelope: 40, normal_decay: 50, accent_decay: 40, drive: 50, muffler: 3 }
+const HELD = '0 ~ ~ ~ ~ ~ - - 0 ~ ~ ~ ~ ~ - -', LINE = '0 - 0 0^ 0 - 3 0 0^ 0 - 7 0 10 0 -'
 /* The drums as they are filled in for those who ask */
-const DRUMS = { BD: 'x...x...x...x...', OH: '..x...x...x...x.', CH: 'xxxxxxxxxxxxxxxx', CP: '....x.......x...', SD: '.......x.x.....x', AC: 'x...x...x...x...' }
+const DRUMS = { BD: 'x...x...x...x...', OH: '..x...x...x...x.', CH: 'xxxxxxxxxxxxxxxx', CP: '....x.......x...', SD: '..........x....x', AC: '....x.......x...' }
 const ROWS = ['BD', 'SD', 'CP', 'OH', 'CH'], VOICES = ['AC', 'BD', 'SD', 'LT', 'HT', 'CY', 'CP', 'OH', 'CH']
-const BASE = { tempo: 136, shuffle: 0, tune: 0, waveform: 0, cutoff: 99, reso: 0, envelope: 0, decay: 90, accent: 90, soft_attack: 0,
-  normal_decay: 50, accent_decay: 42, tracking: 0, drive: 50, slide: 10, volume: 70, bass_drum: 68, bd_tune: 14, bd_decay: 70, hi_hat: 90, snare: 54, cymbal_clap: 64, hat_decay: 20, snappy: 55, drum_accent: 45,
-  drum_volume: 84, muffler: 0, distortion: 0, dist_drive: 20, dist_tone: 82, dist_level: 64 }
+const BASE = { tempo: 136, shuffle: 0, tune: 0, waveform: 1, cutoff: 99, reso: 0, envelope: 0, decay: 80, accent: 60, soft_attack: 0,
+  normal_decay: 50, accent_decay: 40, tracking: 0, drive: 50, slide: 20, volume: 88, bass_drum: 84, bd_tune: 16, bd_decay: 60, hi_hat: 56, snare: 50, cymbal_clap: 54, hat_decay: 22, snappy: 55, drum_accent: 40,
+  drum_volume: 68, muffler: 0, distortion: 0, dist_drive: 20, dist_tone: 80, dist_level: 64 }
 
 /* ---- Chapters: what each starts from, where on the panel its tasks are, and when they are done */
 const PEDAL = 3
@@ -29,23 +29,25 @@ const knob = (...names) => names.map(n => ['control', index[n]])
 const row16 = voice => [['voice', VOICES.indexOf(voice)]]
 const count = what => now.notes.filter(n => n[what]).length
 const others = () => now.notes.filter((n, i) => n.note != first.notes[i]?.note).length
-const ACID = { cutoff: 24, reso: 93, envelope: 26, normal_decay: 82 }
+const ACID = { ...SOUND, cutoff: 28, muffler: 0 }
 const CHAPTERS = {
   note: { view: 'wave', held: true, set: { decay: 99 }, tasks: [
-    { at: () => knob('WAVEFORM'), done: (s, m) => (m.square ||= s.waveform == 1) && s.waveform == 0 }] },
+    { at: () => knob('WAVEFORM'), done: (s, m) => (m.saw ||= s.waveform == 0) && s.waveform == 1 }] },
   cutoff: { view: 'tones', set: { decay: 99 }, tasks: [
     { at: () => knob('CUTOFF'), done: s => s.cutoff < 8 }, { at: () => knob('CUTOFF'), done: s => s.cutoff > 45 }] },
   reso: { view: 'tones', set: { decay: 99, cutoff: 38 }, tasks: [
     { at: () => knob('RESO'), done: s => s.reso >= 90 },
-    { at: () => knob('CUTOFF'), done: (s, m) => Math.abs(s.cutoff - (m.from ??= s.cutoff)) > 9 }] },
-  envelope: { view: 'tones', set: { cutoff: 24, reso: 92 }, tasks: [
+    { at: () => knob('CUTOFF'), done: (s, m) => Math.abs(s.cutoff - (m.from ??= s.cutoff)) > 9 },
+    { at: () => knob('RESO'), done: s => s.reso >= 70 && s.reso <= 80 }] },
+  envelope: { view: 'tones', set: { cutoff: 28, reso: 75 }, tasks: [
     { at: () => knob('ENVELOPE'), done: s => s.envelope > 60 },
-    { at: () => knob('NORM DEC'), done: (s, m) => (m.low ||= s.normal_decay < 36) & (m.high ||= s.normal_decay > 64) },
-    { at: () => knob('ENVELOPE'), done: s => s.envelope < 35 && s.normal_decay > 60 }] },
+    { at: () => knob('NORM DEC'), done: (s, m) => (m.low ||= s.normal_decay < 30) & (m.high ||= s.normal_decay > 70) },
+    { at: () => knob('NORM DEC'), done: s => s.normal_decay >= 45 && s.normal_decay <= 55 },
+    { at: () => knob('ENVELOPE'), done: s => s.envelope >= 35 && s.envelope <= 45 }] },
   pattern: { view: 'steps', set: ACID, tasks: [
-    { at: () => [['slide']], low: true, done: () => count('slide') > 3 }, { at: () => [['accent']], low: true, done: () => count('accent') > 1 }] },
-  drive: { view: 'wave', set: { ...ACID, cutoff: 30 }, tasks: [
-    { at: () => knob('DRIVE'), done: s => s.drive > 75 }, { at: () => knob('DRIVE'), done: s => s.drive < 65 }, { at: () => knob('MUFFLER'), done: s => s.muffler == PEDAL }] },
+    { at: () => [['accent']], low: true, done: () => count('accent') > 3 }, { at: () => [['slide']], low: true, done: () => count('slide') > 0 }] },
+  drive: { view: 'wave', set: { ...ACID, cutoff: 36 }, tasks: [
+    { at: () => knob('DRIVE'), done: s => s.drive > 75 }, { at: () => knob('DRIVE'), done: s => s.drive <= 55 }, { at: () => knob('MUFFLER'), done: s => s.muffler == PEDAL }] },
   kick: { view: 'drums', part: 1, solo: true, rows: ['BD'], set: { bd_decay: 12 }, tasks: [
     { at: () => [['other']], done: s => s.machine == 'Drums' },
     { at: () => row16('BD'), ask: { BD: [1, 5, 9, 13] }, done: () => !missing('BD', [1, 5, 9, 13]).length },
@@ -59,11 +61,11 @@ const CHAPTERS = {
   grit: { view: 'drums', part: 1, solo: true, drums: true, rows: ['AC'], set: { dist_drive: 0, distortion: 0 }, tasks: [
     { at: () => knob('DISTORTION'), done: s => s.distortion == 1 },
     { at: () => knob('drum DRIVE'), done: s => s.dist_drive > 14 }, { at: () => row16('AC'), done: () => hits('AC') > 0 }] },
-  line: { view: 'steps', part: 2, set: { ...SOUND, cutoff: 18, drive: 58 }, tasks: [
+  line: { view: 'steps', part: 2, set: { ...SOUND, cutoff: 28 }, tasks: [
     { at: () => [['step']], low: true, done: () => others() > 2 }, { at: () => [['step']], low: true, done: () => others() > 7 }] },
-  ride: { view: 'tones', part: 2, set: { ...SOUND, cutoff: 12, drive: 58 }, drops: true, tasks: [
+  ride: { view: 'tones', part: 2, set: { ...SOUND, cutoff: 14 }, drops: true, tasks: [
     // Not in one jerk: it takes at least four bars
-    { at: () => knob('CUTOFF'), done: (s, m) => { m.from ??= s.cutoff; if (s.cutoff != m.from) m.since ??= performance.now(); return s.cutoff > 28 && performance.now() - m.since > 7000 } },
+    { at: () => knob('CUTOFF'), done: (s, m) => { m.from ??= s.cutoff; if (s.cutoff != m.from) m.since ??= performance.now(); return s.cutoff >= 34 && performance.now() - m.since > 7000 } },
     { at: () => now.s.machine == 'Drums' ? row16('BD') : [['other']], done: s => silent(s) },
     { at: () => row16('BD'), done: s => !silent(s) }] },
 }
@@ -75,12 +77,12 @@ const mine = { line: raised(LINE), rows: {}, drums: {} }
 
 let sound, stage, spectrum, wave, at = -1, task = 0, memo = {}, first = { notes: [] }, startText = '', mineText = '', before = false
 const now = { step: -1, drum: -1, running: false, notes: [], rows: {}, s: {} }
-let struck = 0, bar = 0, pick = false, arrow = 0
+let struck = 0, accented = false, bar = 0, pick = false, arrow = 0
 const chapter = () => CHAPTERS[order[at]]
 
 /* ---- Session */
 // Either machine can be switched off to hear the other alone
-const heard = { bass: true, drums: true, room: true }
+const heard = { bass: true, drums: true }
 const write = (values, notes, rows, muted = false) => `curves = 2
 muted = [${muted ? '"bassline"' : ''}]
 pinned = "reso"
@@ -94,13 +96,15 @@ pattern = 1
 patterns = [{${rows.map(([n, r]) => `${n} = "${r}"`).join(', ')}}]
 `
 const demo = bar => {
-  // One long turn that never closes again until the end. The kick leaves for four bars, the bassline stays
-  const b = bar % BARS, up = b < 28 ? b / 28 : b < 36 ? 1 : 1 - (b - 36) / 4
-  const drums = Object.entries(DRUMS).filter(([d]) => b >= ENTER[d] && !(b >= 24 && b < 28 && d != 'CH'))
-  const values = { ...BASE, ...SOUND, distortion: 1, volume: Math.round(62 + 6 * up), cutoff: Math.round(12 + 20 * up), drive: Math.round(58 + 2 * up) }
+  // The bassline starts alone and opens up. The kick leaves for four bars while RESO rises, then all is back
+  const b = bar % BARS, ramp = (from, to) => clamp((b - from) / (to - from), 0, 1)
+  const out = b >= 20 && b < 24, close = ramp(29, 32)
+  const drums = Object.entries(DRUMS).filter(([d]) => b >= ENTER[d] && !(out && d != 'CH' && d != 'OH'))
+  const values = { ...BASE, ...SOUND, distortion: 1, cutoff: Math.round(14 + 22 * ramp(0, 20) + 8 * ramp(20, 24) - 30 * close), reso: Math.round(75 + 10 * ramp(20, 24) - 10 * ramp(24, 28)) }
   if (!heard.bass) values.volume = 0
   if (!heard.drums) values.drum_volume = 0
-  return write(values, raised(FINAL), drums)
+  // Every fourth bar ends on its way down
+  return write(values, raised((b | 0) % 4 == 3 ? TURN : FINAL), drums)
 }
 
 const parse = word => {
@@ -118,11 +122,9 @@ const read = () => {
 
 /* ---- Card */
 const toggle = (attrs, text) => `<button class="switch" role="switch" ${attrs}><span>${html(text)}</span><i></i></button>`
-const room = toggle('data-part="room"', page.room)
-const parts = `<p>${html(page.live)}</p><div class="switches">${toggle('data-part="bass"', 'Bassline')}${toggle('data-part="drums"', 'Drums')}${room}</div>`
+const parts = `<p>${html(page.live)}</p><div class="switches">${toggle('data-part="bass"', 'Bassline')}${toggle('data-part="drums"', 'Drums')}</div>`
 const showParts = () => {
   for (const b of document.querySelectorAll('[data-part]')) b.setAttribute('aria-checked', heard[b.dataset.part])
-  sound.room(heard.room && (at < 0 || chapter().part == 2))
 }
 const showTasks = () => {
   const c = chapter(), all = task >= c.tasks.length
@@ -158,7 +160,7 @@ const show = to => {
   been.add(at)
   // Whoever jumped here still gets the drums of the chapters before
   order.slice(0, at).forEach((id, i) => { if (!been.has(i)) for (const v of CHAPTERS[id].rows ?? []) mine.rows[v] ??= DRUMS[v] })
-  // and the slides of chapter 5
+  // and the accents and slides of chapter 5
   if (at > order.indexOf('pattern') && !been.has('pattern') && mine.line == raised(LINE)) mine.line = raised(FINAL)
   const values = { ...BASE, ...mine.drums, ...c.set }
   if (c.part == 2 && !been.has(order.indexOf('grit'))) values.distortion = 1
@@ -176,7 +178,7 @@ const show = to => {
   first = { notes: now.notes }
   $('card').innerHTML = `<p class="which">${html(page.parts[c.part ?? 0])}</p><h2 tabindex="-1">${html(t.title)}</h2><p>${keys(t.lead)}</p>
 <ol class="tasks">${t.tasks.map(x => `<li>${keys(x)}</li>`).join('')}</ol>
-${c.rows ? `<p><button id="fill">${html(page.fill)}</button></p>` : ''}${c.part == 2 ? `<div class="switches">${room}</div>` : ''}${last ? `<div class="bars" id="bars" aria-hidden="true">${'<i></i>'.repeat(8)}</div>` : ''}
+${c.rows ? `<p><button id="fill">${html(page.fill)}</button></p>` : ''}${last ? `<div class="bars" id="bars" aria-hidden="true">${'<i></i>'.repeat(8)}</div>` : ''}
 <p class="done" id="done" role="status"></p>
 <div class="nav">${at ? `<button id="back">${html(page.back)}</button>` : ''}${last ? '' : `<button id="next">${html(page.next)}</button>`}</div>
 <p><button id="compare" class="quiet" hidden>${html(page.start_sound)}</button></p>
@@ -371,7 +373,7 @@ const curve = k => {
   const view = chapter().view
   if (view == 'tones') {
     const oct = k.envelope / 99 * 5.5, since = (performance.now() - struck) / 1000
-    const open = now.running && !chapter().held ? Math.exp(-since / (.015 * 200 ** (k.normal_decay / 99))) : chapter().held ? 0 : 0
+    const open = now.running && !chapter().held ? Math.exp(-since / (.015 * 200 ** ((accented ? k.accent_decay : k.normal_decay) / 99))) : 0
     const edge = clamp(6.64 + 5.6 * k.cutoff / 99 + oct * (open - .294) - Math.log2(LOW), -.5, OCT), q = 1.25 - k.reso / 99 * 1.08
     const y = o => { const f = 2 ** (o - edge); return clamp(1.75 - .42 * Math.log2(Math.hypot(1 - f * f, f * q)), 0, 3.3) }
     pen.beginPath()
@@ -413,7 +415,7 @@ const watch = () => {
   if (step != now.step) {
     if (step == 0) bar = (bar + 1) % 8
     // A slide does not strike the filter again
-    if (!chapter().held && step >= 0 && now.notes[step]?.note != null && !now.notes[(step + 15) % 16]?.slide) struck = performance.now()
+    if (!chapter().held && step >= 0 && now.notes[step]?.note != null && !now.notes[(step + 15) % 16]?.slide) { struck = performance.now(); accented = now.notes[step].accent }
     now.step = step
     if ($('bars')) [...$('bars').children].forEach((b, i) => b.classList.toggle('on', now.running && i <= bar))
   }
@@ -421,8 +423,6 @@ const watch = () => {
   if ($('run').textContent != label) $('run').textContent = label
   if (still++ % 3) return
   read()
-  // High DRIVE is also much louder. Here that is taken back, so only the colour changes
-  sound.level(order[at] == 'drive' ? 10 ** (-Math.max(0, now.s.drive - 50) * .0132) : 1)
   const c = chapter()
   if (!before) {
     const from = task

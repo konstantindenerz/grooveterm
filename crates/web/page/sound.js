@@ -1,7 +1,7 @@
 /* Starts the machines from module.js and plays them. All pages use this. */
 const Sound = () => {
 const BLOCK = 2048, AHEAD = .12
-let wasm, audio, out, wet, next = 0, first = 0, sent = 0
+let wasm, audio, out, next = 0, first = 0, sent = 0
 
 /* Blocks of samples are queued a little ahead of the clock */
 const wake = () => audio.resume()
@@ -59,27 +59,5 @@ const analyser = size => {
   out.connect(node)
   return node
 }
-/* A big bare room around everything, without the lowest tones, which would only turn to mud */
-const room = on => {
-  if (!wet) {
-    if (!on) return
-    const length = audio.sampleRate * 2.2 | 0, echo = audio.createBuffer(2, length, audio.sampleRate)
-    for (let c = 0; c < 2; c++) {
-      const data = echo.getChannelData(c)
-      let dull = 0
-      for (let i = 0; i < length; i++) {
-        const t = i / audio.sampleRate
-        // Far walls take the high tones first
-        dull += ((Math.random() * 2 - 1) - dull) * (.12 + .5 * Math.exp(-t * 5))
-        data[i] = t < .012 ? 0 : dull * Math.exp(-t * 3.4)
-      }
-    }
-    const walls = new ConvolverNode(audio, { buffer: echo }), cut = new BiquadFilterNode(audio, { type: 'highpass', frequency: 220 })
-    wet = new GainNode(audio, { gain: 0 })
-    out.connect(cut).connect(walls).connect(wet).connect(audio.destination)
-  }
-  wet.gain.setTargetAtTime(on ? .5 : 0, audio.currentTime, .05)
-}
-const level = v => out.gain.setTargetAtTime(v, audio.currentTime, .03)
-return { begin, room, level, wake, feed, heard, tell, load, analyser, rate: () => audio.sampleRate }
+return { begin, wake, feed, heard, tell, load, analyser, rate: () => audio.sampleRate }
 }

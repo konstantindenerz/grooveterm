@@ -5,8 +5,8 @@ Date: 2026-12-30
 
 ## Context
 
-The tutorial should sound more like the acid track in Blade. Its producers ran the 303 through an old
-guitar pedal. DRIVE sits in front of the filter, so it covers the whistle. The two MUFFLER positions
+The tutorial should end in dark, distorted acid as it was played in the nineties. A common way there was
+to run the 303 through a guitar pedal. DRIVE sits in front of the filter, so it covers the whistle. The two MUFFLER positions
 sit after it, but clip softly and take the top off.
 
 ## Decision
@@ -14,7 +14,7 @@ sit after it, but clip softly and take the top off.
 - MUFFLER gets a third position: bass cut at 500 Hz, hard clipping that is not symmetrical, a low pass at
   5.2 kHz, a high pass at the output against rumble, and a little clean bottom end past the clipping.
 - It is off at the start, so nothing that exists sounds different.
-- The tutorial track uses it, in E flat minor at 136 BPM. The notes are our own.
+- The tutorial track uses it, in F minor at 136 BPM. Riff and beat are our own.
 
 ## Alternatives considered
 
@@ -25,4 +25,4 @@ sit after it, but clip softly and take the top off.
 ## Consequences
 
 - The type and settings of the original pedal are not known. Gain and bass were set by
-  measuring the breakdown of the record, where the basslines play alone.
+  measuring a distorted 303 on a record.

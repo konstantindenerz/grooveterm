@@ -2,7 +2,7 @@ const COPY = {
  "page": {
   "title": "Build an acid track",
   "intro": "This walks you through making an acid track on two machines: B4SS for the bassline and B34T for the drums. It's the same panel you get in the terminal, with the same keys.",
-  "inspiration": "We're after the sound of the blood rave in Blade: the Pump Panel remix of New Order's \"Confusion\". We measured the record and set the machines to match as closely as we could. The notes are ours.",
+  "inspiration": "We're going for the dark, distorted acid you'd have heard in a warehouse in the nineties. The riff and the beat are our own.",
   "start": "Start",
   "sound_hint": "Sound starts when you hit Start, so check your volume first.",
   "speaker_hint": "Use headphones or decent speakers. You won't hear much of this on a laptop.",
@@ -21,7 +21,6 @@ const COPY = {
   "listen_stop": "Stop",
   "notice": "Inspired by the Roland TB-303 and TR-606. grooveterm is an independent project, not affiliated with or endorsed by Roland. Product names belong to their owners and are only used for comparison.",
   "fill": "Do it for me",
-  "room": "Warehouse",
   "parts": [
    "B4SS, the bassline",
    "B34T, the drums",
@@ -44,11 +43,11 @@ const COPY = {
     },
     {
      "q": "Which one should I use?",
-     "a": "Either works for acid. We'll use the saw here because it's brighter, which gives the filter more to work on."
+     "a": "Either works for acid. We'll use the square here. It's hollow on its own, but it gets really nasty once it goes through the pedal in chapter 6."
     }
    ],
    "tasks": [
-    "Click SQUARE under WAVEFORM, then go back to SAW. On the keyboard that's `3` and the arrows."
+    "Click SAW under WAVEFORM, then go back to SQUARE. On the keyboard that's `3` and the arrows."
    ]
   },
   {
@@ -64,7 +63,7 @@ const COPY = {
     },
     {
      "q": "Where should I leave it?",
-     "a": "Lower than you'd expect. On the record it stays pretty dark for the whole ten minutes."
+     "a": "Lower than you'd expect. If it's wide open from the start, you've got nowhere left to go."
     }
    ],
    "tasks": [
@@ -86,23 +85,28 @@ const COPY = {
     {
      "q": "Why does it only squelch when I move CUTOFF?",
      "a": "The whistle sits wherever the cutoff is. When you move the cutoff, it sweeps through the overtones of the note, and that's the squelch."
+    },
+    {
+     "q": "Why turn it back down?",
+     "a": "RESO takes away bass as it goes up. At 75 you still get the whistle, but the line keeps some weight."
     }
    ],
    "tasks": [
     "Press `→` to get to RESO and turn it up to 90 or so.",
-    "Press `←` to go back to CUTOFF and move it around slowly."
+    "Press `←` to go back to CUTOFF and move it around slowly.",
+    "Bring RESO back down to about 75."
    ]
   },
   {
    "id": "envelope",
    "title": "Let the notes open the filter",
    "lead": "ENVELOPE makes every note open the filter for a moment. NORM DEC sets how long it takes to close again.",
-   "done": "Now the notes run into each other.",
+   "done": "Now every note has some bite.",
    "look": "Every note pushes the treble up for a moment.",
    "more": [
     {
      "q": "Why turn it back down?",
-     "a": "High ENVELOPE and short NORM DEC gives you the classic chirpy 303 sound. It's great, but this track doesn't do that. It drones, so you want a small envelope and a long decay."
+     "a": "With ENVELOPE all the way up, every note chirps and you stop noticing CUTOFF. Around 40 each note still has some bite, and you can do the rest by hand."
     },
     {
      "q": "Some notes ignore NORM DEC",
@@ -111,14 +115,15 @@ const COPY = {
    ],
    "tasks": [
     "Press `→` until you're on ENVELOPE and turn it up past 60.",
-    "Press `2`, go to NORM DEC and try it low, then high.",
-    "Leave NORM DEC high and turn ENVELOPE back down below 35."
+    "Press `2`, go to NORM DEC and try it below 30, then above 70.",
+    "Leave NORM DEC at about 50.",
+    "Press `1` and bring ENVELOPE back down to about 40."
    ]
   },
   {
    "id": "pattern",
    "title": "Accents and slides",
-   "lead": "A slide ties a note to the next one, so there's no gap between them. An accent makes a note louder and opens the filter more. This track is full of slides.",
+   "lead": "An accent makes a note louder and opens the filter more. A slide ties a note to the next one, so there's no gap between them. This line gets its push from the accents.",
    "done": "Much better already.",
    "look": "Taller blocks are higher notes. The bright ones have an accent, the ramps are slides.",
    "more": [
@@ -132,24 +137,28 @@ const COPY = {
     },
     {
      "q": "Where do I put the accents?",
-     "a": "Try one on step 1 and one or two in between the kicks. Leave most steps without one, otherwise you won't notice them."
+     "a": "Try steps 1, 5, 9 and 13 first, then move one or two off the beat. If every step has one, none of them stand out."
+    },
+    {
+     "q": "How many slides do I need?",
+     "a": "One or two. The gaps give this line its bounce, and slides fill them in."
     }
    ],
    "tasks": [
-    "Click in the SLIDE row under at least four steps. On the keyboard: `7`, arrows, then `s`.",
-    "Click in the ACCENT row under two or three steps. The key is `a`."
+    "Click in the ACCENT row under at least four steps. On the keyboard: `7`, arrows, then `a`.",
+    "Click in the SLIDE row under one step that has a note after it. The key is `s`."
    ]
   },
   {
    "id": "drive",
    "title": "Make it dirty",
-   "lead": "There are two places to add distortion. DRIVE sits before the filter, and MUFFLER comes after it. Setting 3 works like a fuzz pedal.",
+   "lead": "There are two places to add distortion. DRIVE sits before the filter, and MUFFLER comes after it. Setting 3 works like a fuzz pedal, and it's the big one here.",
    "done": "That's the dirt we're after.",
-   "look": "The small ripples are the whistle. Watch what DRIVE and the pedal do to them.",
+   "look": "This is the actual waveform. Watch how jagged it gets when the pedal comes on.",
    "more": [
     {
-     "q": "Is that how they did it?",
-     "a": "Partly. Tim Taylor and Dan Zamani made the remix, and Taylor told Red Bull Music Academy they ran it through an old guitar pedal they found in the studio. Nobody remembers which one, so ours is a guess."
+     "q": "Why does the pedal sound dirtier than DRIVE?",
+     "a": "It comes last. DRIVE sits before the filter, so the filter takes most of the fizz right back out. Nothing takes it out after the pedal."
     },
     {
      "q": "Does a real TB-303 have these knobs?",
@@ -165,9 +174,9 @@ const COPY = {
     }
    ],
    "tasks": [
-    "Press `2`, go to DRIVE and turn it up past 75. The whistle gets buried.",
-    "Turn it back down below 65, until you can hear the whistle again.",
-    "Set MUFFLER to 3."
+    "Press `2`, go to DRIVE and turn it up past 75. It gets thicker, but not really dirty.",
+    "Turn it back down to about 50.",
+    "Set MUFFLER to 3. There it is."
    ]
   },
   {
@@ -179,15 +188,15 @@ const COPY = {
    "more": [
     {
      "q": "Why so long?",
-     "a": "The kick on the record is deep and rings for almost half a beat. It fills up the low end, so the bassline doesn't have to."
+     "a": "A longer kick fills up the low end. The pedal takes most of the bass out of the bassline, so there's room for it."
     },
     {
      "q": "The kick and the bass clash",
-     "a": "Turn BD TUNE until they don't. Ours is already set to about 49 Hz, the same as the record."
+     "a": "Turn BD TUNE until they don't. It's down at 16 here, so the kick sits below the bassline."
     },
     {
      "q": "Which drum machine is this?",
-     "a": "It's based on the TR-606, the little box Roland made to go with the TB-303. The remix is said to use a TR-909, which hits harder. You program them the same way."
+     "a": "It's based on the TR-606, the little box Roland made to go with the TB-303."
     }
    ],
    "tasks": [
@@ -217,7 +226,7 @@ const COPY = {
     }
    ],
    "tasks": [
-    "Put the CLOSED HAT on all 16 steps. Pressing `e` fills in the row for you.",
+    "Put the CLOSED HAT on all 16 steps. The quick way is to press `e` three times.",
     "Put the OPEN HAT on steps 3, 7, 11 and 15."
    ]
   },
@@ -230,7 +239,7 @@ const COPY = {
    "more": [
     {
      "q": "Where does the snare work best?",
-     "a": "Try step 8, 10 or 16. One or two are plenty."
+     "a": "Try step 8, 11 or 16. One or two are plenty."
     },
     {
      "q": "Did the 606 have a clap?",
@@ -285,11 +294,11 @@ const COPY = {
     },
     {
      "q": "Should I leave gaps?",
-     "a": "You can, with `x`. The record hardly has any, though. If you want it to drone, use slides instead."
+     "a": "Yes, a few. `x` makes a step silent, and that's what makes a line bounce. If you want it to drone, fill the gaps and add slides."
     },
     {
-     "q": "Can I play the riff from Blade?",
-     "a": "Sure, put it in yourself. We leave it out because it isn't ours to give away. The track is in E flat minor, and the panel shows E flat as D#."
+     "q": "What key is this in?",
+     "a": "F minor. The notes that fit are F, G, G#, A#, C, C# and D#. The ones in between can sound great too, just don't stay on them."
     }
    ],
    "tasks": [
@@ -310,7 +319,7 @@ const COPY = {
     },
     {
      "q": "Isn't that too slow?",
-     "a": "No. On the record this takes minutes. The notes never change, so you really notice when the sound does."
+     "a": "No. The notes never change, so you really notice when the sound does."
     },
     {
      "q": "What else can I do?",
@@ -318,7 +327,7 @@ const COPY = {
     }
    ],
    "tasks": [
-    "Turn CUTOFF up from 12 to about 32. Take your time, at least eight bars.",
+    "Turn CUTOFF up from 14 to about 36. Take your time, at least eight bars.",
     "Press `0` for the drums, then `m` to mute the BASS DRUM.",
     "Wait four bars and press `m` again, right on the one."
    ]
