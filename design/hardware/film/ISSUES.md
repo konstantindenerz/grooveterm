@@ -1,10 +1,10 @@
 # Plan for films 3 and 4
 
 Films 1 (`studio`) and 2 (`blackout`) stay as they are, so all four can be compared. Everything below goes
-into the new ones. Nothing is rendered until the user says so.
+into the new ones.
 
-The model fits the reworked panel (names and places of the TD-3-MO). Both films are recorded, staged and
-checked with stills. What is left is the render.
+The model fits the reworked panel (names and places of the TD-3-MO). Both films are rendered
+and checked, frame by frame.
 
 ## Both
 
