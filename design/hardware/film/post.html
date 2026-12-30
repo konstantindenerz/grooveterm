@@ -46,7 +46,8 @@ const prompt=(t,on,type,off)=>{ // black, a cursor, the name is typed
 const cardTop=(t,left)=>{g.save();g.globalAlpha=cl(left/.5);g.textAlign='left';g.textBaseline='alphabetic'
   const typed=(s,at,px,w,col,Y)=>{const n=Math.floor((t-at)*60);if(n<=0)return;g.font=`${w} ${px}px JB`;g.fillStyle=col;g.fillText(s.slice(0,n),W/2-s.length*px*.3,Y)}
   typed('grooveterm',0,120,700,WHITE,262);typed('For your terminal, on macOS and Linux',.25,36,400,'#a5a6a4',348);typed('github.com/konstantindenerz/grooveterm',.45,36,700,WHITE,404)
-  typed('No terminal around? konstantin-denerz.com/grooveterm',.8,25,400,'#8b8d8e',486);g.restore()}
+  typed('No terminal around? konstantin-denerz.com/grooveterm',.8,25,400,'#8b8d8e',486);g.restore()
+  if(left<.5){g.fillStyle=`rgba(0,0,0,${1-cl((left-.05)/.45)})`;g.fillRect(0,0,W,H)}} // words and panel go together
 // one layer of the machine: a line from its edge to two lines of text
 const layer=(p,y,a,b,t,left)=>{const X=96,s=27,w=Math.max(a.length,b.length)*s*.6;g.save();g.globalAlpha=1
   const o=out(t/.25)*out(left/.14),x1=p[0]*W,y1=p[1]*H,x0=X+w+s*1.6;g.strokeStyle=RED;g.lineWidth=3;g.beginPath();g.moveTo(x0,y);g.lineTo(x0+(x1-x0)*o,y+(y1-y)*o);g.stroke();if(o>.98){g.fillStyle=RED;g.beginPath();g.arc(x1,y1,7,0,7);g.fill()}
