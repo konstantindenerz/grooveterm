@@ -9,3 +9,4 @@ bash run.sh blackout 0 805 blackout.log
 bash finish.sh blackout 852
 bash run.sh studio 42 1578 studio.log
 bash finish.sh studio 1578
+node pics.mjs && cp site/index.html "$W/site/"

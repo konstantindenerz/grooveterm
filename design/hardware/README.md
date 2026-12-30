@@ -24,6 +24,7 @@ are in `target/film/site`.
 - `stage.py`: lamps, floor and the colours of the cases
 - `post.html`: glow, grading and the words on the picture
 - `shots.mjs`: the screenplay, shot by shot
+- `pics.mjs`: the pictures for the page, `site/index.html`
 - `preview.sh`: small stills at chosen bars, to check a change within seconds
 - `export.py`: writes the two model files
 
