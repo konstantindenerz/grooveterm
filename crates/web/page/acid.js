@@ -123,9 +123,11 @@ const showTasks = () => {
   const c = chapter(), all = task >= c.tasks.length
   document.querySelectorAll('.tasks li').forEach((li, i) => { li.className = i < task ? 'ok' : i == task ? 'on' : '' })
   $('done').textContent = all ? COPY.chapters[at].done : ''
-  $('next')?.classList.toggle('go', all)
+  $('next').classList.toggle('go', all && at < order.length - 1)
   if ($('fill')) $('fill').hidden = all
   if (all && at == order.length - 1) $('end').hidden = false
+  // The next thing to do stays in view
+  if (task) (all ? at == order.length - 1 ? $('end') : $('done') : document.querySelector('.tasks .on')).scrollIntoView({ block: 'nearest' })
 }
 const compare = on => {
   if (on) mineText = panel.save()
@@ -168,17 +170,17 @@ const show = to => {
   front()
   read()
   first = { notes: now.notes }
-  $('card').innerHTML = `<p class="which">${html(page.parts[c.part ?? 0])}</p><h2 tabindex="-1">${html(t.title)}</h2><p>${keys(t.lead)}</p>
+  $('card').innerHTML = `<div class="read" id="read"><p class="which">${html(page.parts[c.part ?? 0])}</p><h2 tabindex="-1">${html(t.title)}</h2><p>${keys(t.lead)}</p>
 <ol class="tasks">${t.tasks.map(x => `<li>${keys(x)}</li>`).join('')}</ol>
 ${c.rows ? `<p><button id="fill">${html(page.fill)}</button></p>` : ''}${last ? `<div class="bars" id="bars" aria-hidden="true">${'<i></i>'.repeat(8)}</div>` : ''}
 <p class="done" id="done" role="status"></p>
-<div class="nav">${at ? `<button id="back">${html(page.back)}</button>` : ''}${last ? '' : `<button id="next">${html(page.next)}</button>`}</div>
 <p><button id="compare" class="quiet" hidden>${html(page.start_sound)}</button></p>
-<div id="end" hidden><h2>${html(page.end_title)}</h2><p>${html(page.end_text)}</p><p><a href="./">${html(page.link_panel)}</a> &nbsp; <a href="https://github.com/konstantindenerz/grooveterm">${html(page.link_terminal)}</a></p></div>
-<details><summary>${html(page.more)}</summary>${t.more.map(m => `<h3>${html(m.q)}</h3><p>${keys(m.a)}</p>`).join('')}</details>
-<details><summary>${html(page.glossary_title)}</summary><dl>${COPY.glossary.map(g => `<dt>${html(g.term)}</dt><dd>${html(g.text)}</dd>`).join('')}</dl></details>
-<p class="dim small">${keys(page.keys)}</p>`
-  $('card').scrollTop = 0
+<div id="end" hidden><h2>${html(page.end_title)}</h2><p>${html(page.end_text)}</p><p><a href="./">${html(page.link_panel)}</a> &nbsp; <a href="https://github.com/konstantindenerz/grooveterm">${html(page.link_terminal)}</a></p></div></div>
+<div class="foot"><details name="foot"><summary>${html(page.more)}</summary><div>${t.more.map(m => `<h3>${html(m.q)}</h3><p>${keys(m.a)}</p>`).join('')}</div></details>
+<details name="foot"><summary>${html(page.glossary_title)}</summary><div><dl>${COPY.glossary.map(g => `<dt>${html(g.term)}</dt><dd>${html(g.text)}</dd>`).join('')}</dl></div></details>
+<div class="nav"><button id="back" ${at ? '' : 'disabled'}>${html(page.back)}</button><button id="next" ${last ? 'disabled' : ''}>${html(page.next)}</button></div>
+<p class="dim small">${keys(page.keys)}</p></div>`
+  $('read').scrollTop = 0
   $('look').textContent = t.look
   $('chapters').innerHTML = COPY.chapters.map((x, i) => `<li><button data-go="${i}" class="${been.has(i) ? 'been' : ''}" aria-label="${i + 1}: ${html(x.title)}" title="${html(x.title)}" ${i == at ? 'aria-current="step"' : ''}>${i + 1}</button></li>`).join('')
   stage.clear(c.view == 'wave' ? .5 : 0)
