@@ -224,6 +224,9 @@ def dead(fn,cam,b):
         q=wcv(s,cam,M@Vector((rig.X(c+.5),rig.Y(r+.5),.032)))
         if .02<q.x<.98 and .02<q.y<.98 and q.z>0: v.append(px[int(q.y*h),int(q.x*w),:3].max())
     return None if len(v)<4 else float(np.mean(np.array(v)<1.5/255))
+if os.environ.get('STILL'):
+    import still; state(frames[0]); stage.ui(R,f'{rig.WORK}/cap/{NAME}/{frames[0]:04d}.png'); still.shoot(s,R,os.environ['STILL'],f"{OUT}/{os.environ['STILL']}",SPP,PCT)
+    os._exit(0)
 if os.environ.get('ANCHOR'):
     # where the layers of the exploded view are in the picture, for the labels: left edge of panel, board and case
     o={}
