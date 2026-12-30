@@ -27,7 +27,7 @@ const COPY = {
    "Both together"
   ],
   "keys": "`Space` starts and stops. `PgUp` and `PgDn` switch chapters. Every other key goes to the panel.",
-  "live": "This isn't a recording. The two machines are playing it right now, and you can watch the knobs move."
+  "live": "This isn't a recording. The two machines are playing it right now, with the settings you'll dial in yourself."
  },
  "chapters": [
   {
@@ -88,13 +88,13 @@ const COPY = {
     },
     {
      "q": "Why turn it back down?",
-     "a": "RESO takes away bass as it goes up. At 75 you still get the whistle, but the line keeps some weight."
+     "a": "RESO takes away bass as it goes up. At 67 you still get the whistle, but the line keeps some weight."
     }
    ],
    "tasks": [
     "Press `→` to get to RESO and turn it up to 90 or so.",
     "Press `←` to go back to CUTOFF and move it around slowly.",
-    "Bring RESO back down to about 75."
+    "Bring RESO back down to about 67."
    ]
   },
   {
@@ -141,11 +141,11 @@ const COPY = {
     },
     {
      "q": "How many slides do I need?",
-     "a": "One or two. The gaps give this line its bounce, and slides fill them in."
+     "a": "One is plenty. The finished track doesn't use any, but it's good to know what they do."
     }
    ],
    "tasks": [
-    "Click in the ACCENT row under at least four steps. On the keyboard: `7`, arrows, then `a`.",
+    "Click in the ACCENT row under at least four notes. Dots are rests, they don't count. On the keyboard: `7`, arrows, then `a`.",
     "Click in the SLIDE row under one step that has a note after it. The key is `s`."
    ]
   },
@@ -202,7 +202,7 @@ const COPY = {
    "tasks": [
     "Press `0` to bring the drums to the front.",
     "Put the BASS DRUM on steps 1, 5, 9 and 13. Click the grid, or use the arrows and `Enter`.",
-    "Press `2` and turn BD DECAY up past 50."
+    "Press `2` and turn BD DECAY up to about 50."
    ]
   },
   {
@@ -231,54 +231,23 @@ const COPY = {
    ]
   },
   {
-   "id": "snare",
-   "title": "Clap and snare",
-   "lead": "The clap goes on beats two and four. The snare fills in a few steps around it.",
-   "done": "Good.",
+   "id": "clap",
+   "title": "Add the clap",
+   "lead": "The clap goes on beats two and four, right on top of the kick.",
+   "done": "That's the whole beat.",
    "look": "The clap lands on every second kick.",
    "more": [
-    {
-     "q": "Where does the snare work best?",
-     "a": "Try step 8, 11 or 16. One or two are plenty."
-    },
     {
      "q": "Did the 606 have a clap?",
      "a": "No, we added that. The original has a kick, a snare, two toms, a cymbal and two hats."
     },
     {
-     "q": "What's SNAPPY?",
-     "a": "The rattle of the wires under the snare. Turn it up for more noise."
+     "q": "What about the snare?",
+     "a": "Leave it out for now. The bassline is busy enough. Later you can try one on step 8 or 16."
     }
    ],
    "tasks": [
-    "Put the CLAP on steps 5 and 13.",
-    "Add a SNARE or two wherever you like."
-   ]
-  },
-  {
-   "id": "grit",
-   "title": "Distort the drums",
-   "lead": "The drums sound a bit too clean next to that bassline, so let's distort them as well.",
-   "done": "Now the two fit together.",
-   "look": "The bright ones have an accent.",
-   "more": [
-    {
-     "q": "What's LEVEL for?",
-     "a": "Distortion makes the drums louder, and louder always sounds better at first. Turn LEVEL down until the volume matches, then decide if you like it."
-    },
-    {
-     "q": "How much is too much?",
-     "a": "When you can't tell the hats apart anymore, back it off."
-    },
-    {
-     "q": "What does the accent do here?",
-     "a": "It makes every drum on that step louder."
-    }
-   ],
-   "tasks": [
-    "Press `3` and switch DISTORTION on.",
-    "Press `5` and turn DRIVE up to about 20. You don't need much.",
-    "Put an ACCENT on one or two steps, in the top row of the grid."
+    "Put the CLAP on steps 5 and 13."
    ]
   },
   {
@@ -294,11 +263,11 @@ const COPY = {
     },
     {
      "q": "Should I leave gaps?",
-     "a": "Yes, a few. `x` makes a step silent, and that's what makes a line bounce. If you want it to drone, fill the gaps and add slides."
+     "a": "A few. `x` makes a step silent, and that's what makes a line bounce. If you want it to drone, fill the gaps and add slides."
     },
     {
      "q": "What key is this in?",
-     "a": "F minor. The notes that fit are F, G, G#, A#, C, C# and D#. The ones in between can sound great too, just don't stay on them."
+     "a": "A minor. The notes that fit are A, B, C, D, E, F and G. The ones in between can sound great too, just don't stay on them."
     }
    ],
    "tasks": [
@@ -327,7 +296,7 @@ const COPY = {
     }
    ],
    "tasks": [
-    "Turn CUTOFF up from 14 to about 36. Take your time, at least eight bars.",
+    "Turn CUTOFF up from 18 to 38. Take your time, at least eight bars.",
     "Press `0` for the drums, then `m` to mute the BASS DRUM.",
     "Wait four bars and press `m` again, right on the one."
    ]

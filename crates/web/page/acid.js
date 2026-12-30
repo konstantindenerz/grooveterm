@@ -6,20 +6,18 @@ const keys = s => html(s).replace(/`([^`]+)`/g, '<kbd>$1</kbd>')
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const page = COPY.page
 
-/* ---- The track. Notes in semitones above F */
-const ROOT = 5, raised = notes => notes.replace(/\d+/g, n => +n + ROOT > 12 ? +n + ROOT - 12 + '^' : +n + ROOT)
-/* The finished track of the first page: how it builds up, bar by bar */
-const FINAL = '0a - 0 0^ 0a - 3 0s 0^a 0 - 7 0a 10 0 -', TURN = '0a - 0 0^ 0a - 3 0s 0^a 0 - 7a 5s 3a 1 -'
-const ENTER = { BD: 4, CH: 8, OH: 8, CP: 12, SD: 16, AC: 8 }, BARS = 32
+/* ---- The track, in A. Notes as the program writes them */
+const ROOT = 9, FINAL = '9a 9 9_ 12a - 9 9a 4 9 9a 7_ - 9a 9_ 7 4a', LINE = FINAL.replaceAll('a', ''), HELD = '9 ~ ~ ~ ~ ~ - - 9 ~ ~ ~ ~ ~ - -'
+/* The finished track of the first page */
+const BARS = 24
 /* The bassline sound the chapters lead to. The pedal comes after the filter, so its dirt stays */
-const SOUND = { reso: 75, envelope: 40, normal_decay: 50, accent_decay: 40, drive: 50, muffler: 3 }
-const HELD = '0 ~ ~ ~ ~ ~ - - 0 ~ ~ ~ ~ ~ - -', LINE = '0 - 0 0^ 0 - 3 0 0^ 0 - 7 0 10 0 -'
+const SOUND = { cutoff: 38, reso: 67, envelope: 40, normal_decay: 50, accent_decay: 40, drive: 50, muffler: 3 }
 /* The drums as they are filled in for those who ask */
-const DRUMS = { BD: 'x...x...x...x...', OH: '..x...x...x...x.', CH: 'xxxxxxxxxxxxxxxx', CP: '....x.......x...', SD: '..........x....x', AC: '....x.......x...' }
+const DRUMS = { BD: 'x...x...x...x...', OH: '..x...x...x...x.', CH: 'xxxxxxxxxxxxxxxx', CP: '....x.......x...' }
 const ROWS = ['BD', 'SD', 'CP', 'OH', 'CH'], VOICES = ['AC', 'BD', 'SD', 'LT', 'HT', 'CY', 'CP', 'OH', 'CH']
 const BASE = { tempo: 136, shuffle: 0, tune: 0, waveform: 1, cutoff: 99, reso: 0, envelope: 0, decay: 80, accent: 60, soft_attack: 0,
-  normal_decay: 50, accent_decay: 40, tracking: 0, drive: 50, slide: 20, volume: 88, bass_drum: 84, bd_tune: 16, bd_decay: 60, hi_hat: 56, snare: 50, cymbal_clap: 54, hat_decay: 22, snappy: 55, drum_accent: 40,
-  drum_volume: 68, muffler: 0, distortion: 0, dist_drive: 20, dist_tone: 80, dist_level: 64 }
+  normal_decay: 50, accent_decay: 40, tracking: 0, drive: 50, slide: 20, volume: 67, bass_drum: 84, bd_tune: 16, bd_decay: 50, hi_hat: 52, snare: 50, cymbal_clap: 50, hat_decay: 22, snappy: 55, drum_accent: 40,
+  drum_volume: 80, muffler: 0, distortion: 0, dist_drive: 20, dist_tone: 75, dist_level: 64 }
 
 /* ---- Chapters: what each starts from, where on the panel its tasks are, and when they are done */
 const PEDAL = 3
@@ -29,7 +27,7 @@ const knob = (...names) => names.map(n => ['control', index[n]])
 const row16 = voice => [['voice', VOICES.indexOf(voice)]]
 const count = what => now.notes.filter(n => n[what]).length
 const others = () => now.notes.filter((n, i) => n.note != first.notes[i]?.note).length
-const ACID = { ...SOUND, cutoff: 28, muffler: 0 }
+const ACID = { ...SOUND, muffler: 0 }
 const CHAPTERS = {
   note: { view: 'wave', held: true, set: { decay: 99 }, tasks: [
     { at: () => knob('WAVEFORM'), done: (s, m) => (m.saw ||= s.waveform == 0) && s.waveform == 1 }] },
@@ -38,34 +36,30 @@ const CHAPTERS = {
   reso: { view: 'tones', set: { decay: 99, cutoff: 38 }, tasks: [
     { at: () => knob('RESO'), done: s => s.reso >= 90 },
     { at: () => knob('CUTOFF'), done: (s, m) => Math.abs(s.cutoff - (m.from ??= s.cutoff)) > 9 },
-    { at: () => knob('RESO'), done: s => s.reso >= 70 && s.reso <= 80 }] },
-  envelope: { view: 'tones', set: { cutoff: 28, reso: 75 }, tasks: [
+    { at: () => knob('RESO'), done: s => s.reso >= 62 && s.reso <= 72 }] },
+  envelope: { view: 'tones', set: { cutoff: 38, reso: 67 }, tasks: [
     { at: () => knob('ENVELOPE'), done: s => s.envelope > 60 },
     { at: () => knob('NORM DEC'), done: (s, m) => (m.low ||= s.normal_decay < 30) & (m.high ||= s.normal_decay > 70) },
     { at: () => knob('NORM DEC'), done: s => s.normal_decay >= 45 && s.normal_decay <= 55 },
     { at: () => knob('ENVELOPE'), done: s => s.envelope >= 35 && s.envelope <= 45 }] },
   pattern: { view: 'steps', set: ACID, tasks: [
     { at: () => [['accent']], low: true, done: () => count('accent') > 3 }, { at: () => [['slide']], low: true, done: () => count('slide') > 0 }] },
-  drive: { view: 'wave', set: { ...ACID, cutoff: 36 }, tasks: [
+  drive: { view: 'wave', set: ACID, tasks: [
     { at: () => knob('DRIVE'), done: s => s.drive > 75 }, { at: () => knob('DRIVE'), done: s => s.drive <= 55 }, { at: () => knob('MUFFLER'), done: s => s.muffler == PEDAL }] },
   kick: { view: 'drums', part: 1, solo: true, rows: ['BD'], set: { bd_decay: 12 }, tasks: [
     { at: () => [['other']], done: s => s.machine == 'Drums' },
     { at: () => row16('BD'), ask: { BD: [1, 5, 9, 13] }, done: () => !missing('BD', [1, 5, 9, 13]).length },
-    { at: () => knob('BD DECAY'), done: s => s.bd_decay > 50 }] },
+    { at: () => knob('BD DECAY'), done: s => s.bd_decay >= 45 }] },
   hats: { view: 'drums', part: 1, solo: true, drums: true, rows: ['OH', 'CH'], set: {}, tasks: [
     { at: () => row16('CH'), done: () => hits('CH') == 16 },
     { at: () => row16('OH'), ask: { OH: [3, 7, 11, 15] }, done: () => !missing('OH', [3, 7, 11, 15]).length }] },
-  snare: { view: 'drums', part: 1, solo: true, drums: true, rows: ['CP', 'SD'], set: {}, tasks: [
-    { at: () => row16('CP'), ask: { CP: [5, 13] }, done: () => !missing('CP', [5, 13]).length },
-    { at: () => row16('SD'), done: () => hits('SD') > 0 }] },
-  grit: { view: 'drums', part: 1, solo: true, drums: true, rows: ['AC'], set: { dist_drive: 0, distortion: 0 }, tasks: [
-    { at: () => knob('DISTORTION'), done: s => s.distortion == 1 },
-    { at: () => knob('drum DRIVE'), done: s => s.dist_drive > 14 }, { at: () => row16('AC'), done: () => hits('AC') > 0 }] },
-  line: { view: 'steps', part: 2, set: { ...SOUND, cutoff: 28 }, tasks: [
+  clap: { view: 'drums', part: 1, solo: true, drums: true, rows: ['CP'], set: {}, tasks: [
+    { at: () => row16('CP'), ask: { CP: [5, 13] }, done: () => !missing('CP', [5, 13]).length }] },
+  line: { view: 'steps', part: 2, set: SOUND, tasks: [
     { at: () => [['step']], low: true, done: () => others() > 2 }, { at: () => [['step']], low: true, done: () => others() > 7 }] },
-  ride: { view: 'tones', part: 2, set: { ...SOUND, cutoff: 14 }, drops: true, tasks: [
+  ride: { view: 'tones', part: 2, set: { ...SOUND, cutoff: 18 }, drops: true, tasks: [
     // Not in one jerk: it takes at least four bars
-    { at: () => knob('CUTOFF'), done: (s, m) => { m.from ??= s.cutoff; if (s.cutoff != m.from) m.since ??= performance.now(); return s.cutoff >= 34 && performance.now() - m.since > 7000 } },
+    { at: () => knob('CUTOFF'), done: (s, m) => { m.from ??= s.cutoff; if (s.cutoff != m.from) m.since ??= performance.now(); return s.cutoff >= 36 && performance.now() - m.since > 7000 } },
     { at: () => now.s.machine == 'Drums' ? row16('BD') : [['other']], done: s => silent(s) },
     { at: () => row16('BD'), done: s => !silent(s) }] },
 }
@@ -73,7 +67,7 @@ const silent = s => String(s.muted).split(',')[1]?.includes('true')
 const DRUM_KNOBS = ['bd_decay', 'bd_tune', 'hat_decay', 'snappy', 'distortion', 'dist_drive', 'dist_tone', 'dist_level', 'drum_volume', 'bass_drum', 'snare', 'cymbal_clap', 'hi_hat', 'drum_accent']
 const order = COPY.chapters.map(c => c.id), been = new Set(), index = {}
 /* What goes on from one chapter to the next */
-const mine = { line: raised(LINE), rows: {}, drums: {} }
+const mine = { line: LINE, rows: {}, drums: {} }
 
 let sound, stage, spectrum, wave, at = -1, task = 0, memo = {}, first = { notes: [] }, startText = '', mineText = '', before = false
 const now = { step: -1, drum: -1, running: false, notes: [], rows: {}, s: {} }
@@ -96,15 +90,13 @@ pattern = 1
 patterns = [{${rows.map(([n, r]) => `${n} = "${r}"`).join(', ')}}]
 `
 const demo = bar => {
-  // The bassline starts alone and opens up. The kick leaves for four bars while RESO rises, then all is back
-  const b = bar % BARS, ramp = (from, to) => clamp((b - from) / (to - from), 0, 1)
-  const out = b >= 20 && b < 24, close = ramp(29, 32)
-  const drums = Object.entries(DRUMS).filter(([d]) => b >= ENTER[d] && !(out && d != 'CH' && d != 'OH'))
-  const values = { ...BASE, ...SOUND, distortion: 1, cutoff: Math.round(14 + 22 * ramp(0, 20) + 8 * ramp(20, 24) - 30 * close), reso: Math.round(75 + 10 * ramp(20, 24) - 10 * ramp(24, 28)) }
+  // The knobs stay where the chapters leave them. Only the kick and the clap leave for four bars
+  const b = bar % BARS, out = b >= 16 && b < 20
+  const drums = Object.entries(DRUMS).filter(([d]) => !out || d == 'CH' || d == 'OH')
+  const values = { ...BASE, ...SOUND }
   if (!heard.bass) values.volume = 0
   if (!heard.drums) values.drum_volume = 0
-  // Every fourth bar ends on its way down
-  return write(values, raised((b | 0) % 4 == 3 ? TURN : FINAL), drums)
+  return write(values, FINAL, drums)
 }
 
 const parse = word => {
@@ -161,10 +153,9 @@ const show = to => {
   // Whoever jumped here still gets the drums of the chapters before
   order.slice(0, at).forEach((id, i) => { if (!been.has(i)) for (const v of CHAPTERS[id].rows ?? []) mine.rows[v] ??= DRUMS[v] })
   // and the accents and slides of chapter 5
-  if (at > order.indexOf('pattern') && !been.has('pattern') && mine.line == raised(LINE)) mine.line = raised(FINAL)
+  if (at > order.indexOf('pattern') && !been.has('pattern') && mine.line == LINE) mine.line = FINAL
   const values = { ...BASE, ...mine.drums, ...c.set }
-  if (c.part == 2 && !been.has(order.indexOf('grit'))) values.distortion = 1
-  startText = write(values, c.held ? raised(HELD) : mine.line, c.part ? Object.entries(mine.rows).filter(([v]) => !c.rows?.includes(v) || been.has(order[at])) : [], c.solo)
+  startText = write(values, c.held ? HELD : mine.line, c.part ? Object.entries(mine.rows).filter(([v]) => !c.rows?.includes(v) || been.has(order[at])) : [], c.solo)
   been.add(order[at])
   if (!sound.load(startText)) console.error('session refused', startText)
   task = 0
@@ -307,7 +298,7 @@ let peak = .1
 const ribbon = () => {
   wave.getFloatTimeDomainData(samples)
   // Two waves of the note that plays, so high and low ones look alike
-  const note = chapter().held ? 0 : now.notes[now.step]?.note ?? 0
+  const note = ROOT + (chapter().held ? 0 : now.notes[now.step]?.note ?? 0)
   const period = sound.rate() / (65.4 * 2 ** (note / 12)), span = period * 2.1, step = span / 160
   // The start that fits the row before best, so the wave stands still
   let best = 0, least = Infinity
