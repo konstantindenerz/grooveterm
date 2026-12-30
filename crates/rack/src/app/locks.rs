@@ -20,7 +20,7 @@ impl App {
         let timing = self.timing_mut();
         timing.steps = (timing.steps as i32 + by).clamp(1, STEPS as i32) as usize;
         let steps = timing.steps;
-        self.message = format!("Last step is {steps}.");
+        self.message = format!("Last step is {steps}.{}", self.drift());
         self.keep_cursors_inside();
     }
 
@@ -29,7 +29,18 @@ impl App {
         let timing = self.timing_mut();
         timing.triplets = !timing.triplets;
         let scale = if timing.triplets { "Three" } else { "Four" };
-        self.message = format!("{scale} steps to the beat.");
+        self.message = format!("{scale} steps to the beat.{}", self.drift());
+    }
+
+    /// Hint for a pattern that does not end with the bar, so it moves against the other machine.
+    fn drift(&self) -> &'static str {
+        let timing = self.timing(self.machine);
+        let bar = if timing.triplets { 12 } else { 16 };
+        match (bar % timing.steps == 0, timing.triplets) {
+            (true, _) => "",
+            (_, true) => " Drifts, 12 steps fill a bar. R realigns.",
+            (_, false) => " Drifts against the bar. R realigns.",
+        }
     }
 
     /// Step whose locks count at the moment: the one that sounds, or the one being edited.

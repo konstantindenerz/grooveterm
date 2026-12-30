@@ -149,6 +149,7 @@ pub static LIVE: &[Binding] = &[
     ),
     bind("P", "pin or unpin this knob", &[(Char('P'), Pin)]),
     bind("< >", "pattern of other machine", &[(Char('<'), QueueOther(-1)), (Char('>'), QueueOther(1))]),
+    bind("R", "realign both machines", &[(Char('R'), Realign)]),
 ];
 
 static MUTE_KEYS: &[Binding] = &[

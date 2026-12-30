@@ -619,3 +619,42 @@ fn the_help_lists_every_key_in_every_size() {
     }
     assert_eq!(contexts, SIZES.len() * 8);
 }
+
+/// Plays along like [`Late`] and writes down the messages.
+struct Log(std::rc::Rc<std::cell::RefCell<Position>>, std::rc::Rc<std::cell::RefCell<Vec<String>>>);
+
+impl Sound for Log {
+    fn send(&mut self, msg: crate::engine::Msg) -> bool {
+        use crate::engine::Msg::*;
+        let line = match msg {
+            Audition { semitone, .. } => format!("play {semitone}"),
+            Realign => "realign".into(),
+            Run(patterns) => format!("run {patterns:?}"),
+            _ => return true,
+        };
+        self.1.borrow_mut().push(line);
+        true
+    }
+
+    fn position(&self) -> Option<Position> {
+        Some(self.0.borrow().clone())
+    }
+
+    fn read(&mut self, _: &mut Vec<f32>) {}
+}
+
+#[test]
+fn drifting_patterns_get_a_hint_and_can_be_realigned() {
+    let log = std::rc::Rc::<std::cell::RefCell<Vec<String>>>::default();
+    let mut app = app();
+    let at = late(&mut app);
+    app.connect(Box::new(Log(at, log.clone())));
+    press(&mut app, "7%");
+    assert!(app.message.contains("12 steps"), "{}", app.message);
+    press(&mut app, "(((");
+    assert!(app.message.contains("R realigns"));
+    press(&mut app, "(");
+    assert_eq!(app.message, "Last step is 12.");
+    press(&mut app, "R R");
+    assert_eq!(*log.borrow(), ["run [0, 0]", "realign"]);
+}

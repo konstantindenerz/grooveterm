@@ -45,6 +45,7 @@ pub enum Command {
     PinControl(usize),
     TurnPinned(i32),
     QueueOther(i32),
+    Realign,
     // Popups and modes
     OpenJump,
     JumpTo(usize),
@@ -300,6 +301,7 @@ impl App {
             }
             TurnPinned(by) => self.turn_pinned(by),
             QueueOther(by) => self.queue_other(by),
+            Realign => self.realign(),
 
             OpenJump => self.mode = Mode::Jump,
             JumpTo(n) => {
