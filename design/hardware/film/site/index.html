@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>grooveterm: two films</title>
-<meta name="claude:search" content="Two promo films for grooveterm, the acid bassline and drum machine for the terminal, with the full screenplay. Watch the films, click a shot on the storyboard to jump to it, and save the MP4 files for a README. Silver grey page with a black second part and red accents. Also: trailer, product video, storyboard, shot list.">
+<title>grooveterm: four films</title>
+<meta name="claude:search" content="Four promo films for grooveterm, the acid bassline and drum machine for the terminal, with the full screenplay. Watch the films, click a shot on the storyboard to jump to it, and save the MP4 files for a README. Silver grey page with a black second part and red accents. Also: trailer, product video, storyboard, shot list.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Instrument+Sans:wght@400;600&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
@@ -49,6 +49,16 @@ button:hover{background:#c0142a;color:#fff}
 <div class="row"><button data-f="grooveterm-blackout-readme.mp4" hidden>Save README version</button><button data-f="grooveterm-blackout.mp4" hidden>Save master</button><span class="note" id="s2"></span></div>
 </section>
 <section>
+<div class="head"><h2>A track, key by key</h2><p>Film 3, “Track”, <span id="d3"></span>. Someone types a bassline, shapes it, adds the beat and drops it. Drum 6 is a machine of its own here, and the end is a terminal again.</p></div>
+<video id="v3" controls playsinline preload="metadata" poster="track-poster.jpg" src="grooveterm-track.mp4"></video>
+<div class="row"><button data-f="grooveterm-track-readme.mp4" hidden>Save README version</button><button data-f="grooveterm-track.mp4" hidden>Save master</button><span class="note" id="s3"></span></div>
+</section>
+<section class="dark">
+<div class="head"><h2>The deep bass, then Drum 6</h2><p>Film 4, “Dark”, <span id="d4"></span>. The teaser again, with the prompt at the start and Drum 6 rising at the drop.</p></div>
+<video id="v4" controls playsinline preload="metadata" poster="dark-poster.jpg" src="grooveterm-dark.mp4"></video>
+<div class="row"><button data-f="grooveterm-dark-readme.mp4" hidden>Save README version</button><button data-f="grooveterm-dark.mp4" hidden>Save master</button><span class="note" id="s4"></span></div>
+</section>
+<section>
 <h2>Screenplay: Studio</h2>
 <div class="arc" id="a1"></div>
 <p style="margin-top:22px">128 BPM, so a bar takes 1.875 seconds. Every cut lands on a beat. Click a picture to jump there in the film.</p>
@@ -60,11 +70,23 @@ button:hover{background:#c0142a;color:#fff}
 <p style="margin-top:22px">132 BPM, so a bar takes 1.818 seconds. There is a cut every bar until the drop, then every half bar, and near the end on single beats.</p>
 <ol class="board" id="b2"></ol>
 </section>
+<section>
+<h2>Screenplay: Track</h2>
+<div class="arc" id="a3"></div>
+<p style="margin-top:22px">134 BPM, so a bar takes 1.791 seconds. Everything you hear up to the drop is typed in the film.</p>
+<ol class="board" id="b3"></ol>
+</section>
+<section class="dark">
+<h2>Screenplay: Dark</h2>
+<div class="arc" id="a4"></div>
+<p style="margin-top:22px">132 BPM. A cut every bar until the drop, then every half bar.</p>
+<ol class="board" id="b4"></ol>
+</section>
 <section class="red">
 <h2>What is real</h2>
 <div class="facts">
 <div><h3>The panel</h3><p>Every picture on it was recorded from the running program, frame by frame. Nothing was redrawn.</p></div>
-<div><h3>The sound</h3><p>Both tracks come from grooveterm. Only the volume was changed afterwards.</p></div>
+<div><h3>The sound</h3><p>All tracks come from grooveterm. Only the volume was changed afterwards.</p></div>
 <div><h3>The movement</h3><p>Knobs turn with their real values, keys go down with the notes, and the red light follows the low end or the beat.</p></div>
 <div><h3>The case</h3><p>A 3D model. The shape and the red tub lit by LEDs are inspired by the Behringer TD-3-MO. This is an independent project with no connection to Behringer, and you can’t buy this machine.</p></div>
 </div>
@@ -78,7 +100,7 @@ FILMS.forEach((f,k)=>{const v=$('v'+(k+1)),b=$('b'+(k+1));$('d'+(k+1)).textConte
  b.innerHTML=f.shots.map((s,i)=>`<li><button data-t="${s.t}" aria-label="Jump to shot ${i+1}, ${tc(s.t)}"><img loading="lazy" alt="" src="${f.id}-${String(i+1).padStart(2,'0')}.jpg"></button><div class="meta"><time>${tc(s.t)}</time><span class="bar">${esc(s.bar)}</span></div><h3>${esc(s.h)}</h3><p>${esc(s.p)}</p>${s.x?`<p class="txt"><span class="key">${esc(s.x)}</span></p>`:''}</li>`).join('')
  b.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;v.currentTime=+x.dataset.t+.02;v.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});v.play().catch(()=>{})})
  v.addEventListener('timeupdate',()=>{let n=-1;f.shots.forEach((s,i)=>{if(s.t<=v.currentTime+.01)n=i});[...b.children].forEach((l,i)=>l.classList.toggle('on',i==n&&!v.paused))})
- v.addEventListener('play',()=>{const o=$('v'+(2-k));o.pause()})})
+ v.addEventListener('play',()=>{document.querySelectorAll('video').forEach(o=>{if(o!=v)o.pause()})})})
 const dl=async()=>{const d=await window.claude?.use?.('downloads');if(!d)return
  for(const x of document.querySelectorAll('[data-f]')){x.hidden=false;const name=x.textContent;x.onclick=async()=>{x.disabled=true;x.textContent='Loading …';try{const r=await fetch(x.dataset.f);await d.save({filename:x.dataset.f,data:await r.blob()});x.textContent=name}catch{x.textContent='Not saved'}x.disabled=false}}}
 dl().catch(()=>{})
