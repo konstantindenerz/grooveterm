@@ -1,27 +1,30 @@
-# Open points for the next version of the films
+# Plan for films 3 and 4
 
-Collected first, rendered once at the end, and only when the user says so. The panel is being reworked:
-controls get new names (DIRT, GLIDE, SHAPE) and some move. Fit the 3D model to it before recording.
+Films 1 (`studio`) and 2 (`blackout`) stay as they are, so all four can be compared. Everything below goes
+into the new ones. Nothing is rendered until the user says so.
 
-## Decided
+The panel is being reworked: controls get new names (DIRT, GLIDE, SHAPE) and some move. Fit the 3D model to
+it first, then record.
 
-1. **Drum 6 is never shown as a machine.** Both films stay on the panel of Bass 3. The drums only appear as
-   the small grid on the right. Open the drum panel (`0`) and give it its own shots. The model needs a second
-   set of knobs, keys and LEDs for it.
-2. **The end goes back to the flat panel,** so nobody takes it for a device they can buy. The panel fills the
+## Both
+
+1. As polished as films 1 and 2: the 3D machine, cuts on the beat, close-ups, light that follows the music.
+2. **Drum 6 as a machine of its own.** Films 1 and 2 only show it as a small grid. The model needs a second
+   set of knobs, keys and LEDs for the drum panel (`0`).
+3. **Sound: rough, not chirping, and the drums in front.** Square wave, RESO about 60, ENVELOPE 40, DRIVE 80,
+   DIRT 3, many accents, BD DECAY 50, BD TUNE 16. The defaults of the program chirp.
+4. **The end goes back to the flat panel,** so nobody takes it for a device they can buy. The panel fills the
    lower third of the picture, the text stands centred above it.
-3. **A third film builds a track,** to compare it with film 1: type a bassline, shape it, add the beat, drop.
-   `perf.mjs` has it as `track`, `sketch.mjs` makes a flat version with sound.
-4. **No MIDI plug.** MIDI hasn't been tried with real hardware yet.
-5. Caption for the exploded view: "no samples, every sound is made in Rust".
-6. **Sound: rough, not chirping, and the drums in front.** Square wave, RESO about 60, ENVELOPE 40, DRIVE 80,
-   DIRT 3, many accents. BD DECAY 50 and BD TUNE 16, not the short default kick. Drums louder than the bass.
-   The defaults of the program chirp. `track` has this sound, films 1 and 2 still need it.
+5. **No MIDI plug.** MIDI hasn't been tried with real hardware yet.
 
-## Suggested, not decided
+## Film 3, bright
 
-7. Locks in film 1: "the steps remember it" appears while the panel says "STEP 1 no locks". Put the cursor
-   on a step with a lock, and show the knob turning before that.
-8. Patterns in film 1: the caption talks about chaining, the picture doesn't show it.
-9. Fuzz in film 1: one shot instead of two bars. Themes: three bars instead of four.
-10. Film 2: Drum 6 at the drop, and a short `$ grooveterm` at the start.
+6. Builds a track instead of listing features: type a bassline, shape it, write a knob move into the steps,
+   add the beat key by key, drop. `perf.mjs` has it as `track`, `sketch.mjs` makes a flat version with sound.
+7. Three bars of themes. Exploded view with "no samples, every sound is made in Rust".
+8. The cursor stands on a step with a lock when "the steps remember it" appears.
+
+## Film 4, dark
+
+9. The teaser again, with a short `$ grooveterm` at the start and Drum 6 lighting up at the drop.
+   Not written yet.
