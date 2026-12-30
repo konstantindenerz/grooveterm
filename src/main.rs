@@ -231,6 +231,9 @@ fn start() -> io::Result<()> {
         Ok(audio) => app.connect(Box::new(audio)),
         Err(e) => notices.push_front(format!("No sound: {e}")),
     }
+    if !has_true_colour(|name| std::env::var(name).ok()) {
+        notices.push_back("No sign of true colour. If this looks wrong, try another terminal.".into());
+    }
 
     let mut keeper = Keeper::new(&app, session, known);
     if keeper.warning().is_some() || !notices.is_empty() {
@@ -255,6 +258,12 @@ fn start() -> io::Result<()> {
     }
     // Without a terminal nothing can be drawn, that is no mistake after a signal
     if stop.load(Relaxed) { Ok(()) } else { result }
+}
+
+/// Terminals have no reliable way to tell. Most of those that can say so in `COLORTERM`.
+fn has_true_colour(variable: impl Fn(&str) -> Option<String>) -> bool {
+    variable("COLORTERM").is_some_and(|v| v == "truecolor" || v == "24bit")
+        || variable("TERM").is_some_and(|v| v.ends_with("-direct"))
 }
 
 const RENDER_RATE: u32 = 48000;
@@ -309,4 +318,18 @@ fn run(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn true_colour_is_read_from_the_environment() {
+        let with = |name: &'static str, value: &'static str| {
+            has_true_colour(move |n| (n == name).then(|| value.to_string()))
+        };
+        assert!(with("COLORTERM", "truecolor") && with("COLORTERM", "24bit") && with("TERM", "xterm-direct"));
+        assert!(!with("COLORTERM", "") && !with("TERM", "xterm-256color"));
+    }
 }
