@@ -107,7 +107,7 @@ for i,sh in enumerate(SHOTS):
     c=bpy.data.cameras.new('s%d'%i); o=bpy.data.objects.new('s%d'%i,c); s.collection.objects.link(o); sh.cam=o; c.dof.use_dof=True; c.clip_end=5000; o.rotation_mode='QUATERNION'; prev=None
     fa,fb=int((T0+sh.b0*BAR)*FPS)-2,int((T0+sh.b1*BAR)*FPS)+3
     for fr_ in range(fa,fb):
-        b=(fr_/FPS-T0)/BAR; p,t,lens,fs,fo=sh.at(b); up=tilt@V(0,4.75*ease(clamp((b-FLAT-.15)/.7)) if b>=FLAT else 0,0); p,t,fo=p+up,t+up,fo+up; q=fr_/FPS*.55+i*7.3; dist=(t-p).length
+        b=(fr_/FPS-T0)/BAR; p,t,lens,fs,fo=sh.at(b); up=tilt@V(0,4.75*ease(clamp((b-FLAT-.1)/.45)) if b>=FLAT else 0,0); p,t,fo=p+up,t+up,fo+up; q=fr_/FPS*.55+i*7.3; dist=(t-p).length
         j=Vector((noise.noise((q,0,0)),noise.noise((0,q,5)),noise.noise((3,0,q))))*sh.hand*dist
         p=p+j; t=t+Vector((j.z,j.x,j.y))*.5
         stage.aim(o,p,t)
@@ -164,7 +164,9 @@ def state(fr_):
         else: g=pop(b,SINCE[fr_]+.05+.10*(x+7)/14+.03*kind)
         return max(.015,g*sink)
     for o in R['decks'][deck]:
-        n=o.name; x=o.location.x
+        n=o.name; x=o.location.x; gone=out(0 if n.startswith('knob') and o.location.y>1.8 else 1 if n.startswith('knob') else 2,x)<.02
+        if n.startswith(('knob','key','slot')): # in the flat picture nothing of them is left
+            for q in(o,*o.children_recursive): q.hide_render=gone
         if n.startswith('knob'): o.scale.z=out(0 if o.location.y>1.8 else 1,x)
         elif n.startswith('key'): q=out(2,x); o.location.z=.006-.144*(1-min(1.15,q))-.075*down.get(n[4:].split('.')[0],0)*(q>.5)
         elif n.startswith(('leds','dleds','grid')): q=out(3,0); o.scale.z=q; o.hide_render=q<.05

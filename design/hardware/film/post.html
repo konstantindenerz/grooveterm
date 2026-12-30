@@ -66,8 +66,8 @@ const TRACK=d=>{const T=b=>d.start+b*d.bar,L=[
  const Y=[380,610,840],WORDS=[['terminal UI','drawn with Ratatui'],['sound engine in Rust','no samples'],['runs in your terminal','or browser, as WebAssembly']]
  return (t,n)=>{for(const[a,b,p]of L)if(t>=T(a)&&t<T(b))label(96,H-150,p,t-T(a),T(b)-t)
   const q=d.anchor?.[n];if(q)WORDS.forEach(([a,b],i)=>{const at=T(21.25+.25*i);if(t>=at&&t<T(22.65))layer(q[i],Y[i],a,b,t-at,T(22.65)-t)})
-  prompt(t,.3,.42,1.42);if(t>T(24.75))cardTop(t-T(24.75),d.end-t)}}
-const DARK=d=>{const T=b=>d.start+b*d.bar;return t=>{prompt(t,.3,.42,1.42);if(t>T(12.75))cardTop(t-T(12.75),d.end-t)}}
+  prompt(t,.3,.42,1.42);if(t>T(24.55))cardTop(t-T(24.55),d.end-t)}}
+const DARK=d=>{const T=b=>d.start+b*d.bar;return t=>{prompt(t,.3,.42,1.42);if(t>T(12.55))cardTop(t-T(12.55),d.end-t)}}
 window.post={async frame(name,n,d,url){const t=n/d.fps;let im=null
   g.globalCompositeOperation='source-over';g.globalAlpha=1;g.filter='none';g.fillStyle='#000';g.fillRect(0,0,W,H)
   const bright=name=='studio'||name=='track';if(!(name!='blackout'&&t<1.4)&&!(name=='blackout'&&n>=805)){im=await createImageBitmap(await(await fetch(`/out/${name}/${String(n).padStart(4,'0')}.png`)).blob())
