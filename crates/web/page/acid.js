@@ -523,7 +523,7 @@ $('l-guide').textContent = page.link_guide
 $('l-panel').textContent = page.link_panel
 $('card').innerHTML = `<h1>${html(page.title)}</h1><p>${html(page.intro)}</p><p><button id="go" class="go">${html(page.start)}</button> <button id="listen">${html(page.listen)}</button></p>
 <div id="parts" hidden>${parts}</div>
-<p class="dim">${html(page.sound_hint)} ${html(page.speaker_hint)}</p><p class="dim">${html(page.inspiration)}</p><p class="dim small">${html(page.notice)}</p>`
+<p class="dim">${html(page.hint)}</p>`
 panel.ready.then(() => {
   for (const [what, n, machine, , name] of panel.tell(0)) if (what == 'control') index[machine == 'Drums' && name in index ? 'drum ' + name : name] ??= +n
   aim()
