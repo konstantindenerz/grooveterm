@@ -4,7 +4,7 @@
 //! out in the 606 kit of Phosphor. Where the schematic leaves a time open it is chosen by hand.
 //! The clap is not part of a 606.
 
-use super::{Noise, one_pole, square};
+use super::{HalfBand, Noise, one_pole, square};
 use crate::controls::*;
 use crate::song::{BD, CH, CP, CY, HT, LT, OH, SD};
 use std::f64::consts::{PI, TAU};
@@ -51,6 +51,7 @@ pub struct Drums {
     metal_bands: [Filter; 2],
     hat_hp: Filter,
     cymbal_hp: [Filter; 2],
+    shaper: Shaper,
     tone: f64,
     noise: Noise,
 }
@@ -63,13 +64,14 @@ struct Coefs {
     snappy: f64,
     tom_ratio: f64,
     hat_length: f64,
-    distortion: bool,
 }
 
 /// Settings that would click if they changed at once.
 #[derive(Clone, Copy, Default)]
 struct Mix {
     levels: [f64; 5],
+    /// 0 is the plain sound, 1 the distorted one
+    distortion: f64,
     drive: f64,
     tone: f64,
     dist_level: f64,
@@ -81,6 +83,7 @@ impl Mix {
         for (now, to) in self.levels.iter_mut().zip(to.levels) {
             *now += (to - *now) * speed;
         }
+        self.distortion += (to.distortion - self.distortion) * speed;
         self.drive += (to.drive - self.drive) * speed;
         self.tone += (to.tone - self.tone) * speed;
         self.dist_level += (to.dist_level - self.dist_level) * speed;
@@ -123,6 +126,36 @@ impl Filter {
     }
 }
 
+/// Clips softly at four times the sample rate, so that the overtones do not fold back.
+struct Shaper {
+    up: [HalfBand; 2],
+    down: [HalfBand; 2],
+}
+
+impl Shaper {
+    fn new() -> Self {
+        Shaper { up: [HalfBand::new(), HalfBand::new()], down: [HalfBand::new(), HalfBand::new()] }
+    }
+
+    fn run(&mut self, x: f64) -> f64 {
+        let [first, second] = &mut self.up;
+        let pair = first.double(x).map(|x| self.down[1].run(second.double(x).map(f64::tanh)));
+        self.down[0].run(pair)
+    }
+}
+
+impl HalfBand {
+    /// The other way round: doubles the sample rate without adding mirror images.
+    fn double(&mut self, x: f64) -> [f64; 2] {
+        self.past[self.at] = x;
+        self.at = (self.at + 1) % Self::LEN;
+        let ago = |n: usize| self.past[(self.at + Self::LEN - 1 - n) % Self::LEN];
+        let middle = Self::PAIRS - 1;
+        let sides = self.taps.iter().enumerate().map(|(i, t)| t * (ago(middle - i) + ago(middle + 1 + i)));
+        [2.0 * sides.sum::<f64>(), ago(middle)]
+    }
+}
+
 fn fall(t: f64, seconds: f64) -> f64 {
     (-t / seconds).exp()
 }
@@ -156,6 +189,7 @@ impl Drums {
             metal_bands: METAL_BANDS_HZ.map(|hz| Filter::new(hz, METAL_BAND_Q, rate)),
             hat_hp: Filter::new(3600.0, 0.7, rate),
             cymbal_hp: [2200.0, 4100.0].map(|hz| Filter::new(hz, 0.7, rate)),
+            shaper: Shaper::new(),
             tone: 0.0,
             noise: Noise::new(0x606),
         }
@@ -171,10 +205,10 @@ impl Drums {
             snappy: 0.25 + k(SNAPPY) * 1.5,
             tom_ratio: ((k(TOM_TUNE) - 0.45) * 1.2).exp2(),
             hat_length: ((k(HAT_DECAY) - 0.38) * 2.4).exp2(),
-            distortion: knobs[DISTORTION] == 1,
         };
         self.mix_target = Mix {
             levels: [BD_LEVEL, SD_LEVEL, TOM_LEVEL, CYMBAL_LEVEL, HAT_LEVEL].map(|i| k(i).powf(1.6)),
+            distortion: knobs[DISTORTION] as f64,
             drive: 1.0 + k(DIST_DRIVE).powi(2) * 40.0,
             tone: one_pole(700.0 * (k(DIST_TONE) * 4.4).exp2(), self.rate),
             dist_level: k(DIST_LEVEL) * 1.3,
@@ -202,9 +236,10 @@ impl Drums {
         for h in &mut self.hits {
             h.t += 1.0 / self.rate;
         }
-        if self.c.distortion {
-            self.tone += ((y * self.mix.drive).tanh() - self.tone) * self.mix.tone;
-            y = self.tone * self.mix.dist_level;
+        // Fades below what can be heard, then rests
+        if self.mix.distortion > 1e-5 {
+            self.tone += (self.shaper.run(y * self.mix.drive) - self.tone) * self.mix.tone;
+            y += (self.tone * self.mix.dist_level - y) * self.mix.distortion;
         }
         (y * self.mix.volume).tanh()
     }
@@ -294,11 +329,23 @@ mod tests {
 
     const RATE: f64 = 48000.0;
 
-    fn strike(voice: usize, seconds: f64) -> Vec<f64> {
-        let mut drums = Drums::new(RATE);
+    fn kit(rate: f64) -> Drums {
+        let mut drums = Drums::new(rate);
         drums.set(&start_values());
-        drums.hit(voice, false);
-        (0..(seconds * RATE) as usize).map(|_| drums.tick()).collect()
+        drums
+    }
+
+    /// Voices hit at the same time.
+    fn strike_at(rate: f64, voices: &[usize], seconds: f64) -> Vec<f64> {
+        let mut drums = kit(rate);
+        for voice in voices {
+            drums.hit(*voice, false);
+        }
+        (0..(seconds * rate) as usize).map(|_| drums.tick()).collect()
+    }
+
+    fn strike(voice: usize, seconds: f64) -> Vec<f64> {
+        strike_at(RATE, &[voice], seconds)
     }
 
     fn strongest(sound: &[f64], from: usize, to: usize) -> usize {
@@ -312,6 +359,46 @@ mod tests {
         assert!((350..366).contains(&strongest(&strike(SD, 0.1), 250, 600)));
         let toms = [LT, HT].map(|v| strongest(&strike(v, 0.3)[1200..], 80, 500));
         assert!((146..154).contains(&toms[0]) && (292..308).contains(&toms[1]), "{toms:?}");
+    }
+
+    #[test]
+    fn distortion_does_not_fold_back() {
+        // The fifth overtone of 6100 Hz is above half the sample rate and would land on 17500 Hz
+        let tone = |i: usize| 41.0 * (TAU * 6100.0 * i as f64 / RATE).sin();
+        let mut shaper = Shaper::new();
+        let smooth: Vec<f64> = (0..9600).map(|i| shaper.run(tone(i))).collect();
+        let plain: Vec<f64> = (0..9600).map(|i| tone(i).tanh()).collect();
+        let folded =
+            |sound: &[f64]| 20.0 * (level(sound, 17500.0, RATE) / level(sound, 6100.0, RATE)).log10();
+        assert!(folded(&plain) > -20.0);
+        assert!(folded(&smooth) < -55.0, "{} dB", folded(&smooth));
+    }
+
+    #[test]
+    fn switching_the_distortion_does_not_click() {
+        let mut knobs = start_values();
+        (knobs[DIST_DRIVE], knobs[DIST_LEVEL], knobs[DIST_TONE]) = (80, 99, 0);
+        let largest_step = |before: i32, after: i32| {
+            let mut knobs = knobs;
+            let mut drums = kit(RATE);
+            knobs[DISTORTION] = before;
+            drums.set(&knobs);
+            drums.hit(BD, false);
+            let mut sound = vec![];
+            for i in 0..4800 {
+                if i == 1200 {
+                    knobs[DISTORTION] = after;
+                    drums.set(&knobs);
+                }
+                sound.push(drums.tick());
+            }
+            sound[1150..].windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f64::max)
+        };
+        let steady = largest_step(0, 0).max(largest_step(1, 1));
+        for (before, after) in [(0, 1), (1, 0)] {
+            let switched = largest_step(before, after);
+            assert!(switched < 1.5 * steady, "{switched} instead of {steady}");
+        }
     }
 
     #[test]
