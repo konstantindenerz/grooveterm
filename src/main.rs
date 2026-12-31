@@ -341,7 +341,7 @@ fn start() -> io::Result<()> {
         }
         // The hooks have put the terminal back and said what happened
         Err(_) => (
-            Err(io::Error::other("grooveterm ran into a mistake of its own.")),
+            Err(io::Error::other("grooveterm crashed. That is a bug in the program.")),
             rescue(&app, place.as_deref()),
         ),
     };
