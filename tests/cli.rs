@@ -52,3 +52,31 @@ fn a_broken_theme_is_reported_and_skipped() {
     let error = String::from_utf8_lossy(&out.stderr);
     assert!(error.contains("mine.toml") && error.contains("line 1"), "{error}");
 }
+
+#[test]
+fn a_render_says_what_it_wrote() {
+    let dir = folder("render");
+    let out = run(&dir, &["--render", "a.wav", "--bars", "8"]);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "Wrote 8 bars, 15.0 s, to a.wav.\n");
+    assert_eq!(fs::metadata(dir.join("a.wav")).unwrap().len(), 44 + 720000 * 2);
+
+    let out = run(&dir, &["--render", "b.wav", "--bars", "1", "--bits", "24", "--stems"]);
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(said, "Wrote 1 bar, 1.9 s, to b.wav, b-bass.wav and b-drums.wav.\n");
+    let files = ["b.wav", "b-bass.wav", "b-drums.wav"].map(|name| fs::read(dir.join(name)).unwrap());
+    for file in &files {
+        assert_eq!((file.len(), file[34]), (44 + 90000 * 3, 24));
+    }
+    assert!(files[0] != files[1] && files[0] != files[2] && files[1] != files[2]);
+}
+
+#[test]
+fn wrong_values_for_a_render_are_refused() {
+    let dir = folder("values");
+    for wrong in [["--bars", "0"], ["--bars", "x"], ["--bars", "1000"], ["--bits", "8"], ["--bits", "x"]] {
+        let out = run(&dir, &[&["--render", "a.wav"], &wrong[..]].concat());
+        assert_eq!(out.status.code(), Some(2), "{wrong:?}");
+        assert!(String::from_utf8_lossy(&out.stderr).starts_with(wrong[0]), "{wrong:?}");
+        assert!(!dir.join("a.wav").exists(), "{wrong:?}");
+    }
+}

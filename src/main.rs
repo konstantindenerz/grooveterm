@@ -7,6 +7,7 @@ mod td3;
 
 use audio::Audio;
 use keeper::Keeper;
+use rack::controls::Machine;
 use rack::{App, Song};
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{DisableMouseCapture, EnableMouseCapture, Event};
@@ -33,6 +34,10 @@ usage: grooveterm [options]
   --half-blocks     for terminals without the Unicode 13 block glyphs
   --render FILE     write the session to a WAV file instead of playing
   --bars N          length of the WAV file, 4 if not given
+  --bits 16|24      sample size of the WAV file, 16 if not given
+  --stems           also write the bassline and the drums alone, for out.wav to
+                    out-bass.wav and out-drums.wav. Each one passes the limiter
+                    alone, so the two do not add up exactly to the mix
 
   --midi-list       show the MIDI ports
   --midi-in PORT    play from this port, number or part of the name
@@ -59,6 +64,8 @@ struct Args {
     session: Option<PathBuf>,
     render: Option<PathBuf>,
     bars: Option<u32>,
+    bits: Option<u16>,
+    stems: bool,
     midi: midi::Settings,
     midi_list: bool,
     exchange: Option<Exchange>,
@@ -81,7 +88,18 @@ fn parse_args() -> Result<Args, String> {
             "--half-blocks" => args.half_blocks = true,
             "--session" => args.session = Some(value()?.into()),
             "--render" => args.render = Some(value()?.into()),
-            "--bars" => args.bars = Some(value()?.parse().map_err(|_| "--bars needs a number")?),
+            "--bars" => {
+                let bars = value()?.parse().ok().filter(|n| (1..=MAX_BARS).contains(n));
+                args.bars = Some(bars.ok_or(format!("--bars needs a number from 1 to {MAX_BARS}"))?);
+            }
+            "--bits" => {
+                args.bits = Some(match value()?.as_str() {
+                    "16" => 16,
+                    "24" => 24,
+                    _ => return Err("--bits is 16 or 24".into()),
+                })
+            }
+            "--stems" => args.stems = true,
             "--midi-list" => args.midi_list = true,
             "--midi-in" => args.midi.input = Some(value()?),
             "--midi-out" => args.midi.output = Some(value()?),
@@ -171,6 +189,39 @@ fn exchange(
     }
 }
 
+/// Writes the mix, and with `stems` each machine alone next to it. Returns what to tell the user.
+fn render(app: &App, path: &Path, bars: u32, bits: u16, stems: bool) -> io::Result<String> {
+    let mut files = vec![(path.to_path_buf(), None)];
+    if stems {
+        files.push((stem(path, "bass"), Some(Machine::Bass)));
+        files.push((stem(path, "drums"), Some(Machine::Drums)));
+    }
+    let mut seconds = 0.0;
+    for (file, only) in &files {
+        let samples = app.render(RENDER_RATE, bars, *only);
+        seconds = samples.len() as f64 / RENDER_RATE as f64;
+        rack::write_wav(file, RENDER_RATE, bits, &samples).map_err(|e| files::at(file, e))?;
+    }
+    let names: Vec<_> = files.iter().map(|(file, _)| file.display().to_string()).collect();
+    let names = match &names[..] {
+        [mix, bass, drums] => format!("{mix}, {bass} and {drums}"),
+        _ => names.concat(),
+    };
+    let unit = if bars == 1 { "bar" } else { "bars" };
+    Ok(format!("Wrote {bars} {unit}, {seconds:.1} s, to {names}."))
+}
+
+/// `out.wav` becomes `out-bass.wav`.
+fn stem(path: &Path, machine: &str) -> PathBuf {
+    let mut name = path.file_stem().unwrap_or_default().to_os_string();
+    name.push(format!("-{machine}"));
+    if let Some(extension) = path.extension() {
+        name.push(".");
+        name.push(extension);
+    }
+    path.with_file_name(name)
+}
+
 fn main() -> ExitCode {
     match start() {
         Ok(()) => ExitCode::SUCCESS,
@@ -210,8 +261,9 @@ fn start() -> io::Result<()> {
     // Starting over would replace a broken file with the first change, so better stop here
     let known = session.as_deref().map(|path| files::load_session(&mut app, path)).transpose()?.flatten();
     if let Some(path) = args.render {
-        let samples = app.render(RENDER_RATE, args.bars.unwrap_or(4));
-        return rack::write_wav(&path, RENDER_RATE, &samples).map_err(|e| files::at(&path, e));
+        let text = render(&app, &path, args.bars.unwrap_or(4), args.bits.unwrap_or(16), args.stems)?;
+        println!("{text}");
+        return Ok(());
     }
 
     if let Some(job) = args.exchange {
@@ -267,6 +319,8 @@ fn has_true_colour(variable: impl Fn(&str) -> Option<String>) -> bool {
 }
 
 const RENDER_RATE: u32 = 48000;
+/// 100 minutes at the slowest tempo
+const MAX_BARS: u32 = 999;
 
 fn run(
     terminal: &mut DefaultTerminal,
@@ -329,6 +383,13 @@ fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stems_get_their_names_from_the_mix() {
+        assert_eq!(stem(Path::new("a/out.wav"), "bass"), Path::new("a/out-bass.wav"));
+        assert_eq!(stem(Path::new("out.take.wav"), "drums"), Path::new("out.take-drums.wav"));
+        assert_eq!(stem(Path::new("out"), "bass"), Path::new("out-bass"));
+    }
 
     #[test]
     fn true_colour_is_read_from_the_environment() {

@@ -300,10 +300,15 @@ impl App {
         Ok(())
     }
 
-    /// Plays the session from the start without a sound card.
-    pub fn render(&self, rate: u32, bars: u32) -> Vec<f32> {
-        let seconds = bars as f64 * 240.0 / self.song.knobs[crate::controls::TEMPO] as f64;
-        let mut engine = Engine::new(rate as f64, self.song);
+    /// Plays the session from the start without a sound card. With `only` the other machine is
+    /// silent, as if it were muted.
+    pub fn render(&self, rate: u32, bars: u32, only: Option<Machine>) -> Vec<f32> {
+        let mut song = self.song;
+        if let Some(machine) = only {
+            song.machine_muted[machine.other() as usize] = true;
+        }
+        let seconds = bars as f64 * 240.0 / song.knobs[crate::controls::TEMPO] as f64;
+        let mut engine = Engine::new(rate as f64, song);
         engine.handle(Msg::Run(self.decks.map(|d| d.pattern)));
         (0..(seconds * rate as f64) as usize).map(|_| engine.tick()).collect()
     }
@@ -343,6 +348,36 @@ mod tests {
         app.pinned = Some(CUTOFF);
         other.restore(&app.session()).unwrap();
         assert_eq!(other.pinned, Some(CUTOFF));
+    }
+
+    #[test]
+    fn a_stem_holds_one_machine_alone() {
+        let app = App::new(Song::default(), 1);
+        let mix = app.render(48000, 1, None);
+        let stems = Machine::ALL.map(|m| app.render(48000, 1, Some(m)));
+        // One bar at 128 beats per minute
+        assert_eq!(mix.len(), 90000);
+        for (m, stem) in stems.iter().enumerate() {
+            assert_eq!(stem.len(), mix.len());
+            assert!(stem.iter().any(|y| y.abs() > 0.05) && stem != &mix);
+            let mut muted = App::new(Song::default(), 1);
+            muted.song.machine_muted[1 - m] = true;
+            assert!(stem == &muted.render(48000, 1, None));
+        }
+    }
+
+    #[test]
+    fn the_export_differs_from_cut_off_values_by_one_at_most() {
+        let samples = App::new(Song::default(), 1).render(48000, 2, None);
+        let path = std::env::temp_dir().join(format!("grooveterm-rounding-{}.wav", std::process::id()));
+        crate::wav::write(&path, 48000, 16, &samples).unwrap();
+        let wav = std::fs::read(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let written = wav[44..].chunks(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as i32);
+        let cut = samples.iter().map(|s| (s.clamp(-1.0, 1.0) * 32767.0) as i16 as i32);
+        let off: Vec<i32> = written.zip(cut).map(|(new, old)| (new - old).abs()).collect();
+        assert_eq!(off.len(), samples.len());
+        assert_eq!(off.iter().max(), Some(&1));
     }
 
     #[test]
