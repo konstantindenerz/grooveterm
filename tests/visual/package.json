@@ -1,0 +1,14 @@
+{
+  "name": "grooveterm-visual",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pretest": "sh ../../crates/web/build.sh",
+    "test": "playwright test",
+    "preupdate": "sh ../../crates/web/build.sh",
+    "update": "playwright test --update-snapshots"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}
