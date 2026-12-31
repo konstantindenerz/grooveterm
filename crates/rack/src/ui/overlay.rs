@@ -4,7 +4,7 @@ use super::Panel;
 use super::tracks::note_name;
 use crate::app::{Command, Mode};
 use crate::controls::*;
-use crate::keymap::{Binding, Context, EVERYWHERE, Key, LIVE, bindings};
+use crate::keymap::{ALL, Binding, Context, EVERYWHERE, Key, LIVE, bindings};
 use crate::skin::Emblem;
 use crate::song::{Gate, Step, VOICES};
 use panelkit::layout::{below, center, columns, inset, row};
@@ -23,6 +23,47 @@ fn key_bar(bindings: &'static [Binding], width: usize) -> (String, Vec<(u16, &'s
         bar += if n > 0 { "  …" } else { "…" };
     }
     (bar, (0..n).map(|i| (len(i) as u16, shown[i])).collect())
+}
+
+/// Column of the list of all keys, and the space between two of them
+const LIST_WIDTH: u16 = 36;
+const LIST_GAP: u16 = 2;
+
+/// A line of the list of all keys. Keys come with the room they get and with what they do
+enum Line {
+    Blank,
+    Title(&'static str),
+    Keys(u16, &'static str, &'static str),
+}
+
+/// Room for the keys of a table in the list of all keys, so that the texts start in one line.
+fn label_width(table: &[Binding]) -> u16 {
+    let widths = table.iter().filter_map(Binding::listed).map(|(keys, _)| keys.chars().count() as u16 + 2);
+    widths.max().unwrap_or(0)
+}
+
+/// Every key table under its title, in columns of `rows` lines.
+fn key_columns(rows: usize) -> Vec<Vec<Line>> {
+    let mut columns = vec![vec![]];
+    for (title, table) in ALL {
+        let width = label_width(table);
+        let keys = table.iter().filter_map(Binding::listed).map(|(keys, does)| Line::Keys(width, keys, does));
+        let group: Vec<_> = std::iter::once(Line::Title(title)).chain(keys).collect();
+        let column: &mut Vec<Line> = columns.last_mut().expect("starts with one");
+        // A group stays in one piece if a column can hold it
+        match column.len() {
+            0 => {}
+            used if used + 1 + group.len() <= rows => column.push(Line::Blank),
+            _ => columns.push(vec![]),
+        }
+        for line in group {
+            if columns.last().is_some_and(|c| c.len() == rows) {
+                columns.push(vec![]);
+            }
+            columns.last_mut().expect("starts with one").push(line);
+        }
+    }
+    columns
 }
 
 /// What is on a step, in words.
@@ -212,7 +253,10 @@ impl Panel<'_> {
     /// Keys of the panel or of the letters on the left, keys of the section on the right. The live
     /// keys follow where there is room.
     pub fn help(&mut self, area: Rect) {
-        let writing = self.app.mode == Mode::Help { writing: true };
+        let Mode::Help { writing, page } = self.app.mode else { return };
+        if page > 0 {
+            return self.all_keys(area, page - 1);
+        }
         let bass = self.app.machine == Machine::Bass;
         let (first, second) = match (writing, bass) {
             (true, true) => (bindings(Context::Piano), &[][..]),
@@ -236,11 +280,13 @@ impl Panel<'_> {
         let left_side = lines(first) + if writing { notes.len() as u16 + 1 } else { 0 };
         let height = left_side.max(right_side + if writing { 0 } else { notes.len() as u16 + 1 });
         let title = if writing { "HELP, LETTER KEYS" } else { "HELP" };
-        let inner = self.popup(
-            center(area, 76, height + 5),
-            title,
-            "Any key closes this. A click on a key presses it.",
-        );
+        let place = center(area, 76, height + 5);
+        let more = "? all keys";
+        let footer = format!("{more}. Any other key closes this. A click on a key presses it.");
+        let inner = self.popup(place, title, &footer);
+        let last =
+            Rect { x: place.x + 3, y: place.bottom().saturating_sub(2), width: more.len() as u16, height: 1 };
+        self.hits.add(last, Command::OpenHelp);
         let [left, right] = columns(inner, [(37, 1), (34, 1)]);
 
         let used = self.key_list(left, first, if writing { 11 } else { 8 });
@@ -259,6 +305,38 @@ impl Panel<'_> {
         for (i, line) in notes.iter().enumerate() {
             let y = place.bottom() - (notes.len() - i) as u16;
             self.buf.text(place.x, y, line, Ink::new(GREY));
+        }
+    }
+
+    /// The list of all keys. What does not fit is on further pages, and a page that is not there
+    /// counts from the first one again.
+    fn all_keys(&mut self, area: Rect, page: usize) {
+        let columns = key_columns(area.height.saturating_sub(5).max(1) as usize);
+        let stride = LIST_WIDTH + LIST_GAP;
+        let fit = ((area.width.saturating_sub(6) + LIST_GAP) / stride).max(1) as usize;
+        let pages = columns.len().div_ceil(fit);
+        let page = page % pages;
+        let shown = fit.min(columns.len()) as u16;
+        let tallest = columns.iter().map(Vec::len).max().unwrap_or(0) as u16;
+        let (title, footer) = if pages > 1 {
+            let footer = "? or ↓ next page, ↑ page before. Any other key closes this.";
+            (format!("ALL KEYS {}/{pages}", page + 1), footer)
+        } else {
+            ("ALL KEYS".into(), "Any key but ? and the arrows closes this.")
+        };
+        let inner = self.popup(center(area, shown * stride - LIST_GAP + 6, tallest + 5), &title, footer);
+        let on_page = columns.iter().skip(page * fit).take(fit);
+        for (column, x) in on_page.zip((inner.x..).step_by(stride as usize)) {
+            for (line, y) in column.iter().zip(inner.y..) {
+                match *line {
+                    Line::Blank => {}
+                    Line::Title(title) => self.buf.text(x, y, title, Ink::new(GREY).bold()),
+                    Line::Keys(width, keys, does) => {
+                        self.buf.text(x, y, keys, Ink::new(self.theme.trace()).bold());
+                        self.buf.text(x + width, y, does, Ink::new(WHITE));
+                    }
+                }
+            }
         }
     }
 
@@ -305,6 +383,22 @@ impl Panel<'_> {
                     _ => Command::PickEmblem(i),
                 };
                 self.hits.add(Choices::line(column, i), command);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_entry_of_the_list_of_all_keys_fits_its_column() {
+        for (title, table) in ALL {
+            assert!(title.len() <= LIST_WIDTH as usize, "{title}");
+            for (keys, does) in table.iter().filter_map(Binding::listed) {
+                let width = label_width(table) as usize + does.chars().count();
+                assert!(width <= LIST_WIDTH as usize, "{keys} {does} in {title}");
             }
         }
     }

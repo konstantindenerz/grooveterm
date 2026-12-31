@@ -53,7 +53,9 @@ pub enum Command {
     // Popups and modes
     OpenJump,
     JumpTo(usize),
+    /// In the help it goes on to the list of all keys, and there to the next page
     OpenHelp,
+    TurnPage(i32),
     OpenThemes,
     CancelThemes,
     Close,
@@ -143,6 +145,8 @@ pub enum Mode {
     /// Also returns to playing with letters
     Help {
         writing: bool,
+        /// 0 for the keys that work here, from 1 the pages of the list of all keys
+        page: usize,
     },
     /// Keeps the choice to return to
     Themes(Choice),
@@ -344,7 +348,16 @@ impl App {
                     self.select(control);
                 }
             }
-            OpenHelp => self.mode = Mode::Help { writing: self.is_writing() },
+            OpenHelp => {
+                self.mode = match self.mode {
+                    Mode::Help { writing, page } => Mode::Help { writing, page: page + 1 },
+                    _ => Mode::Help { writing: self.is_writing(), page: 0 },
+                }
+            }
+            TurnPage(by) => match &mut self.mode {
+                Mode::Help { page, .. } if *page > 0 => *page = (*page as i32 + by).max(1) as usize,
+                _ => self.carry_out(Close),
+            },
             OpenThemes => self.mode = Mode::Themes(self.skin.choice.clone()),
             CancelThemes => {
                 if let Mode::Themes(before) = std::mem::replace(&mut self.mode, Mode::Normal) {
@@ -352,7 +365,7 @@ impl App {
                 }
             }
             Close if matches!(self.mode, Mode::Mute { .. }) => self.end_mute(),
-            Close if self.mode == Mode::Help { writing: true } => self.mode = Mode::Write,
+            Close if matches!(self.mode, Mode::Help { writing: true, .. }) => self.mode = Mode::Write,
             Close => {
                 self.mode = Mode::Normal;
                 self.recorded = None;

@@ -798,6 +798,94 @@ fn the_help_lists_every_key_in_every_size() {
     assert_eq!(contexts, SIZES.len() * 8);
 }
 
+/// The pages of the list of all keys, one text for each.
+fn all_keys(app: &mut App, width: u16, height: u16) -> Vec<String> {
+    press(app, "??");
+    let first = text(&draw(app, width, height));
+    let pages = match first.split_once("ALL KEYS 1/") {
+        Some((_, rest)) => rest.split(' ').next().unwrap().parse().unwrap(),
+        None => 1,
+    };
+    let mut shown = vec![first];
+    for page in 2..=pages {
+        app.key(Key::Down);
+        shown.push(text(&draw(app, width, height)));
+        assert!(shown.last().unwrap().contains(&format!("ALL KEYS {page}/{pages}")), "{width}x{height}");
+    }
+    shown
+}
+
+#[test]
+fn a_second_question_mark_lists_the_keys_of_every_place() {
+    for (width, height) in SIZES {
+        let mut app = app();
+        let shown = all_keys(&mut app, width, height);
+        assert!(shown[0].contains("ALL KEYS"), "{width}x{height}");
+        let mut listed = 0;
+        for (title, table) in keymap::ALL {
+            assert!(shown.iter().any(|page| page.contains(title)), "{title} at {width}x{height}");
+            for (label, does) in table.iter().filter_map(|b| b.listed()) {
+                let found = shown.iter().any(|page| {
+                    let places = page.match_indices(label);
+                    places.into_iter().any(|(at, _)| page[at + label.len()..].trim_start().starts_with(does))
+                });
+                assert!(found, "{label} {does} at {width}x{height}");
+                listed += 1;
+            }
+        }
+        assert!(listed > 90);
+    }
+}
+
+#[test]
+fn the_list_of_all_keys_names_the_keys_the_key_bar_leaves_out() {
+    let mut app = app();
+    let shown = all_keys(&mut app, 80, 24).join("");
+    for entry in ["x      step off", "v b    accent, slide", "Ctrl+Z  undo, Ctrl+Y redo"] {
+        assert!(shown.contains(entry), "{entry}");
+    }
+}
+
+#[test]
+fn the_help_says_how_to_get_to_all_keys_and_any_other_key_closes_both() {
+    for keys in ["1", "07", "i", "0i"] {
+        let mut app = app();
+        press(&mut app, keys);
+        let (mode, song) = (app.mode.clone(), app.song);
+        press(&mut app, "?");
+        assert!(text(&draw(&mut app, 80, 24)).contains("? all keys"), "after {keys}");
+        press(&mut app, "?");
+        assert!(text(&draw(&mut app, 80, 24)).contains("ALL KEYS 1/"), "after {keys}");
+        // The arrows turn the pages, and so does another question mark
+        app.key(Key::Down);
+        assert!(text(&draw(&mut app, 80, 24)).contains("ALL KEYS 2/"), "after {keys}");
+        app.key(Key::Up);
+        app.key(Key::Up);
+        assert!(text(&draw(&mut app, 80, 24)).contains("ALL KEYS 1/"), "after {keys}");
+        press(&mut app, "?");
+        assert!(text(&draw(&mut app, 80, 24)).contains("ALL KEYS 2/"), "after {keys}");
+        press(&mut app, "a");
+        assert_eq!((&app.mode, app.song == song), (&mode, true), "after {keys}");
+        // On the first page the arrows close like any other key
+        press(&mut app, "?");
+        app.key(Key::Down);
+        assert_eq!(app.mode, mode, "after {keys}");
+    }
+}
+
+#[test]
+fn a_click_on_the_last_line_of_the_help_opens_all_keys() {
+    let mut app = app();
+    press(&mut app, "?");
+    draw(&mut app, 80, 24);
+    click(&mut app, Pointer::Down, Command::OpenHelp);
+    assert!(text(&draw(&mut app, 80, 24)).contains("ALL KEYS"));
+    // No key in this list can be pressed, they belong to other places
+    assert!(!app.hits.iter().any(|(_, c)| matches!(c, Command::Press(_))));
+    click(&mut app, Pointer::Down, Command::Close);
+    assert_eq!(app.mode, Mode::Normal);
+}
+
 #[test]
 fn another_pattern_can_be_edited_while_one_plays() {
     let mut app = app();

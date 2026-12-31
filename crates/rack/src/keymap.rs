@@ -55,6 +55,11 @@ pub struct Binding {
 }
 
 impl Binding {
+    /// Keys and text for the list of all keys, which also has the keys without a place in the key bar.
+    pub fn listed(&self) -> Option<(&'static str, &'static str)> {
+        Some(self.listed).filter(|(keys, _)| !keys.is_empty())
+    }
+
     /// The keys named in the label with their place in it, for the mouse. Ranges like 1-9 have none.
     pub fn named_keys(&self) -> Vec<(u16, u16, Key)> {
         let mut found = vec![];
@@ -88,7 +93,6 @@ impl Binding {
                     ("Esc", ..) => Esc,
                     ("Space", ..) => Char(' '),
                     ("Ctrl+Z", ..) => Ctrl('z'),
-                    ("Ctrl+Y", ..) => Ctrl('y'),
                     // A comma behind a key only separates it from the next one
                     (_, Some(c), None | Some(',')) => Char(c),
                     _ => Esc,
@@ -154,7 +158,7 @@ pub static EVERYWHERE: &[Binding] = &[
     ),
     bind("i", "play with letter keys", &[(Char('i'), StartWriting)]),
     bind("z Z", "undo, redo", &[(Char('z'), Undo), (Char('Z'), Redo)]),
-    bind("", "", &[(Ctrl('z'), Undo), (Ctrl('y'), Redo)]),
+    quiet("Ctrl+Z", "undo, Ctrl+Y redo", &[(Ctrl('z'), Undo), (Ctrl('y'), Redo)]),
     bind("A", "accent all notes", &[(Char('A'), AccentAll)]),
     bind("T", "themes", &[(Char('T'), OpenThemes)]),
     bind("D", "dark mode", &[(Char('D'), DarkMode)]),
@@ -337,7 +341,11 @@ static PIANO_KEYS: &[Binding] = &[
     bind("Tab", "next knob", &[(Tab, NextLock(1)), (BackTab, NextLock(-1))]),
     bind("*", "clear locks", &[(Char('*'), ClearLocks)]),
     bind("Backspace", "back", &[(Backspace, MoveStep(-1)), (Left, MoveStep(-1)), (Right, MoveStep(1))]),
-    bind("", "", &[(Char(' '), RunStop), (Char('0'), Swap), (Char('i'), Close)]),
+    quiet(
+        "Space 0 i",
+        "run, other machine, done",
+        &[(Char(' '), RunStop), (Char('0'), Swap), (Char('i'), Close)],
+    ),
 ];
 
 static PAD_KEYS: &[Binding] = &[
@@ -347,7 +355,7 @@ static PAD_KEYS: &[Binding] = &[
     bind("g h j k", "CY CP OH CH", &[]),
     bind("Space", "run to record", &[(Char(' '), RunStop)]),
     bind("z", "undo", &[(Char('z'), Undo), (Ctrl('z'), Undo), (Ctrl('y'), Redo)]),
-    bind("", "", &[(Char('0'), Swap), (Char('i'), Close)]),
+    quiet("0 i", "other machine, done", &[(Char('0'), Swap), (Char('i'), Close)]),
 ];
 
 static JUMP_KEYS: &[Binding] =
@@ -369,6 +377,43 @@ static THEMES: &[Binding] = &[
     bind("Esc", "undo", &[(Esc, CancelThemes), (Char('q'), CancelThemes)]),
 ];
 
+/// The second question mark opens the list of all keys. There the arrows turn the pages
+static HELP: &[Binding] = &[
+    bind("?", "all keys, next page", &[(Char('?'), OpenHelp)]),
+    bind(
+        "↑↓",
+        "page",
+        &[
+            (Up, TurnPage(-1)),
+            (Down, TurnPage(1)),
+            (Left, TurnPage(-1)),
+            (Right, TurnPage(1)),
+            (Char('k'), TurnPage(-1)),
+            (Char('j'), TurnPage(1)),
+            (Char('h'), TurnPage(-1)),
+            (Char('l'), TurnPage(1)),
+        ],
+    ),
+];
+
+/// Every table with the place where its keys work, for the list of all keys.
+pub static ALL: [(&str, &[Binding]); 14] = [
+    ("EVERYWHERE", EVERYWHERE),
+    ("EVERYWHERE AND IN WRITE MODE", LIVE),
+    ("ON A KNOB", KNOBS),
+    ("ON A SWITCH", SWITCHES),
+    ("STEPS OF THE BASSLINE", BASS_STEPS),
+    ("STEPS OF THE DRUMS", DRUM_STEPS),
+    ("PATTERN", PATTERNS),
+    ("TRACK", TRACK),
+    ("WRITE MODE, BASSLINE", PIANO_KEYS),
+    ("WRITE MODE, DRUMS", PAD_KEYS),
+    ("AFTER THE COMMA", MUTE_KEYS),
+    ("AFTER f", JUMP_KEYS),
+    ("THEMES", THEMES),
+    ("HELP", HELP),
+];
+
 pub fn bindings(context: Context) -> &'static [Binding] {
     match context {
         Context::Knobs => KNOBS,
@@ -382,7 +427,7 @@ pub fn bindings(context: Context) -> &'static [Binding] {
         Context::Mute => MUTE_KEYS,
         Context::Jump => JUMP_KEYS,
         Context::Themes => THEMES,
-        Context::Help => &[],
+        Context::Help => HELP,
     }
 }
 
