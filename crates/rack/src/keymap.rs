@@ -157,11 +157,7 @@ pub static EVERYWHERE: &[Binding] = &[
     bind("", "", &[(Ctrl('z'), Undo), (Ctrl('y'), Redo)]),
     bind("A", "accent all notes", &[(Char('A'), AccentAll)]),
     bind("T", "themes", &[(Char('T'), OpenThemes)]),
-    bind(
-        "v D b",
-        "look, dark mode, emblem",
-        &[(Char('v'), StepLook(1)), (Char('D'), DarkMode), (Char('b'), NextEmblem)],
-    ),
+    bind("D", "dark mode", &[(Char('D'), DarkMode)]),
     bind("?", "help", &[(Char('?'), OpenHelp)]),
     bind("q", "quit and save, Ctrl+S saves", &[(Char('q'), Quit)]),
 ];
@@ -245,6 +241,8 @@ static BASS_STEPS: &[Binding] = &[
     bind("Enter", "on/off", &[(Enter, ToggleNote)]),
     bind("a", "accent", &[(Char('a'), ToggleAccent)]),
     bind("s", "slide", &[(Char('s'), ToggleSlide)]),
+    // The keys of write mode, where a and s play notes
+    quiet("v b", "accent, slide", &[(Char('v'), ToggleAccent), (Char('b'), ToggleSlide)]),
     bind("o", "octave", &[(Char('o'), NextOctave)]),
     bind("t", "tie", &[(Char('t'), SetGate(Gate::Tie))]),
     bind("x", "rest", &[(Char('x'), SetGate(Gate::Rest))]),

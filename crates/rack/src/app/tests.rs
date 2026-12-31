@@ -686,6 +686,31 @@ fn a_high_c_in_any_octave_loads_and_shows_as_before() {
 }
 
 #[test]
+fn v_and_b_mean_accent_and_slide_on_a_step_and_nothing_elsewhere() {
+    let mut steps = app();
+    steps.song.bass[0] = parse_bass("5");
+    press(&mut steps, "7vb");
+    assert_eq!(steps.song.bass[0][0], parse_bass("5as")[0]);
+    press(&mut steps, "vb");
+    assert_eq!(steps.song.bass[0][0], parse_bass("5")[0]);
+    // Look and emblem are in the themes, only dark mode has a key of its own
+    for keys in ["1", "3", "7", "8", "9", "07", "08"] {
+        let mut app = app();
+        let (before, song) = (app.skin.choice.clone(), app.song);
+        press(&mut app, keys);
+        press(&mut app, "vb");
+        assert_eq!(app.skin.choice, before, "after {keys}");
+        assert!(app.song == song || keys == "7", "after {keys}");
+        press(&mut app, "D");
+        assert_ne!(app.skin.choice, before, "after {keys}");
+    }
+    let mut app = app();
+    let (look, emblem) = (app.skin.choice.look, app.skin.emblem());
+    press(&mut app, "Tlb\n");
+    assert!(app.skin.choice.look != look && app.skin.emblem() != emblem);
+}
+
+#[test]
 fn x_takes_one_drum_step_and_c_the_whole_row() {
     let mut app = app();
     press(&mut app, "07");
