@@ -185,9 +185,23 @@ const bind = () => {
   }
   // For a finger only lifting it counts as a gesture that may start the sound
   canvas.onpointerup = e => { if (e.button) return; wake(); point(2, e) }
+  // A notch of a wheel is one step, however far it says it went. A trackpad sends many small moves
+  // and goes on after the fingers left, so there the way counts: one step for every NOTCH pixels
+  const NOTCH = 40, UNIT = [1, 100 / 3, 100]
+  let rolled = 0, way = 0, last = -Infinity
   canvas.addEventListener('wheel', e => {
     e.preventDefault()
-    point(e.deltaY < 0 ? 3 : 4, e)
+    const by = e.deltaY * (UNIT[e.deltaMode] ?? 1)
+    if (!by) return
+    // The first move after a pause or a turn counts at once
+    const fresh = e.timeStamp - last > 200 || Math.sign(by) != way
+    last = e.timeStamp
+    way = Math.sign(by)
+    rolled = fresh ? NOTCH : rolled + Math.abs(by)
+    if (rolled < NOTCH) return
+    // What is left over would make a wheel count some of its notches twice
+    rolled = 0
+    point(by < 0 ? 3 : 4, e)
   }, { passive: false })
   new ResizeObserver(fit).observe(room)
   if (!remember) return

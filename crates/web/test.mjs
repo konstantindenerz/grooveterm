@@ -407,6 +407,25 @@ test('the tutorial keeps a chapter that is already open', async () => {
   assert.equal(await kept(), 'yes', 'PgUp on the first chapter')
 })
 
+test('the wheel turns a knob by the way it went, not by the count of its events', async () => {
+  await open('index.html')
+  const cutoff = async () => +(await state()).cutoff
+  const turned = async (events, by, why) => {
+    const before = await cutoff()
+    await wheel('CUTOFF', events)
+    assert.equal(await cutoff() - before, by, why)
+    await sleep(300)
+  }
+  await turned([[-100]], 1, 'a notch of a wheel up')
+  await turned([[100]], -1, 'and down')
+  await turned([[4]], -1, 'a notch of a wheel on a Mac')
+  await turned([[3, 0, 1]], -1, 'a notch counted in lines')
+  await turned(Array(5).fill([-100]), 5, 'five notches in a row')
+  await turned(Array(60).fill([3]), -5, 'a swipe that runs on')
+  await turned([[0, 80], [0, 80], [0, 80]], 0, 'a swipe to the side')
+  await turned([[-30], [-30], [30], [30]], 0, 'there and back')
+})
+
 /* ---- Run */
 const wanted = process.argv.slice(2)
 let failed = 0
