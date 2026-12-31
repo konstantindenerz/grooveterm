@@ -246,6 +246,19 @@ test('a key reaches the program with the time of now, not of the last frame', as
   assert.notEqual((await state()).step, '', 'the key brought the time along')
 })
 
+test('AltGr on Windows, which comes as Ctrl and Alt, types its character', async () => {
+  await open('index.html')
+  const before = +(await state()).reso
+  await key(']', 'ca')
+  assert.equal(+(await state()).reso, before + 1)
+  // Shortcuts of the browser stay its own, undo stays ours
+  await key('r', 'c')
+  await key(']', 'c')
+  assert.equal(+(await state()).reso, before + 1)
+  await key('z', 'c')
+  assert.equal(+(await state()).reso, before)
+})
+
 /* ---- Run */
 const wanted = process.argv.slice(2)
 let failed = 0

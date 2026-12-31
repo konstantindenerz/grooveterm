@@ -9,8 +9,10 @@ let wasm, cols = 80, rows = 24, cw = 9, ch = 18, font = 15, shown = []
 let stirred = true
 
 const code = e => {
+  // Windows sends AltGr as Ctrl with Alt. What it types is a character like any other
+  const typed = e.key.length == 1 && !e.metaKey && (e.ctrlKey && e.altKey || e.getModifierState?.('AltGraph'))
   // Undo and redo, the only keys with Ctrl or Cmd
-  if (e.ctrlKey || e.metaKey) return e.altKey ? 0 : { z: e.shiftKey ? 23 : 22, y: e.ctrlKey ? 23 : 0 }[e.key.toLowerCase()] ?? 0
+  if ((e.ctrlKey || e.metaKey) && !typed) return e.altKey ? 0 : { z: e.shiftKey ? 23 : 22, y: e.ctrlKey ? 23 : 0 }[e.key.toLowerCase()] ?? 0
   if (/^F[1-8]$/.test(e.key)) return 13 + +e.key[1]
   const c = NAMED[e.key] ?? (e.key.length == 1 ? e.key.codePointAt(0) : 0)
   return e.shiftKey && c >= 1 && c <= 4 ? c + 4 : e.shiftKey && c == 11 ? 12 : c
