@@ -40,8 +40,9 @@ pub fn catalog() -> String {
     let tables = [("Everywhere".to_string(), EVERYWHERE), ("Live".to_string(), LIVE)];
     let contexts = CONTEXTS.map(|c| (format!("{c:?}"), bindings(c)));
     for (place, table) in tables.into_iter().chain(contexts) {
-        for b in table.iter().filter(|b| !b.label.is_empty()) {
-            _ = writeln!(out, "key\t{place}\t{}\t{}", b.label, b.does);
+        // Also the keys that have no place in the key bar
+        for (keys, does) in table.iter().filter_map(|b| b.listed()) {
+            _ = writeln!(out, "key\t{place}\t{keys}\t{does}");
         }
     }
     out
