@@ -259,6 +259,52 @@ test('AltGr on Windows, which comes as Ctrl and Alt, types its character', async
   assert.equal(+(await state()).reso, before)
 })
 
+for (const [file, beyond] of [['index.html', ''], ['guide.html', 't-tour'], ['acid.html', 'reset']]) test(`Escape twice lets the keyboard out of the panel in ${file}`, async () => {
+  await open(file)
+  if (file == 'acid.html') await click('#go')
+  // The guide leaves the focus where the page starts, the keys go to the panel all the same
+  const home = file == 'guide.html' ? 'body' : 'screen'
+  await until(`document.activeElement?.id == 'screen' || ${home == 'body'}`)
+  assert.match(await run(`document.getElementById('screen').ariaLabel`), /Escape twice/)
+  const section = (await state()).section
+  await key('Tab')
+  assert.equal(await focus(), home)
+  assert.notEqual((await state()).section, section, 'Tab is a key of the program')
+
+  // The first Escape closes what is open, so it does not count
+  await keys('?', 'Escape', 'Escape')
+  assert.equal(await focus(), home)
+  await sleep(600)
+  await key('Escape')
+  await sleep(600)
+  await key('Escape')
+  assert.equal(await focus(), home, 'two slow ones are not a pair')
+  await sleep(600)
+  await keys('Escape', 'Escape')
+  const first = await run(`[...document.querySelectorAll('.bar a, .bar button')].find(e => e.offsetParent).id`)
+  assert.equal(await focus(), first)
+  const ring = await run(`getComputedStyle(document.activeElement).outlineStyle`)
+  assert.equal(ring, 'solid', 'the focus can be seen')
+
+  // From here Tab walks through the page, over the panel and beyond
+  const seen = []
+  for (let i = 0; i < 24 && seen.at(-1) != 'screen'; i++) { await key('Tab'); seen.push(await focus()) }
+  assert.ok(seen.length > 2 && seen.at(-1) == 'screen', 'Tab goes on to the panel: ' + seen)
+  assert.equal(await run(`getComputedStyle(document.activeElement).outlineStyle`), 'solid', 'the focus on the panel can be seen')
+  if (beyond) {
+    await key('Tab')
+    assert.equal(await focus(), beyond)
+    await key('Tab', 's')
+    assert.equal(await focus(), 'screen')
+  }
+  // Any other key on the panel takes Tab back for the program
+  const now = (await state()).section
+  await keys('ArrowRight', 'Tab')
+  assert.equal(await focus(), 'screen')
+  assert.notEqual((await state()).section, now)
+  assert.equal(await run(`getComputedStyle(document.activeElement).outlineStyle`), 'none')
+})
+
 /* ---- Run */
 const wanted = process.argv.slice(2)
 let failed = 0

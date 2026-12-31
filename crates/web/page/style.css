@@ -15,5 +15,7 @@ a{color:inherit}
 .bar button:hover,.bar a:hover{background:#d2203a;color:#fff}
 .stage{position:relative;overflow:hidden;display:grid;place-items:center;background:#000}
 #screen{display:block;outline:0;touch-action:none;user-select:none;-webkit-user-select:none}
+/* The line above cuts off what is outside of it, so the frame of the focus is drawn inside */
+.bar a:focus-visible,.bar button:focus-visible,#screen.away:focus-visible{outline:2px solid #fff;outline-offset:-2px}
 #problem{padding:16px;max-width:60ch}
 @media (pointer:coarse){.bar button,.bar a{min-height:40px}}

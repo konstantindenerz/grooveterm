@@ -133,13 +133,30 @@ const touch = (kind, x, y) => { sync(); wasm.pointer(kind, x, y); feed() }
 const restore = sound.load
 sound.load = session => { stirred = true; return restore(session) }
 const bind = () => {
+  // Tab belongs to the program. Escape twice, with nothing open that it would close, lets the keyboard
+  // out to the line above. Tab then walks through the page until another key is pressed on the panel
+  const OPEN = ['Piano', 'Pads', 'Mute', 'Jump', 'Themes', 'Help']
+  let escaped = -Infinity, away = false
+  const leave = on => { away = on; canvas.classList.toggle('away', on) }
+  const out = e => {
+    const pair = e.key == 'Escape' && e.timeStamp - escaped < 500
+    escaped = e.key == 'Escape' && !pair && !OPEN.includes(sound.tell(2).find(([name]) => name == 'context')?.[1]) ? e.timeStamp : -Infinity
+    const link = pair && [...document.querySelectorAll('.bar a, .bar button')].find(l => l.offsetParent)
+    if (!link) return false
+    leave(true)
+    link.focus()
+    return true
+  }
   // As in a terminal the keys work at once, without a click on the panel
   document.addEventListener('keydown', e => {
     if (!listens()) return
     if (e.target.closest('input') || e.target.closest('a,button') && ['Enter', ' ', 'Tab'].includes(e.key)) return
+    if (away && e.key == 'Tab') return
     const c = code(e)
     if (!c || e.altKey && e.key.length > 1) return
     e.preventDefault()
+    if (out(e)) return
+    if (!e.target.closest('a,button')) leave(false)
     press(c)
   })
   const point = (kind, e) => {
@@ -148,7 +165,7 @@ const bind = () => {
     touch(kind, at(e.offsetX / canvas.clientWidth * cols, cols), at(e.offsetY / canvas.clientHeight * rows, rows))
   }
   canvas.oncontextmenu = e => { e.preventDefault(); point(5, e) }
-  canvas.onpointerdown = e => { if (e.button) return; wake(); canvas.setPointerCapture(e.pointerId); grab(e); point(0, e) }
+  canvas.onpointerdown = e => { if (e.button) return; wake(); leave(false); canvas.setPointerCapture(e.pointerId); grab(e); point(0, e) }
   // A knob turns with the way of the hand on the screen, however large the panel is, and also beyond its edge
   let grip = null
   const grab = e => {
