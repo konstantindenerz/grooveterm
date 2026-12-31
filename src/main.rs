@@ -46,7 +46,10 @@ usage: grooveterm [options]
                     follow the clock of the input or send one to the output,
                     out if there is an output
   --midi-channels B,D
-                    channels of bassline and drums, 1,10 if not given
+                    channels of bassline and drums, 1,10 if not given. The drums
+                    use the notes of the RD-6, in and out: 36 bass drum, 40 snare,
+                    45 low tom, 50 high tom, 51 cymbal, 39 clap, 46 open hat,
+                    42 closed hat
 
   --td3-read SLOT N   copy pattern SLOT (1A1 to 4B8) of a TD-3 to bassline pattern N
   --td3-write N SLOT  replace pattern SLOT of a TD-3 by bassline pattern N. The old one

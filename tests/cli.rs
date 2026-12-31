@@ -80,3 +80,14 @@ fn wrong_values_for_a_render_are_refused() {
         assert!(!dir.join("a.wav").exists(), "{wrong:?}");
     }
 }
+
+#[test]
+fn the_help_names_the_drum_notes() {
+    let out = run(&folder("help"), &["--help"]);
+    assert!(out.status.success());
+    let help = String::from_utf8_lossy(&out.stdout).replace('\n', " ");
+    let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+    let notes =
+        "36 bass drum, 40 snare, 45 low tom, 50 high tom, 51 cymbal, 39 clap, 46 open hat, 42 closed hat";
+    assert!(help.contains(notes), "{help}");
+}
