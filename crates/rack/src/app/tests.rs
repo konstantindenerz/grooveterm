@@ -629,6 +629,54 @@ fn a_pattern_can_be_cleared_and_brought_back() {
 }
 
 #[test]
+fn x_takes_one_drum_step_and_c_the_whole_row() {
+    let mut app = app();
+    press(&mut app, "07");
+    let row = app.song.drums[0][BD];
+    assert_eq!(row & 1, 1);
+    press(&mut app, "x");
+    assert_eq!(app.song.drums[0][BD], row & !1);
+    // Off stays off, and leaves nothing to undo
+    press(&mut app, "x");
+    assert_eq!(app.song.drums[0][BD], row & !1);
+    press(&mut app, "zc");
+    assert_eq!(app.song.drums[0][BD], 0);
+    assert_eq!(app.message, "BASS DRUM cleared. z undoes it.");
+    press(&mut app, "z");
+    assert_eq!(app.song.drums[0][BD], row);
+    press(&mut app, "kkc");
+    assert_eq!(app.message, "CLOSED HAT cleared. z undoes it.");
+}
+
+#[test]
+fn the_key_bars_stay_as_they_are() {
+    let bars = [
+        ("1", "←→ control  ↑↓ turn  Shift+↑↓ by 10  Backspace reset  "),
+        (
+            "7",
+            "←→ step  ↑↓ pitch  Enter on/off  a accent  s slide  o octave  t tie  x rest  r random  \
+             ( ) % last step, triplets  C clear pattern  * & clear locks, all locks  ",
+        ),
+        (
+            "07",
+            "←→ step  ↑↓ voice  Enter on/off  a accent  m mute  e every 4/2/1  c clear  r random  \
+             ( ) % last step, triplets  C clear pattern  ",
+        ),
+        (
+            "i",
+            "Esc done  ? help  a-k play  v b o accent slide octave  . rest  Ctrl+Z undo  \
+             ↑↓ lock knob to step  Tab next knob  * clear locks  Backspace back  ",
+        ),
+        ("T", "↑↓ case  ←→ look  b emblem  Enter keep  Esc undo  "),
+    ];
+    for (keys, bar) in bars {
+        let mut app = app();
+        press(&mut app, keys);
+        assert!(text(&draw(&mut app, 300, 90)).contains(&format!("  {bar}")), "after {keys}");
+    }
+}
+
+#[test]
 fn write_mode_shows_the_way_out_and_the_help() {
     for keys in ["i", "0i"] {
         let mut app = app();

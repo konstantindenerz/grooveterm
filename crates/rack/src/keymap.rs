@@ -46,9 +46,11 @@ pub enum Context {
 }
 
 pub struct Binding {
-    /// Empty for keys that need no mention
+    /// Empty for keys that the key bar leaves out
     pub label: &'static str,
     pub does: &'static str,
+    /// Keys and text for the list of all keys. Empty for keys that need no mention
+    listed: (&'static str, &'static str),
     keys: &'static [(Key, Command)],
 }
 
@@ -57,7 +59,7 @@ impl Binding {
     pub fn named_keys(&self) -> Vec<(u16, u16, Key)> {
         let mut found = vec![];
         let mut x = 0;
-        for word in self.label.split(' ') {
+        for word in self.listed.0.split(' ') {
             let len = word.chars().count() as u16;
             let (shift, arrows) = match word.strip_prefix("Shift+") {
                 Some(rest) => (6, rest),
@@ -86,6 +88,7 @@ impl Binding {
                     ("Esc", ..) => Esc,
                     ("Space", ..) => Char(' '),
                     ("Ctrl+Z", ..) => Ctrl('z'),
+                    ("Ctrl+Y", ..) => Ctrl('y'),
                     // A comma behind a key only separates it from the next one
                     (_, Some(c), None | Some(',')) => Char(c),
                     _ => Esc,
@@ -100,7 +103,12 @@ impl Binding {
 }
 
 const fn bind(label: &'static str, does: &'static str, keys: &'static [(Key, Command)]) -> Binding {
-    Binding { label, does, keys }
+    Binding { label, does, listed: (label, does), keys }
+}
+
+/// Keys that work without a place in the key bar. Only the list of all keys names them.
+const fn quiet(label: &'static str, does: &'static str, keys: &'static [(Key, Command)]) -> Binding {
+    Binding { label: "", does: "", listed: (label, does), keys }
 }
 
 pub const PIANO: &str = "awsedftgyhujk";
@@ -265,7 +273,8 @@ static DRUM_STEPS: &[Binding] = &[
     bind("a", "accent", &[(Char('a'), ToggleAccent)]),
     bind("m", "mute", &[(Char('m'), MuteVoice)]),
     bind("e", "every 4/2/1", &[(Char('e'), FillVoice)]),
-    bind("c", "clear", &[(Char('c'), ClearVoice), (Char('x'), ClearVoice)]),
+    bind("c", "clear", &[(Char('c'), ClearVoice)]),
+    quiet("x", "step off", &[(Char('x'), ClearHit)]),
     bind("r", "random", &[(Char('r'), Randomise)]),
     bind(
         "( ) %",

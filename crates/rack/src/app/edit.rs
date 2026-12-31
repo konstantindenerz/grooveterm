@@ -177,6 +177,21 @@ impl App {
         }
     }
 
+    pub(super) fn clear_hit(&mut self) {
+        self.save();
+        let bit = 1 << self.decks[Machine::Drums as usize].step;
+        let voice = self.voice;
+        self.drum_pattern()[voice] &= !bit;
+    }
+
+    pub(super) fn clear_voice(&mut self) {
+        self.save();
+        let voice = self.voice;
+        if std::mem::take(&mut self.drum_pattern()[voice]) != 0 {
+            self.message = format!("{} cleared. z undoes it.", VOICES[voice].1);
+        }
+    }
+
     /// Every fourth step, every second, all, none
     pub(super) fn fill_voice(&mut self) {
         const FILLS: [u16; 4] = [0x1111, 0x5555, 0xffff, 0];

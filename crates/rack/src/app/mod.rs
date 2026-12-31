@@ -105,6 +105,8 @@ pub enum Command {
     MoveVoice(i32),
     PickVoice(usize),
     ToggleHit,
+    /// Off stays off
+    ClearHit,
     HitAt(usize, usize),
     MuteVoice,
     FillVoice,
@@ -440,11 +442,8 @@ impl App {
             }
             MuteVoice => self.mute_voice(self.voice),
             FillVoice => self.fill_voice(),
-            ClearVoice => {
-                self.save();
-                let voice = self.voice;
-                self.drum_pattern()[voice] = 0;
-            }
+            ClearHit => self.clear_hit(),
+            ClearVoice => self.clear_voice(),
             Tap(voice) => self.tap(voice),
 
             MoveSlot(by) => {
