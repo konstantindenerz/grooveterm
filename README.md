@@ -10,7 +10,7 @@ Acid bassline and drum machine for your terminal.
 
 One bassline, then drums, then the filter opens. The case is a 3D model, the panel on it is the real program.
 
-https://github.com/user-attachments/assets/bdebdffe-6a5e-421f-aef1-0e82cdc3d400
+https://github.com/user-attachments/assets/1afc4225-02d8-44a9-9e57-dc7730660731
 
 **[Play it in your browser](https://konstantin-denerz.com/grooveterm/)**
 
