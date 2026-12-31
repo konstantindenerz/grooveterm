@@ -108,6 +108,11 @@ impl Playback {
     }
 }
 
+/// Said when a pattern is asked for while another one plays.
+pub(super) fn waits(machine: Machine, slot: usize) -> String {
+    format!("{}: pattern {} when this one ends.", machine.name(), slot + 1)
+}
+
 impl App {
     pub fn connect(&mut self, sound: Box<dyn Sound>) {
         self.playback.sound = Some(sound);
@@ -157,6 +162,14 @@ impl App {
             deck.chain_pos = at.chain_pos[m];
         }
         self.keep_cursors_inside();
+    }
+
+    /// What the info line says. A pattern that was waiting and plays by now is no longer news.
+    pub fn notice(&self) -> &str {
+        let over = self.announced.is_some_and(|(machine, slot)| {
+            self.decks[machine as usize].queued != Some(slot) && self.message == waits(machine, slot)
+        });
+        if over { "" } else { &self.message }
     }
 
     pub(crate) fn changed(&mut self) {

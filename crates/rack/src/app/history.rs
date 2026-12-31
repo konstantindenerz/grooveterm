@@ -1,6 +1,6 @@
 use super::App;
-use crate::controls::{ACCENT_ALL, Machine};
-use crate::song::Song;
+use crate::controls::{ACCENT_ALL, CONTROLS, Machine};
+use crate::song::{PATTERNS, Song};
 use std::collections::VecDeque;
 
 const DEPTH: usize = 200;
@@ -15,6 +15,33 @@ pub struct History {
     turning: Vec<usize>,
     /// A song was saved and it is not known yet if it will change
     open: bool,
+}
+
+/// What differs between two songs, in a few words. `None` if that is nothing or too much to say.
+fn difference(from: &Song, to: &Song) -> Option<String> {
+    let mut parts = vec![];
+    let knobs: Vec<_> = (0..CONTROLS.len()).filter(|i| from.knobs[*i] != to.knobs[*i]).collect();
+    match knobs[..] {
+        [] => {}
+        [i] => parts.push(format!("{} back to {}", CONTROLS[i].name, CONTROLS[i].show(to.knobs[i]))),
+        [a, b] => parts.push(format!("{} and {}", CONTROLS[a].name, CONTROLS[b].name)),
+        _ => return None,
+    }
+    for p in 0..PATTERNS {
+        let bass = |song: &Song| (song.bass[p], song.locks[p], song.timing[0][p]);
+        if bass(from) != bass(to) {
+            parts.push(format!("bassline pattern {}", p + 1));
+        }
+        if (from.drums[p], from.timing[1][p]) != (to.drums[p], to.timing[1][p]) {
+            parts.push(format!("drums pattern {}", p + 1));
+        }
+    }
+    for (machine, name) in ["bassline", "drums"].into_iter().enumerate() {
+        if from.chains[machine] != to.chains[machine] {
+            parts.push(format!("{name} track"));
+        }
+    }
+    (1..=2).contains(&parts.len()).then(|| parts.join(", "))
 }
 
 impl App {
@@ -73,7 +100,8 @@ impl App {
         };
         // Step entry goes on where it was at that moment
         let moves = step_entry && self.song.bass[deck.pattern] != song.bass[deck.pattern];
-        to.push_back((self.song, deck.step));
+        let was = self.song;
+        to.push_back((was, deck.step));
         h.turning.clear();
         self.written = None;
         // Mutes are part of playing, not of editing
@@ -85,7 +113,11 @@ impl App {
             self.deck_mut().step = step;
         }
         self.keep_cursors_inside();
-        self.message = if forward { "Redone." } else { "Undone." }.into();
+        let done = if forward { "Redone" } else { "Undone" };
+        self.message = match difference(&was, &self.song) {
+            Some(what) => format!("{done}: {what}."),
+            None => format!("{done}."),
+        };
         self.changed();
     }
 }

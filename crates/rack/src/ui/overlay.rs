@@ -93,7 +93,7 @@ impl Panel<'_> {
     /// Two lines at the bottom: what is selected and which keys work here.
     pub fn status(&mut self, area: Rect) {
         let [upper, lower] = [row(area, 0), row(area, 1)].map(|r| inset(r, 2, 2));
-        let message = &self.app.message;
+        let message = self.app.notice();
         let sign = self.held_sign(upper);
         let upper = inset(upper, sign, 0);
         let end = match self.selection() {

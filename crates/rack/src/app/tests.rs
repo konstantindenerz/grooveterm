@@ -489,6 +489,87 @@ fn two_quick_presses_count_before_the_engine_answers() {
 }
 
 #[test]
+fn the_news_of_a_waiting_pattern_ends_when_it_plays() {
+    let mut app = app();
+    let at = late(&mut app);
+    press(&mut app, " 8ll\n");
+    let news = "Bassline: pattern 3 when this one ends.";
+    assert_eq!(app.message, news);
+    at.borrow_mut().queued[0] = Some(2);
+    app.sync(std::time::Duration::ZERO);
+    assert!(text(&draw(&mut app, 80, 24)).contains(news));
+    at.borrow_mut().queued[0] = None;
+    at.borrow_mut().pattern[0] = 2;
+    app.sync(std::time::Duration::ZERO);
+    assert!(!text(&draw(&mut app, 80, 24)).contains("when this one ends"));
+    assert_eq!(app.notice(), "");
+
+    // What was said since then stays
+    press(&mut app, "l\n");
+    app.message = "Saved.".into();
+    at.borrow_mut().pattern[0] = 3;
+    app.sync(std::time::Duration::ZERO);
+    assert_eq!(app.notice(), "Saved.");
+    // And so does the news of a pattern that still waits
+    press(&mut app, ">");
+    at.borrow_mut().queued[1] = Some(1);
+    app.sync(std::time::Duration::ZERO);
+    assert_eq!(app.notice(), "Drums: pattern 2 when this one ends.");
+}
+
+#[test]
+fn undo_and_redo_say_what_came_back() {
+    let cases = [
+        ("1K", "CUTOFF back to 42", "CUTOFF back to 52"),
+        ("3l\n", "WAVEFORM back to SAW", "WAVEFORM back to SQUARE"),
+        ("7k", "bassline pattern 1", "bassline pattern 1"),
+        ("7(", "bassline pattern 1", "bassline pattern 1"),
+        ("8llr", "bassline pattern 3", "bassline pattern 3"),
+        ("07\n", "drums pattern 1", "drums pattern 1"),
+        ("08lC", "drums pattern 2", "drums pattern 2"),
+        ("9k", "bassline track", "bassline track"),
+        ("09n", "drums track", "drums track"),
+    ];
+    for (keys, undone, redone) in cases {
+        let mut app = app();
+        press(&mut app, keys);
+        press(&mut app, "z");
+        assert_eq!(app.message, format!("Undone: {undone}."), "after {keys}");
+        press(&mut app, "Z");
+        assert_eq!(app.message, format!("Redone: {redone}."), "after {keys}");
+        press(&mut app, "Z");
+        assert_eq!(app.message, "Nothing to redo.");
+    }
+}
+
+#[test]
+fn undo_says_no_more_than_fits_the_small_screen() {
+    let mut app = app();
+    let before = app.song;
+    app.save();
+    app.song.knobs[TEMPO] += 1;
+    app.song.bass[7] = parse_bass("1");
+    app.song.drums[7][BD] = 1;
+    app.song.chains[1] = Chain::new(&[7]);
+    app.settle();
+    press(&mut app, "z");
+    assert_eq!((app.message.as_str(), app.song == before), ("Undone.", true));
+    app.save();
+    app.song.knobs[CUTOFF] += 1;
+    app.song.knobs[RESO] -= 1;
+    app.song.bass[7] = parse_bass("1");
+    app.settle();
+    press(&mut app, "z");
+    assert_eq!(app.message, "Undone: CUTOFF and RESO, bassline pattern 8.");
+    for keys in ["1K", "3l\n", "8llr", "09n"] {
+        let mut app = self::app();
+        press(&mut app, keys);
+        press(&mut app, "z");
+        assert!(text(&draw(&mut app, 80, 24)).contains(&app.message), "after {keys}");
+    }
+}
+
+#[test]
 fn a_tap_before_the_end_lands_in_the_next_pattern() {
     let mut app = app();
     app.song.drums = Default::default();

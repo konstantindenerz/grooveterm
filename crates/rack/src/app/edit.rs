@@ -233,9 +233,10 @@ impl App {
             let queued = (slot != deck.playing).then_some(slot);
             deck.queued = queued;
             self.message = match queued {
-                Some(_) => format!("{}: pattern {} when this one ends.", machine.name(), slot + 1),
+                Some(_) => super::playback::waits(machine, slot),
                 None => format!("{}: stays on pattern {}.", machine.name(), slot + 1),
             };
+            self.announced = queued.map(|slot| (machine, slot));
             self.queue(machine, queued);
         }
     }

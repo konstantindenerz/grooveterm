@@ -180,6 +180,8 @@ pub struct App {
     /// Control with keys of its own, on either machine
     pub pinned: Option<usize>,
     pub message: String,
+    /// Machine and pattern of the last message about a pattern that waits for its turn
+    announced: Option<(Machine, usize)>,
     pub quit: bool,
     /// The last key was a q that only warned
     quit_asked: bool,
@@ -216,6 +218,7 @@ impl App {
             voice: 1,
             pinned: Some(RESO),
             message: "Ready. Space runs the pattern.".into(),
+            announced: None,
             quit: false,
             quit_asked: false,
             hits: HitMap::default(),
