@@ -2,7 +2,7 @@
 
 use crate::midi::{Incoming, Links};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{ErrorKind, FromSample, I24, Sample, SampleFormat, SizedSample, StreamConfig};
+use cpal::{BufferSize, ErrorKind, FromSample, I24, Sample, SampleFormat, SizedSample, StreamConfig};
 use rack::{Engine, Msg, Position, Remote, Song, Sound};
 use rtrb::{Consumer, Producer, RingBuffer};
 use std::error::Error;
@@ -23,6 +23,48 @@ struct Shared {
     lost: AtomicBool,
 }
 
+#[derive(Default)]
+pub struct Settings {
+    /// Number in the list, name or part of the name. The one of the system if not given
+    pub device: Option<String>,
+    /// Frames in a block, up to the device if not given
+    pub buffer: Option<u32>,
+}
+
+pub fn list() -> Result<(), Box<dyn Error>> {
+    println!("Sound devices, for --audio-device");
+    for (i, device) in cpal::default_host().output_devices()?.enumerate() {
+        println!("  {}  {}", i + 1, name(&device).unwrap_or_else(|e| e.to_string()));
+    }
+    Ok(())
+}
+
+fn name(device: &cpal::Device) -> Result<String, cpal::Error> {
+    Ok(device.description()?.name().to_string())
+}
+
+/// Finds an output by its number in the list, its name or a part of its name, like a MIDI port.
+fn find(host: &cpal::Host, wanted: &str) -> Result<cpal::Device, Box<dyn Error>> {
+    let mut devices: Vec<_> = host.output_devices()?.collect();
+    let names: Vec<_> = devices.iter().map(|d| name(d).unwrap_or_default().to_lowercase()).collect();
+    Ok(devices.swap_remove(pick(&names, &wanted.to_lowercase())?))
+}
+
+fn pick(names: &[String], wanted: &str) -> Result<usize, String> {
+    if let Some(i) = names.iter().position(|n| n == wanted) {
+        return Ok(i);
+    }
+    if let Some(i) = wanted.parse().ok().filter(|n| (1..=names.len()).contains(n)) {
+        return Ok(i - 1);
+    }
+    let mut found = (0..names.len()).filter(|i| names[*i].contains(wanted));
+    match (found.next(), found.next()) {
+        (Some(i), None) => Ok(i),
+        (None, _) => Err(format!("no sound device {wanted:?}, see --midi-list")),
+        _ => Err(format!("more than one sound device matches {wanted:?}, see --midi-list")),
+    }
+}
+
 pub struct Audio {
     messages: Producer<Msg>,
     samples: Consumer<f32>,
@@ -32,10 +74,36 @@ pub struct Audio {
 }
 
 impl Audio {
+    /// The device of the system with its own buffer, as the loopback tests of MIDI need it.
+    #[cfg(all(test, unix))]
     pub fn start(song: Song, midi: Links) -> Result<Self, Box<dyn Error>> {
-        let device = cpal::default_host().default_output_device().ok_or("no output device")?;
+        Self::open(song, midi, &Settings::default()).map(|(audio, _)| audio)
+    }
+
+    /// Also returns why the device plays with a buffer of its own, if it refused the one asked for.
+    pub fn open(
+        song: Song,
+        midi: Links,
+        settings: &Settings,
+    ) -> Result<(Self, Option<String>), Box<dyn Error>> {
+        let host = cpal::default_host();
+        let device = match &settings.device {
+            Some(wanted) => find(&host, wanted)?,
+            None => host.default_output_device().ok_or("no output device")?,
+        };
         let supported = device.default_output_config()?;
-        let config = supported.config();
+        let format = supported.sample_format();
+        let mut config = supported.config();
+        let mut refused = None;
+        if let Some(frames) = settings.buffer {
+            config.buffer_size = BufferSize::Fixed(frames);
+            // Asked with a stream that never plays, since a refused one would take the player along
+            let silent = |_: &mut cpal::Data, _: &cpal::OutputCallbackInfo| {};
+            if let Err(e) = device.build_output_stream_raw(config, format, silent, |_| {}, None) {
+                config.buffer_size = BufferSize::Default;
+                refused = Some(e.to_string());
+            }
+        }
         let channels = config.channels as usize;
 
         let rate = config.sample_rate as f64;
@@ -57,27 +125,27 @@ impl Audio {
             outside_bpm: None,
         };
         // A sound card without a sound server may take nothing but whole numbers
-        let stream = match supported.sample_format() {
-            SampleFormat::F32 => open::<f32>(&device, config, player),
-            SampleFormat::F64 => open::<f64>(&device, config, player),
-            SampleFormat::I8 => open::<i8>(&device, config, player),
-            SampleFormat::I16 => open::<i16>(&device, config, player),
-            SampleFormat::I24 => open::<I24>(&device, config, player),
-            SampleFormat::I32 => open::<i32>(&device, config, player),
-            SampleFormat::I64 => open::<i64>(&device, config, player),
-            SampleFormat::U8 => open::<u8>(&device, config, player),
-            SampleFormat::U16 => open::<u16>(&device, config, player),
-            SampleFormat::U32 => open::<u32>(&device, config, player),
-            SampleFormat::U64 => open::<u64>(&device, config, player),
+        let stream = match format {
+            SampleFormat::F32 => stream::<f32>(&device, config, player),
+            SampleFormat::F64 => stream::<f64>(&device, config, player),
+            SampleFormat::I8 => stream::<i8>(&device, config, player),
+            SampleFormat::I16 => stream::<i16>(&device, config, player),
+            SampleFormat::I24 => stream::<I24>(&device, config, player),
+            SampleFormat::I32 => stream::<i32>(&device, config, player),
+            SampleFormat::I64 => stream::<i64>(&device, config, player),
+            SampleFormat::U8 => stream::<u8>(&device, config, player),
+            SampleFormat::U16 => stream::<u16>(&device, config, player),
+            SampleFormat::U32 => stream::<u32>(&device, config, player),
+            SampleFormat::U64 => stream::<u64>(&device, config, player),
             other => return Err(format!("the sound device wants samples as {other}").into()),
         }?;
         stream.play()?;
-        Ok(Audio { messages, samples, remotes, shared, _stream: stream })
+        Ok((Audio { messages, samples, remotes, shared, _stream: stream }, refused))
     }
 }
 
 /// Builds the stream for the kind of samples the device takes.
-fn open<T>(
+fn stream<T>(
     device: &cpal::Device,
     config: StreamConfig,
     mut player: Player,
@@ -267,6 +335,19 @@ mod tests {
         assert!(!ends_the_sound(ErrorKind::Xrun));
         assert!(ends_the_sound(ErrorKind::DeviceNotAvailable));
         assert!(ends_the_sound(ErrorKind::StreamInvalidated));
+    }
+
+    #[test]
+    fn a_sound_device_is_found_like_a_midi_port() {
+        let names = ["macbook pro speakers", "scarlett 2i2 usb", "scarlett solo usb", "3"].map(String::from);
+        assert_eq!(pick(&names, "speakers"), Ok(0));
+        assert_eq!(pick(&names, "2i2"), Ok(1));
+        assert_eq!(pick(&names, "2"), Ok(1));
+        // A whole name wins over a number
+        assert_eq!(pick(&names, "3"), Ok(3));
+        assert!(pick(&names, "scarlett").unwrap_err().starts_with("more than one sound device"));
+        assert!(pick(&names, "airpods").unwrap_err().starts_with("no sound device"));
+        assert!(pick(&[], "1").is_err());
     }
 
     /// Plays while messages arrive after the given number of samples.

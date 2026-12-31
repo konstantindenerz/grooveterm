@@ -33,6 +33,11 @@ usage: grooveterm [options]
   --session FILE    session to open and to keep saved,
                     ~/.config/grooveterm/session.toml if not given
   --half-blocks     for terminals without the Unicode 13 block glyphs
+  --audio-device NAME
+                    play through this sound device, number or part of the name,
+                    the one of the system if not given
+  --buffer FRAMES   length of the blocks the sound device asks for, 16 to 8192.
+                    Short ones follow the keys sooner and crackle more easily
   --render FILE     write the session to a WAV file instead of playing
   --bars N          length of the WAV file, 4 if not given
   --bits 16|24      sample size of the WAV file, 16 if not given
@@ -40,7 +45,7 @@ usage: grooveterm [options]
                     out-bass.wav and out-drums.wav. Each one passes the limiter
                     alone, so the two do not add up exactly to the mix
 
-  --midi-list       show the MIDI ports
+  --midi-list       show the MIDI ports and the sound devices
   --midi-in PORT    play from this port, number or part of the name
   --midi-out PORT   send notes to this port
   --midi-clock in|out|off
@@ -70,6 +75,7 @@ struct Args {
     bars: Option<u32>,
     bits: Option<u16>,
     stems: bool,
+    audio: audio::Settings,
     midi: midi::Settings,
     midi_list: bool,
     exchange: Option<Exchange>,
@@ -104,6 +110,11 @@ fn parse_args() -> Result<Args, String> {
                 })
             }
             "--stems" => args.stems = true,
+            "--audio-device" => args.audio.device = Some(value()?),
+            "--buffer" => {
+                let frames = value()?.parse().ok().filter(|n| (16..=8192).contains(n));
+                args.audio.buffer = Some(frames.ok_or("--buffer needs a number from 16 to 8192")?);
+            }
             "--midi-list" => args.midi_list = true,
             "--midi-in" => args.midi.input = Some(value()?),
             "--midi-out" => args.midi.output = Some(value()?),
@@ -247,7 +258,8 @@ fn start() -> io::Result<()> {
         std::process::exit(2);
     });
     if args.midi_list {
-        return midi::list().map_err(|e| io::Error::other(e.to_string()));
+        let listed = midi::list().and_then(|()| audio::list());
+        return listed.map_err(|e| io::Error::other(e.to_string()));
     }
     let seed = SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |t| t.subsec_nanos());
     let mut app = App::new(Song::default(), seed);
@@ -288,8 +300,17 @@ fn start() -> io::Result<()> {
     }
 
     let (_midi, links) = midi::open(&args.midi).map_err(fail)?;
-    match Audio::start(app.song, links) {
-        Ok(audio) => app.connect(Box::new(audio)),
+    match Audio::open(app.song, links, &args.audio) {
+        Ok((audio, refused)) => {
+            app.connect(Box::new(audio));
+            if let (Some(why), Some(frames)) = (refused, args.audio.buffer) {
+                let short = format!("The sound device refused a buffer of {frames} frames and uses its own.");
+                eprintln!("{short} {why}");
+                notices.push_back(short);
+            }
+        }
+        // Someone who names a device wants to know before the screen is up
+        Err(e) if args.audio.device.is_some() => return Err(fail(e)),
         Err(e) => notices.push_front(format!("No sound: {e}")),
     }
     if !has_true_colour(|name| std::env::var(name).ok()) {

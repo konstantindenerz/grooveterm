@@ -91,3 +91,31 @@ fn the_help_names_the_drum_notes() {
         "36 bass drum, 40 snare, 45 low tom, 50 high tom, 51 cymbal, 39 clap, 46 open hat, 42 closed hat";
     assert!(help.contains(notes), "{help}");
 }
+
+#[test]
+fn wrong_values_for_the_sound_device_are_refused() {
+    let dir = folder("sound");
+    for wrong in ["0", "15", "8193", "x"] {
+        let out = run(&dir, &["--buffer", wrong]);
+        assert_eq!(out.status.code(), Some(2), "{wrong}");
+        assert!(String::from_utf8_lossy(&out.stderr).starts_with("--buffer needs a number"), "{wrong}");
+    }
+    // The value is fine and not needed for a file
+    assert!(run(&dir, &["--buffer", "256", "--render", "a.wav", "--bars", "1"]).status.success());
+    let out = run(&dir, &["--audio-device", "no device has this name"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(!out.stderr.is_empty());
+}
+
+#[test]
+fn sound_devices_are_listed_after_the_midi_ports() {
+    let out = run(&folder("list"), &["--midi-list"]);
+    // Machines without MIDI or sound say so and list nothing
+    if out.status.success() {
+        let said = String::from_utf8_lossy(&out.stdout);
+        let places =
+            ["Inputs, for --midi-in", "Outputs, for --midi-out", "Sound devices, for --audio-device"]
+                .map(|title| said.find(title).unwrap());
+        assert!(places.is_sorted(), "{said}");
+    }
+}
