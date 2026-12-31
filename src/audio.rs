@@ -1,8 +1,8 @@
 //! Connects the engine to the sound card. Messages go in and samples come out through ring buffers.
 
 use crate::midi::{Incoming, Links};
-use cpal::ErrorKind;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::{ErrorKind, FromSample, I24, Sample, SampleFormat, SizedSample, StreamConfig};
 use rack::{Engine, Msg, Position, Remote, Song, Sound};
 use rtrb::{Consumer, Producer, RingBuffer};
 use std::error::Error;
@@ -34,7 +34,8 @@ pub struct Audio {
 impl Audio {
     pub fn start(song: Song, midi: Links) -> Result<Self, Box<dyn Error>> {
         let device = cpal::default_host().default_output_device().ok_or("no output device")?;
-        let config = device.default_output_config()?.config();
+        let supported = device.default_output_config()?;
+        let config = supported.config();
         let channels = config.channels as usize;
 
         let rate = config.sample_rate as f64;
@@ -43,8 +44,7 @@ impl Audio {
         let (tell, remotes) = RingBuffer::new(64);
         let (scope, samples) = RingBuffer::new(8192);
         let shared = Arc::new(Shared { step: [NONE.into(), NONE.into()], ..Shared::default() });
-        let failure = shared.clone();
-        let mut player = Player {
+        let player = Player {
             engine: Engine::new(rate, song),
             rate,
             channels,
@@ -56,19 +56,46 @@ impl Audio {
             timeline: Timeline::default(),
             outside_bpm: None,
         };
-        let fill = move |out: &mut [f32], info: &cpal::OutputCallbackInfo| {
-            let at = info.timestamp();
-            player.fill(out, Instant::now(), at.playback.duration_since(at.callback));
-        };
-        let failed = move |e: cpal::Error| {
-            if ends_the_sound(e.kind()) {
-                failure.lost.store(true, Relaxed);
-            }
-        };
-        let stream = device.build_output_stream(config, fill, failed, None)?;
+        // A sound card without a sound server may take nothing but whole numbers
+        let stream = match supported.sample_format() {
+            SampleFormat::F32 => open::<f32>(&device, config, player),
+            SampleFormat::F64 => open::<f64>(&device, config, player),
+            SampleFormat::I8 => open::<i8>(&device, config, player),
+            SampleFormat::I16 => open::<i16>(&device, config, player),
+            SampleFormat::I24 => open::<I24>(&device, config, player),
+            SampleFormat::I32 => open::<i32>(&device, config, player),
+            SampleFormat::I64 => open::<i64>(&device, config, player),
+            SampleFormat::U8 => open::<u8>(&device, config, player),
+            SampleFormat::U16 => open::<u16>(&device, config, player),
+            SampleFormat::U32 => open::<u32>(&device, config, player),
+            SampleFormat::U64 => open::<u64>(&device, config, player),
+            other => return Err(format!("the sound device wants samples as {other}").into()),
+        }?;
         stream.play()?;
         Ok(Audio { messages, samples, remotes, shared, _stream: stream })
     }
+}
+
+/// Builds the stream for the kind of samples the device takes.
+fn open<T>(
+    device: &cpal::Device,
+    config: StreamConfig,
+    mut player: Player,
+) -> Result<cpal::Stream, cpal::Error>
+where
+    T: SizedSample + FromSample<f32>,
+{
+    let failure = player.report.clone();
+    let fill = move |out: &mut [T], info: &cpal::OutputCallbackInfo| {
+        let at = info.timestamp();
+        player.fill(out, Instant::now(), at.playback.duration_since(at.callback));
+    };
+    let failed = move |e: cpal::Error| {
+        if ends_the_sound(e.kind()) {
+            failure.lost.store(true, Relaxed);
+        }
+    };
+    device.build_output_stream(config, fill, failed, None)
 }
 
 /// Dropouts pass. After a change of the default device the system plays on through the new one.
@@ -92,7 +119,7 @@ struct Player {
 
 impl Player {
     /// `latency` is the time from the start of the callback until its first sample is heard.
-    fn fill(&mut self, out: &mut [f32], now: Instant, latency: Duration) {
+    fn fill<T: Sample + FromSample<f32>>(&mut self, out: &mut [T], now: Instant, latency: Duration) {
         let frames = out.len() / self.channels;
         let block = Duration::from_secs_f64(frames as f64 / self.rate);
         let start = self.timeline.next(now, block);
@@ -104,7 +131,7 @@ impl Player {
             let heard = sample + latency;
             self.listen(sample, heard, block);
             let y = self.engine.tick();
-            frame.fill(y);
+            frame.fill(T::from_sample(y));
             // A full buffer only means the display is behind
             let _ = self.scope.push(y);
             if let Some(queue) = &mut self.midi.output {
@@ -243,7 +270,7 @@ mod tests {
     }
 
     /// Plays while messages arrive after the given number of samples.
-    fn play(messages: &[(usize, Incoming)], samples: usize) -> Vec<f32> {
+    fn play<T: Sample + FromSample<f32>>(messages: &[(usize, Incoming)], samples: usize) -> Vec<T> {
         let (_messages, inbox) = RingBuffer::new(1);
         let (tell, _remotes) = RingBuffer::new(64);
         let (scope, _samples) = RingBuffer::new(1);
@@ -263,7 +290,7 @@ mod tests {
         let begin = Instant::now();
         let after = |n: usize| begin + Duration::from_secs_f64(n as f64 / RATE);
         let mut messages = messages.iter().peekable();
-        let mut heard = vec![0.0; samples];
+        let mut heard = vec![T::EQUILIBRIUM; samples];
         for (i, out) in heard.chunks_mut(BLOCK).enumerate() {
             let now = i * BLOCK;
             while let Some((at, message)) = messages.next_if(|(at, _)| *at < now) {
@@ -291,6 +318,26 @@ mod tests {
             // The oscillator runs freely, so the threshold is met a little sooner or later
             assert!(max - min <= 4, "{note:?}: {delays:?}");
             assert!((BLOCK..BLOCK + 20).contains(min), "{note:?}: {delays:?}");
+        }
+    }
+
+    #[test]
+    fn every_sample_format_gets_the_same_sound() {
+        let hit = [(0, Incoming::Drum { voice: 1, accent: true })];
+        let float: Vec<f32> = play(&hit, 4096);
+        let (short, unsigned): (Vec<i16>, Vec<u16>) = (play(&hit, 4096), play(&hit, 4096));
+        let (long, byte): (Vec<i32>, Vec<u8>) = (play(&hit, 4096), play(&hit, 4096));
+        assert!(float.iter().any(|y| y.abs() > 0.1));
+        assert_eq!((short[0], unsigned[0], long[0], byte[0]), (0, 1 << 15, 0, 1 << 7));
+        for (i, y) in float.iter().enumerate() {
+            let y = *y as f64;
+            let off = [
+                short[i] as f64 / 32768.0 - y,
+                (unsigned[i] as f64 - 32768.0) / 32768.0 - y,
+                long[i] as f64 / 2147483648.0 - y,
+            ];
+            assert!(off.iter().all(|d| d.abs() <= 1.0 / 32768.0), "sample {i}: {off:?}");
+            assert!(((byte[i] as f64 - 128.0) / 128.0 - y).abs() <= 1.0 / 128.0, "sample {i}");
         }
     }
 
