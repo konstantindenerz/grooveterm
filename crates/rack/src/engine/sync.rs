@@ -67,6 +67,8 @@ pub struct Follower {
     outliers: u32,
     /// Pulses in the fit
     seen: f64,
+    /// The period when the fit was last good enough to tell the tempo, or zero
+    settled: f64,
     /// Pulses counted here minus pulses counted by the sequencer
     offset: Option<f64>,
     pull: f64,
@@ -85,6 +87,7 @@ impl Follower {
             pulses: 0,
             outliers: 0,
             seen: 0.0,
+            settled: 0.0,
             offset: None,
             pull: 0.0,
             fresh: false,
@@ -97,6 +100,7 @@ impl Follower {
         if self.last.is_some_and(|last| self.now - last > (8.0 * self.period).max(0.4 * self.rate)) {
             self.last = None;
             self.period = 0.0;
+            self.settled = 0.0;
             self.offset = None;
             self.pull = 0.0;
         }
@@ -106,9 +110,10 @@ impl Follower {
         self.last.is_some() && self.period > 0.0
     }
 
-    /// `None` as long as the first few pulses only allow a guess.
+    /// `None` as long as the first few pulses only allow a guess. After a jump it is the tempo
+    /// before until the new one is more than a guess.
     pub fn bpm(&self) -> Option<f64> {
-        (self.is_locked() && self.seen >= SETTLED).then_some(60.0 * self.rate / (24.0 * self.period))
+        (self.is_locked() && self.settled > 0.0).then_some(60.0 * self.rate / (24.0 * self.settled))
     }
 
     /// The sequencer started on this pulse or somewhere else, so both have to be lined up again.
@@ -166,6 +171,9 @@ impl Follower {
         let smooth = self.expected + 2.0 * (2.0 * n - 1.0) / (n * (n + 1.0)) * error;
         self.period += 6.0 / (n * (n + 1.0)) * error;
         self.expected = smooth + self.period;
+        if self.seen >= SETTLED {
+            self.settled = self.period;
+        }
 
         if let Some(own) = sequencer {
             let own = own - (self.now - smooth) / self.period;
@@ -178,6 +186,9 @@ impl Follower {
         // 20 to 300 beats per minute
         let limits = [300.0, 20.0].map(|bpm| 60.0 * self.rate / (24.0 * bpm));
         self.period = if (limits[0]..=limits[1]).contains(&period) { period } else { 0.0 };
+        if self.period == 0.0 {
+            self.settled = 0.0;
+        }
         self.expected = at + self.period;
         self.seen = 2.0;
         self.outliers = 0;
@@ -430,5 +441,35 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_tempo_stays_known_while_a_new_one_settles() {
+        let mut at = 0.0;
+        let pulses: Vec<_> = (0..1200)
+            .map(|i| {
+                at += 60.0 * RATE / (24.0 * if i < 600 { 120.0 } else { 150.0 });
+                at
+            })
+            .collect();
+        let mut pulses = pulses.iter().peekable();
+        let mut e = engine(120, 0);
+        e.handle(Msg::Arm { from_start: true });
+        let mut told = vec![];
+        for i in 0..at as usize {
+            if i % BLOCK == 0 {
+                while let Some(at) = pulses.next_if(|at| **at <= i as f64) {
+                    e.pulse(i as f64 - at);
+                }
+                let bpm = e.outside_bpm().map(|bpm| bpm.round() as i32);
+                if told.last() != Some(&bpm) {
+                    told.push(bpm);
+                }
+            }
+            e.tick();
+        }
+        assert_eq!(told.first(), Some(&None));
+        assert!(told[1..].iter().all(|bpm| bpm.is_some_and(|bpm| (120..=150).contains(&bpm))), "{told:?}");
+        assert_eq!(told.last(), Some(&Some(150)));
     }
 }
