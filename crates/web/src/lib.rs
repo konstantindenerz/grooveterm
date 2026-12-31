@@ -103,12 +103,24 @@ extern "C" fn start(rate: f32, seed: u32) {
     PAGE.set(Some(page));
 }
 
+impl Page {
+    fn sync(&mut self, ms: f64, heard: f64) {
+        self.player.borrow_mut().heard = heard as u64;
+        self.app.sync(Duration::from_secs_f64(ms.max(0.0) / 1000.0));
+    }
+}
+
+/// Tells the program the time, before each key and each move of the pointer. `heard` is as in [`draw`].
+#[unsafe(no_mangle)]
+extern "C" fn sync(ms: f64, heard: f64) {
+    with(|p| p.sync(ms, heard));
+}
+
 /// Draws a frame of `width` by `height` cells. `heard` counts the samples that left the speakers.
 #[unsafe(no_mangle)]
 extern "C" fn draw(width: u16, height: u16, ms: f64, heard: f64) -> *const [u32; 3] {
     with(|p| {
-        p.player.borrow_mut().heard = heard as u64;
-        p.app.sync(Duration::from_secs_f64(ms / 1000.0));
+        p.sync(ms, heard);
         p.buffer.resize(Rect::new(0, 0, width, height));
         p.buffer.reset();
         rack::draw(&mut p.app, &mut p.buffer);
@@ -235,4 +247,32 @@ extern "C" fn tell(what: u32) -> usize {
 #[unsafe(no_mangle)]
 extern "C" fn saved() -> *const u8 {
     with(|p| p.text.as_ptr())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn begin() {
+        start(48000.0, 1);
+        draw(80, 24, 0.0, 0.0);
+    }
+
+    fn state(name: &str) -> String {
+        let all = with(|p| p.app.state());
+        let line = all.lines().find_map(|l| l.strip_prefix(name)?.strip_prefix('\t'));
+        line.expect("a line with this name").to_string()
+    }
+
+    #[test]
+    fn a_key_can_bring_the_time_along() {
+        begin();
+        key(' ' as u32);
+        render(48000);
+        // No frame was drawn since the start
+        assert_eq!(state("step"), "");
+        sync(1000.0, 48000.0);
+        // A second at 128 beats a minute
+        assert_eq!(state("step"), "8");
+    }
 }

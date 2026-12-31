@@ -118,7 +118,10 @@ const save = () => {
   try { localStorage.setItem(STORE, new TextDecoder().decode(new Uint8Array(wasm.memory.buffer, at, length))) } catch {}
 }
 
-const press = c => { wake(); wasm.key(c); feed() }
+/* Like the terminal, the program gets the time before each key and each move of the pointer */
+const sync = () => wasm.sync(performance.now(), heard())
+const press = c => { wake(); sync(); wasm.key(c); feed() }
+const touch = (kind, x, y) => { sync(); wasm.pointer(kind, x, y); feed() }
 const bind = () => {
   // As in a terminal the keys work at once, without a click on the panel
   document.addEventListener('keydown', e => {
@@ -132,7 +135,7 @@ const bind = () => {
   const point = (kind, e) => {
     // The offset is right even when the panel is zoomed or tilted
     const at = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v)))
-    wasm.pointer(kind, at(e.offsetX / canvas.clientWidth * cols, cols), at(e.offsetY / canvas.clientHeight * rows, rows))
+    touch(kind, at(e.offsetX / canvas.clientWidth * cols, cols), at(e.offsetY / canvas.clientHeight * rows, rows))
   }
   canvas.oncontextmenu = e => { e.preventDefault(); point(5, e) }
   canvas.onpointerdown = e => { if (e.button) return; wake(); canvas.setPointerCapture(e.pointerId); grab(e); point(0, e) }
@@ -150,7 +153,7 @@ const bind = () => {
     const { range, way } = grip, by = Math.max(-range, Math.min(range, Math.round((grip.y - e.clientY) / way * range + (e.clientX - grip.x) / way * range / 6)))
     // The program counts 16 rows for the whole range and a column for one step
     const lines = Math.trunc(by / range * 16)
-    wasm.pointer(1, grip.col + by - Math.trunc(lines * range / 16), grip.row - lines)
+    touch(1, grip.col + by - Math.trunc(lines * range / 16), grip.row - lines)
   }
   // For a finger only lifting it counts as a gesture that may start the sound
   canvas.onpointerup = e => { if (e.button) return; wake(); point(2, e) }
@@ -184,7 +187,7 @@ return {
   tell: sound.tell,
   sound,
   // A click without turning anything
-  select: (x, y) => { wasm.pointer(0, x, y); wasm.pointer(2, x, y) },
+  select: (x, y) => { touch(0, x, y); touch(2, x, y) },
   save: () => { const length = wasm.save(), at = wasm.saved(); return new TextDecoder().decode(new Uint8Array(wasm.memory.buffer, at, length)) },
   cell: () => ({ width: cw, height: ch, cols, rows }),
 }
