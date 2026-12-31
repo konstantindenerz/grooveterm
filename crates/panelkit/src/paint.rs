@@ -194,10 +194,15 @@ pub fn replace_sextants(buf: &mut Buffer) {
 
 /// Takes all colours out and inverts the cells that one of `papers` fills, so the cursor and the
 /// switches stay visible. With `NO_COLOR` crossterm would lose the inversion at the next colour.
+///
+/// The first paper is the one of the cursor. The others mark what is on or loaded, they are also
+/// faint and underlined, so that a mark next to the cursor is not taken for it.
 pub fn remove_colours(buf: &mut Buffer, papers: &[Rgb]) {
     for cell in &mut buf.content {
-        if papers.iter().any(|paper| cell.bg == (*paper).into()) {
-            cell.modifier |= Modifier::REVERSED;
+        match papers.iter().position(|paper| cell.bg == (*paper).into()) {
+            Some(0) => cell.modifier |= Modifier::REVERSED,
+            Some(_) => cell.modifier = Modifier::REVERSED | Modifier::UNDERLINED | Modifier::DIM,
+            None => {}
         }
         cell.set_fg(Color::Reset).set_bg(Color::Reset);
     }
@@ -216,12 +221,16 @@ mod tests {
 
     #[test]
     fn the_cursor_can_be_seen_without_colours() {
-        let mut buf = Buffer::empty(Rect::new(0, 0, 2, 1));
+        let mut buf = Buffer::empty(Rect::new(0, 0, 3, 1));
         buf.text(0, 0, "a", Ink::new(crate::WHITE).on(crate::RED));
         buf.text(1, 0, "b", Ink::new(crate::WHITE).on(crate::BLACK));
-        remove_colours(&mut buf, &[crate::RED]);
-        assert_eq!([0, 1].map(|x| buf[(x, 0)].modifier.contains(Modifier::REVERSED)), [true, false]);
+        buf.text(2, 0, "c", Ink::new(crate::BLACK).on(crate::YELLOW).bold());
+        remove_colours(&mut buf, &[crate::RED, crate::YELLOW]);
+        assert_eq!([0, 1, 2].map(|x| buf[(x, 0)].modifier.contains(Modifier::REVERSED)), [true, false, true]);
         assert!(buf.content.iter().all(|c| c.fg == Color::Reset && c.bg == Color::Reset));
+        // Something that is only marked does not look like the cursor
+        assert_eq!(buf[(0, 0)].modifier, Modifier::REVERSED);
+        assert_eq!(buf[(2, 0)].modifier, Modifier::REVERSED | Modifier::UNDERLINED | Modifier::DIM);
     }
 
     #[test]

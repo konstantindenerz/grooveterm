@@ -1252,6 +1252,36 @@ fn the_status_line_says_what_is_there() {
 }
 
 #[test]
+fn without_colours_the_cursor_and_the_loaded_pattern_differ() {
+    use ratatui_core::style::Modifier;
+    for (width, height) in SIZES {
+        let mut app = app();
+        press(&mut app, "8ll");
+        let mut buf = draw(&mut app, width, height);
+        let extra = Modifier::REVERSED | Modifier::UNDERLINED | Modifier::DIM;
+        assert!(buf.content.iter().all(|c| !c.modifier.intersects(extra)), "colours need none of these");
+        let theme = app.skin.theme();
+        panelkit::remove_colours(&mut buf, &[theme.accent, theme.ink, panelkit::YELLOW]);
+        // The row with the name in front, the keyboard has the numbers a second time
+        let row = (0..height).find(|y| {
+            let line: String = (0..width).map(|x| buf[(x, *y)].symbol()).collect();
+            line.contains("PATTERN   1  2  3")
+        });
+        let look = |slot: usize| {
+            let on_row = |(r, c): &&(Rect, Command)| Some(r.y) == row && *c == Command::LoadSlot(slot);
+            let (number, _) = app.hits.iter().find(on_row).unwrap();
+            let cells = [0, 1, 2].map(|i| buf[(number.x + i, number.y)].modifier & extra);
+            assert!(cells.iter().all(|c| *c == cells[0]));
+            cells[0]
+        };
+        let [loaded, other, cursor] = [0, 1, 2].map(look);
+        assert_eq!(cursor, Modifier::REVERSED, "{width}x{height}");
+        assert_eq!(other, Modifier::empty(), "{width}x{height}");
+        assert!(loaded.contains(Modifier::REVERSED) && loaded != cursor, "{width}x{height}");
+    }
+}
+
+#[test]
 fn a_waiting_pattern_has_a_sign_in_front() {
     let mut app = app();
     app.connect(Box::new(Silent { queued: [None; 2] }));
