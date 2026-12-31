@@ -629,6 +629,63 @@ fn a_pattern_can_be_cleared_and_brought_back() {
 }
 
 #[test]
+fn the_pitch_walks_through_the_octaves() {
+    let mut app = app();
+    app.song.bass[0] = parse_bass("11 0 12 12_ 0_ 12^");
+    let step = |app: &App, i: usize| format_bass(&app.song.bass[0]).split(' ').nth(i).unwrap().to_string();
+    press(&mut app, "7k");
+    assert_eq!(step(&app, 0), "0^");
+    press(&mut app, "j");
+    assert_eq!(step(&app, 0), "11");
+    press(&mut app, "lj");
+    assert_eq!(step(&app, 1), "11_");
+    // The high C of a lower octave moves on from where it sounds
+    press(&mut app, "lk");
+    assert_eq!(step(&app, 2), "1^");
+    press(&mut app, "jj");
+    assert_eq!(step(&app, 2), "11");
+    press(&mut app, "lk");
+    assert_eq!(step(&app, 3), "1");
+
+    // Both ends stop, and leave nothing to undo
+    let before = app.song;
+    press(&mut app, "ljjlkk");
+    assert_eq!(app.song, before);
+    press(&mut app, "hz");
+    assert_ne!(app.song, before);
+
+    // Every semitone on the way up, the high C key only at the very top
+    app.song.bass[0] = parse_bass("0_");
+    press(&mut app, "hhhh");
+    for semitone in -11..=24 {
+        press(&mut app, "k");
+        let step = app.song.bass[0][0];
+        assert_eq!(step.semitone(), semitone);
+        assert_eq!(step.note == 12, semitone == 24);
+    }
+    for semitone in (-12..24).rev() {
+        press(&mut app, "j");
+        assert_eq!(app.song.bass[0][0].semitone(), semitone);
+    }
+    assert_eq!(app.song.bass[0], parse_bass("0_"));
+}
+
+#[test]
+fn a_high_c_in_any_octave_loads_and_shows_as_before() {
+    let mut app = app();
+    let line = "12 12_ 12^ 0^ 11_ - - - - - - - - - - -";
+    app.restore(&format!("[bassline]\npatterns = [\"{line}\"]\n")).unwrap();
+    assert_eq!(app.song.bass[0], parse_bass(line));
+    assert_eq!(format_bass(&app.song.bass[0]), line);
+    press(&mut app, "7");
+    let shown = text(&draw(&mut app, 136, 34));
+    for label in [" C'  ", " C'↓ ", " C'↑ ", " C↑  ", " B↓  "] {
+        assert!(shown.contains(label), "{label}");
+    }
+    assert!(shown.contains("STEP 1  C, high"));
+}
+
+#[test]
 fn x_takes_one_drum_step_and_c_the_whole_row() {
     let mut app = app();
     press(&mut app, "07");

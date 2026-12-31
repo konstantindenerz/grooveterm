@@ -87,11 +87,14 @@ impl App {
         self.hear_step();
     }
 
+    /// Walks through the octaves. Only the highest note of all needs the high C key.
     pub(super) fn shift_pitch(&mut self, by: i32) {
         self.save();
         let step = self.bass_step();
         if step.is_note() {
-            step.note = (step.note + by as i8).clamp(0, 12);
+            let semitone = (step.semitone() + by).clamp(-12, 24);
+            let octave = semitone.div_euclid(12).min(1);
+            (step.note, step.octave) = ((semitone - octave * 12) as i8, octave as i8);
         } else {
             step.gate = Gate::Note;
         }
