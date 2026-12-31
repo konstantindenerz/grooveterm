@@ -70,6 +70,8 @@ pub struct Follower {
     /// Pulses counted here minus pulses counted by the sequencer
     offset: Option<f64>,
     pull: f64,
+    /// The next pulse is the first one after a start
+    fresh: bool,
 }
 
 impl Follower {
@@ -85,6 +87,7 @@ impl Follower {
             seen: 0.0,
             offset: None,
             pull: 0.0,
+            fresh: false,
         }
     }
 
@@ -114,10 +117,17 @@ impl Follower {
         self.pull = 0.0;
     }
 
+    /// The next pulse starts the sequencer. Many devices send none while they are stopped, so it
+    /// may come at any time.
+    pub fn expect_start(&mut self) {
+        self.fresh = true;
+    }
+
     /// A pulse arrived `ago` samples before now, `sequencer` pulses after the start of the pattern.
     pub fn pulse(&mut self, ago: f64, sequencer: Option<f64>) {
         let at = self.now - ago;
         self.pulses = self.pulses.wrapping_add(1);
+        let fresh = std::mem::take(&mut self.fresh);
         let Some(last) = self.last.replace(at) else {
             return;
         };
@@ -127,6 +137,12 @@ impl Follower {
         }
         let mut error = at - self.expected;
         if error.abs() > OUTLIER * self.period {
+            if fresh {
+                // The clock paused. The tempo still holds, the pulses are timed from this one
+                self.expected = at + self.period;
+                self.outliers = 0;
+                return;
+            }
             // One pulse alone may just be late. The next one tells
             self.outliers += 1;
             if self.outliers == 1 {
@@ -342,5 +358,77 @@ mod tests {
         e.handle(Msg::Arm { from_start: false });
         let steps = follow(&mut e, &pulses, 60_000);
         assert_eq!(steps[0].0, 10);
+    }
+
+    /// A master that sends no clock while it is stopped: stop, a pause of `gap` samples after the
+    /// last pulse, then start or continue with a pulse every `period` samples that is up to half of
+    /// `wobble` off. Returns how many pulses after the first new one each step from then on began,
+    /// less the six pulses of a step.
+    fn restart_after(gap: f64, from_start: bool, wobble: f64, period: f64) -> Vec<f64> {
+        let resume = 71_000.0 + gap;
+        let before = (0..72).map(|i| i as f64 * 1000.0 + uneven(i) * wobble);
+        let after = (0..200).map(|i| resume + i as f64 * period + uneven(i + 72) * wobble);
+        let pulses: Vec<_> = before.chain(after).collect();
+        let mut pulses = pulses.iter().peekable();
+        let mut e = engine(120, 0);
+        e.handle(Msg::Arm { from_start: true });
+        let mut late = vec![];
+        for i in 0..(resume + 190.0 * period) as usize {
+            if i % BLOCK == 0 {
+                while let Some(at) = pulses.next_if(|at| **at <= i as f64) {
+                    e.pulse(i as f64 - at);
+                }
+            }
+            if i == 139 * BLOCK {
+                e.handle(Msg::Stop);
+                e.handle(Msg::Arm { from_start });
+            }
+            let before = e.step[0];
+            e.tick();
+            if i as f64 >= resume - wobble && e.step[0].is_some() && e.step[0] != before {
+                late.push((i as f64 - resume) / period - late.len() as f64 * 6.0);
+            }
+        }
+        assert!(late.len() > 30);
+        late
+    }
+
+    /// The first one is no pause at all: the clock ran on. After the last one the tempo is forgotten
+    const PAUSES: [f64; 8] = [1000.0, 1300.0, 2300.0, 5300.0, 10_300.0, 15_200.0, 18_900.0, 25_000.0];
+
+    #[test]
+    fn a_start_after_a_pause_of_the_clock_is_on_the_pulse() {
+        let even = PAUSES.map(|gap| (gap, 0.0, 1000.0));
+        // With up to 2 ms of error, and at 150 BPM from the start on
+        let more = [
+            (2300.0, 192.0, 1000.0),
+            (18_900.0, 192.0, 1000.0),
+            (2300.0, 0.0, 800.0),
+            (18_900.0, 0.0, 800.0),
+        ];
+        for (gap, wobble, period) in even.into_iter().chain(more) {
+            let late = restart_after(gap, true, wobble, period);
+            let told = format!("pause of {gap}, {wobble} off, every {period}");
+            // A pulse is only known when its block is over. The pattern catches up from there
+            assert!(late[0].abs() < 1.1, "{told}: the first step is {} pulses late", late[0]);
+            for (i, late) in late.iter().enumerate().skip(16) {
+                assert!(late.abs() < 0.1, "{told}: step {i} is {late} pulses late");
+            }
+        }
+    }
+
+    #[test]
+    fn a_continue_after_a_pause_of_the_clock_is_on_the_pulse() {
+        let even = PAUSES.map(|gap| (gap, 0.0));
+        for (gap, wobble) in even.into_iter().chain([(2300.0, 192.0), (18_900.0, 192.0)]) {
+            // It stopped five pulses into a step, so the next one is one pulse away
+            let late = restart_after(gap, false, wobble, 1000.0);
+            for (i, late) in late.iter().enumerate().skip(16) {
+                assert!(
+                    (late - 1.0).abs() < 0.1,
+                    "pause of {gap}, {wobble} off: step {i} is {late} pulses late"
+                );
+            }
+        }
     }
 }

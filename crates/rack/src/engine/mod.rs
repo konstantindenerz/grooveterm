@@ -204,7 +204,10 @@ impl Engine {
             }
             Msg::Cue(pattern) if !self.running => self.pattern = pattern,
             Msg::Cue(_) => {}
-            Msg::Arm { from_start } => self.armed = Some(from_start),
+            Msg::Arm { from_start } => {
+                self.armed = Some(from_start);
+                self.outside.expect_start();
+            }
             Msg::Queue(machine, pattern) => {
                 self.queued[machine as usize] = pattern;
                 self.look_ahead();
