@@ -5,6 +5,8 @@ const sound = Sound(), { wake, feed, heard } = sound
 const NAMED = { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 3, ArrowDown: 4, Enter: 9, Backspace: 10, Tab: 11, Escape: 13 }
 const BRAILLE = [[1, 8], [2, 16], [4, 32], [64, 128]]
 let wasm, cols = 80, rows = 24, cw = 9, ch = 18, font = 15, shown = []
+// Something happened that the next frame has to show
+let stirred = true
 
 const code = e => {
   // Undo and redo, the only keys with Ctrl or Cmd
@@ -66,16 +68,19 @@ const paint = (x, y, c, fg, bg) => {
     g.fillText(String.fromCodePoint(c), a + w / 2, b + h / 2 + d * .5)
   }
 }
+/* True if the picture changed */
 const frame = () => {
   const at = wasm.draw(cols, rows, performance.now(), heard())
   const cells = new Uint32Array(wasm.memory.buffer, at, cols * rows * 3)
+  let changed = false
   for (let i = 0; i < cells.length; i += 3) {
     const [c, fg, bg] = [cells[i], cells[i + 1], cells[i + 2]]
     if (shown[i] == c && shown[i + 1] == fg && shown[i + 2] == bg) continue
     paint(i / 3 % cols, i / 3 / cols | 0, c, fg, bg)
     shown[i] = c, shown[i + 1] = fg, shown[i + 2] = bg
+    changed = true
   }
-  onframe()
+  return changed
 }
 /* The biggest layout that stays readable: both machines with room, both, or one without knobs */
 const LAYOUTS = [[176, 50, 12], [136, 34, 7], [80, 24, 0]]
@@ -100,6 +105,7 @@ const fit = () => {
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   shown = []
+  stirred = true
 }
 
 /* The session stays in this browser */
@@ -119,9 +125,11 @@ const save = () => {
 }
 
 /* Like the terminal, the program gets the time before each key and each move of the pointer */
-const sync = () => wasm.sync(performance.now(), heard())
+const sync = () => { stirred = true; wasm.sync(performance.now(), heard()) }
 const press = c => { wake(); sync(); wasm.key(c); feed() }
 const touch = (kind, x, y) => { sync(); wasm.pointer(kind, x, y); feed() }
+const restore = sound.load
+sound.load = session => { stirred = true; return restore(session) }
 const bind = () => {
   // As in a terminal the keys work at once, without a click on the panel
   document.addEventListener('keydown', e => {
@@ -172,10 +180,20 @@ const begin = async () => {
   if (remember) load()
   fit()
   bind()
-  document.fonts?.ready.then(() => { shown = [] })
-  let last = 0
+  document.fonts?.ready.then(() => { shown = []; stirred = true })
+  let last = 0, drawn = 0, moving = true
   const loop = now => {
-    if (now - last > 30) { last = now; frame() }
+    if (now - last > 30) {
+      last = now
+      // The picture only changes with the sound or with a key, a click or a session. Without them it
+      // is drawn a few times a second, to be sure
+      if (stirred || moving || !sound.idle() || now - drawn > 250) {
+        stirred = false
+        drawn = now
+        moving = frame()
+      }
+      onframe()
+    }
     requestAnimationFrame(loop)
   }
   requestAnimationFrame(loop)

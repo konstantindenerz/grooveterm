@@ -155,6 +155,33 @@ test('sound comes soon after a key and stops when nothing sounds', async () => {
   const [to, drawnLater, workedLater] = [...await run('[__t.blocks.length, __t.draws]'), await busy()]
   console.log(`    stopped: ${((to - from) / 3).toFixed(1)} blocks a second, ${((drawnLater - drawn) / 3).toFixed(1)} frames a second, the page works ${ms((workedLater - worked) / 3)} ms of each second`)
   assert.equal(to - from, 0, 'no blocks while stopped')
+  assert.ok(drawnLater - drawn < 3 * 8, 'a still panel is drawn a few times a second')
+})
+
+test('a still panel shows a key or a new session at once', async () => {
+  const picture = () => run(`document.getElementById('screen').toDataURL()`)
+  await open('index.html')
+  await sleep(1000)
+  const before = await picture()
+  await key('ArrowDown')
+  await sleep(70)
+  assert.notEqual(await picture(), before, 'the key')
+
+  await open('acid.html')
+  await click('#go')
+  await until(`document.getElementById('reset')`)
+  await key(' ')
+  await until(`__t.wasm.quiet()`, 15000)
+  await sleep(500)
+  await keys(']', ']', ']')
+  await sleep(500)
+  const turned = await picture()
+  await run(`document.getElementById('reset').click()`)
+  await sleep(70)
+  const soon = await picture()
+  assert.notEqual(soon, turned, 'the session of the chapter is back')
+  await sleep(500)
+  assert.equal(await picture(), soon, 'and that was all of it')
 })
 
 test('a slow page gets more room for the sound, up to what it had before', async () => {
