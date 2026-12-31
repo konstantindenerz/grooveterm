@@ -326,6 +326,57 @@ test('a phone held upright gets a hint to turn it, which can be closed', async (
   assert.equal(await hint(), false, 'closed stays closed')
 })
 
+/* The tutorial at its last chapter */
+const lastChapter = async options => {
+  await open('acid.html', options)
+  await click('#go')
+  await until(`document.getElementById('next')`)
+  await run(`document.querySelector('#chapters li:last-child button').click()`)
+  await until(`document.querySelector('a#next')`)
+  // The chapter selects its knob a moment later
+  await sleep(300)
+}
+const STORE = 'rack-session'
+const leave = async () => {
+  const track = await run('__t.session()')
+  await click('a#next')
+  await until(`!location.pathname.endsWith('acid.html')`)
+  return track
+}
+test('the track of the tutorial goes along into the full panel', async () => {
+  await lastChapter()
+  assert.equal((await state()).tempo, '136')
+  const track = await leave()
+  assert.deepEqual(asked, [])
+  assert.equal(await run(`localStorage.getItem('${STORE}')`), track)
+  // From a file the link leads to the folder, so the full panel is opened by name
+  await open('index.html', { keep: true })
+  assert.equal((await state()).tempo, '136', 'the full panel starts with it')
+})
+test('a session of the full panel is only replaced after a yes', async () => {
+  await open('index.html')
+  const untouched = await run('__t.session()')
+  await key(']')
+  const own = await run('__t.session()')
+  assert.notEqual(own, untouched)
+
+  await lastChapter({ stored: { [STORE]: untouched } })
+  let track = await leave()
+  assert.deepEqual(asked, [], 'the start song is nothing to ask about')
+  assert.equal(await run(`localStorage.getItem('${STORE}')`), track)
+
+  await lastChapter({ stored: { [STORE]: own } })
+  answer = false
+  await leave()
+  assert.deepEqual(asked, ['Replace the session in the full panel with this track?'])
+  assert.equal(await run(`localStorage.getItem('${STORE}')`), own, 'no keeps it')
+
+  await lastChapter({ stored: { [STORE]: own } })
+  track = await leave()
+  assert.equal(asked.length, 1)
+  assert.equal(await run(`localStorage.getItem('${STORE}')`), track, 'yes replaces it')
+})
+
 /* ---- Run */
 const wanted = process.argv.slice(2)
 let failed = 0

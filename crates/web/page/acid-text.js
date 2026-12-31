@@ -20,6 +20,7 @@ const COPY = {
   "reset": "Reset",
   "done": "Done",
   "link_panel": "Open the full panel",
+  "replace": "Replace the session in the full panel with this track?",
   "link_guide": "Learn the panel",
   "link_terminal": "Terminal version",
   "keys": "`Space` starts and stops, `PgUp` and `PgDn` switch chapters. All other keys go to the panel."

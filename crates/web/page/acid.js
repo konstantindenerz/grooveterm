@@ -69,7 +69,7 @@ const order = COPY.chapters.map(c => c.id), been = new Set(), index = {}
 /* What goes on from one chapter to the next */
 const mine = { line: LINE, rows: {}, drums: {} }
 
-let sound, stage, spectrum, wave, at = -1, task = 0, memo = {}, first = { notes: [] }, startText = ''
+let sound, stage, spectrum, wave, at = -1, task = 0, memo = {}, first = { notes: [] }, startText = '', untouched = ''
 const now = { step: -1, drum: -1, running: false, notes: [], rows: {}, s: {} }
 let struck = 0, accented = false, bar = 0, pick = false, arrow = 0
 const chapter = () => CHAPTERS[order[at]]
@@ -188,7 +188,18 @@ ${last ? `<p id="end" hidden><a href="https://github.com/konstantindenerz/groove
   setTimeout(aim, 60)
   canvas.focus({ preventScroll: true })
 }
+/* The track goes along to the full panel, which starts with what the browser keeps under this name.
+   A session that somebody made there is only replaced after a yes */
+const STORE = 'rack-session'
+const carry = () => {
+  try {
+    const theirs = localStorage.getItem(STORE)
+    if (theirs && theirs != untouched && !confirm(page.replace)) return
+    localStorage.setItem(STORE, panel.save())
+  } catch {}
+}
 document.addEventListener('click', e => {
+  if (e.target.closest('a#next')) return carry()
   const b = e.target.closest('button'), d = b?.dataset
   if (!b) return
   if (b.id == 'go') return begin()
@@ -515,6 +526,8 @@ $('card').innerHTML = `<h1>${html(page.title)}</h1><p>${html(page.intro)}</p><p>
 <div id="parts" hidden>${parts}</div>
 <p class="dim">${html(page.hint)}</p>`
 panel.ready.then(() => {
+  // Before the first chapter is loaded, this is the song every panel starts with
+  untouched = panel.save()
   for (const [what, n, machine, , name] of panel.tell(0)) if (what == 'control') index[machine == 'Drums' && name in index ? 'drum ' + name : name] ??= +n
   aim()
   new ResizeObserver(aim).observe($('deck'))
