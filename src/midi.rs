@@ -24,6 +24,8 @@ const ACCENT_THRESHOLD: u8 = 95;
 
 const NOTE_OFF: u8 = 0x80;
 const NOTE_ON: u8 = 0x90;
+const CONTROL: u8 = 0xb0;
+const ALL_SOUND_OFF: u8 = 120;
 const ALL_NOTES_OFF: u8 = 123;
 const CLOCK: u8 = 0xf8;
 const START: u8 = 0xfa;
@@ -205,8 +207,12 @@ impl Reader {
                 let down = status & 0xf0 == NOTE_ON && velocity > 0;
                 let up = status & 0xf0 == NOTE_OFF || status & 0xf0 == NOTE_ON && velocity == 0;
                 let accent = velocity > ACCENT_THRESHOLD;
+                let all_off = status & 0xf0 == CONTROL && [ALL_SOUND_OFF, ALL_NOTES_OFF].contains(&note);
                 if channel == self.channels[0] && (down || up) {
                     self.key(note, down, accent)
+                } else if channel == self.channels[0] && all_off {
+                    self.held.clear();
+                    Some(Incoming::Release)
                 } else if channel == self.channels[1] && down {
                     let voice = DRUM_NOTES.iter().position(|n| *n == note).filter(|v| *v > 0)?;
                     Some(Incoming::Drum { voice, accent })
@@ -334,7 +340,7 @@ impl Sender {
             if running {
                 writer.write(Event::Stop, |bytes| _ = port.send(bytes));
             }
-            let _ = port.send(&[0xb0 | (writer.channels[0] - 1), ALL_NOTES_OFF, 0]);
+            let _ = port.send(&[CONTROL | (writer.channels[0] - 1), ALL_NOTES_OFF, 0]);
         });
         Sender { quit, thread: Some(thread) }
     }
@@ -387,6 +393,28 @@ mod tests {
         assert_eq!(r.read(&[0xfa]), Some(Incoming::Start));
         r.clock = false;
         assert_eq!(r.read(&[0xf8]), None);
+    }
+
+    #[test]
+    fn all_notes_off_lets_go_of_every_key() {
+        for controller in [120, 123] {
+            let mut r = Reader { channels: [1, 10], clock: true, held: vec![] };
+            let play = |semitone, slide| Some(Incoming::Play { semitone, accent: false, slide });
+            assert_eq!(r.read(&[0x90, 36, 64]), play(0, false));
+            assert_eq!(r.read(&[0x90, 48, 64]), play(12, true));
+            // Not for the bassline, and not one of the two
+            assert_eq!(r.read(&[0xb9, controller, 0]), None);
+            assert_eq!(r.read(&[0xb1, controller, 0]), None);
+            assert_eq!(r.read(&[0xb0, 7, 0]), None);
+            assert_eq!(r.held.len(), 2);
+            assert_eq!(r.read(&[0xb0, controller, 0]), Some(Incoming::Release));
+            assert!(r.held.is_empty());
+            // Also if no key is down here: the engine may have missed how the last one went up
+            assert_eq!(r.read(&[0xb0, controller, 0]), Some(Incoming::Release));
+            // Nothing is left to fall back to, and the next key does not slide
+            assert_eq!(r.read(&[0x80, 48, 0]), None);
+            assert_eq!(r.read(&[0x90, 43, 64]), play(7, false));
+        }
     }
 
     #[test]
