@@ -305,6 +305,27 @@ for (const [file, beyond] of [['index.html', ''], ['guide.html', 't-tour'], ['ac
   assert.equal(await run(`getComputedStyle(document.activeElement).outlineStyle`), 'none')
 })
 
+test('a phone held upright gets a hint to turn it, which can be closed', async () => {
+  const hint = () => run(`(e => !!e && !e.hidden && e.offsetHeight > 0)(document.getElementById('turn'))`)
+  await open('index.html')
+  assert.equal(await hint(), false, 'not on a desk')
+  await open('index.html', { width: 844, height: 390, mobile: true })
+  assert.equal(await hint(), false, 'not sideways')
+  await open('index.html', { width: 390, height: 844, mobile: true })
+  assert.equal(await hint(), true)
+  assert.match(await run(`document.getElementById('turn').textContent`), /sideways/)
+  // Turned and turned back it is there again, until it is closed
+  await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 3, mobile: true })
+  await until(`document.getElementById('turn').hidden`)
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true })
+  await until(`!document.getElementById('turn').hidden`)
+  await run(`document.querySelector('#turn button').click()`)
+  assert.equal(await hint(), false)
+  await send('Emulation.setDeviceMetricsOverride', { width: 400, height: 844, deviceScaleFactor: 3, mobile: true })
+  await sleep(300)
+  assert.equal(await hint(), false, 'closed stays closed')
+})
+
 /* ---- Run */
 const wanted = process.argv.slice(2)
 let failed = 0

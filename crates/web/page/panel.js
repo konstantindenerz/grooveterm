@@ -1,5 +1,5 @@
 /* Runs the machines on the canvas and fills its parent with them. Needs sound.js */
-const Panel = ({ canvas, remember = false, listens = () => true, travel, onframe = () => {} }) => {
+const Panel = ({ canvas, remember = false, listens = () => true, travel, onframe = () => {}, onfit = () => {} }) => {
 const g = canvas.getContext('2d'), room = canvas.parentElement
 const sound = Sound(), { wake, feed, heard } = sound
 const NAMED = { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 3, ArrowDown: 4, Enter: 9, Backspace: 10, Tab: 11, Escape: 13 }
@@ -108,6 +108,7 @@ const fit = () => {
   g.textBaseline = 'middle'
   shown = []
   stirred = true
+  onfit(font)
 }
 
 /* The session stays in this browser */
