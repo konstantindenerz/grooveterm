@@ -34,8 +34,8 @@ usage: grooveterm [options]
                     ~/.config/grooveterm/session.toml if not given
   --half-blocks     for terminals without the Unicode 13 block glyphs
   --audio-device NAME
-                    play through this sound device, number or part of the name,
-                    the one of the system if not given
+                    play through this sound device, number or part of the name
+                    from --midi-list, the one of the system if not given
   --buffer FRAMES   length of the blocks the sound device asks for, 16 to 8192.
                     Short ones follow the keys sooner and crackle more easily
   --render FILE     write the session to a WAV file instead of playing
