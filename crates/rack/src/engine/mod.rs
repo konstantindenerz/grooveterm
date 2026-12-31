@@ -284,14 +284,15 @@ impl Engine {
                 self.due = [bar; 2];
                 self.next = [0; 2];
             }
+            // Before the notes of a step, which would hold it up on a slow cable
+            if self.beat * 24.0 + ROUNDING >= self.pulses as f64 {
+                self.pulses += 1;
+                self.outbox.push(Event::Clock);
+            }
             for machine in Machine::ALL {
                 if self.beat + ROUNDING >= self.start_of_next(machine) {
                     self.play_step(machine);
                 }
-            }
-            if self.beat * 24.0 + ROUNDING >= self.pulses as f64 {
-                self.pulses += 1;
-                self.outbox.push(Event::Clock);
             }
             self.beat += self.song.knobs[TEMPO] as f64 / 60.0 / self.rate * speed;
         }
@@ -904,6 +905,26 @@ mod tests {
             }));
         }
         found
+    }
+
+    #[test]
+    fn the_clock_goes_out_before_the_notes_of_its_step() {
+        let mut song = Song::default();
+        (song.knobs[TEMPO], song.knobs[SHUFFLE]) = (120, 0);
+        let mut e = running(song);
+        e.events().for_each(drop);
+        let mut full = 0;
+        for i in 0..96_000 {
+            e.tick();
+            let sent: Vec<_> = e.events().collect();
+            if sent.len() > 1 && sent.contains(&Event::Clock) {
+                assert_eq!(sent[0], Event::Clock, "sample {i}: {sent:?}");
+                let has = |wanted: fn(&Event) -> bool| sent.iter().any(wanted);
+                full += (has(|e| matches!(e, Event::Note { .. })) && has(|e| matches!(e, Event::Drum { .. })))
+                    as usize;
+            }
+        }
+        assert!(full > 4, "{full} steps with bass, drums and a pulse");
     }
 
     #[test]
