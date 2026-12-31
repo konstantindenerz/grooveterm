@@ -6,6 +6,7 @@ use crate::engine::{Engine, Msg, from_first_curves};
 use crate::skin::{Choice, Emblem};
 use crate::song::*;
 use panelkit::{Look, Palette};
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use toml::Spanned;
@@ -31,7 +32,12 @@ struct File {
     knobs: BTreeMap<String, i32>,
     bassline: Tracks<Spanned<String>>,
     drums: Tracks<BTreeMap<Voice, Hits>>,
+    #[serde(flatten, skip_serializing)]
+    unknown: Unknown,
 }
+
+/// Keys of a file that this version does not read. A newer one may have written them
+type Unknown = BTreeMap<String, IgnoredAny>;
 
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
@@ -47,6 +53,8 @@ struct Tracks<P> {
     patterns: Vec<P>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     locks: Vec<Lock>,
+    #[serde(flatten, skip_serializing)]
+    unknown: Unknown,
 }
 
 /// Knob positions of one step. Pattern and step count from 1
@@ -150,8 +158,41 @@ impl<P> Default for Tracks<P> {
             triplets: vec![],
             patterns: vec![],
             locks: vec![],
+            unknown: Unknown::new(),
         }
     }
+}
+
+impl File {
+    /// The keys that nothing reads, with the table they are in.
+    fn ignored(&self) -> Vec<String> {
+        let is_knob = |key: &str| CONTROLS.iter().enumerate().any(|(i, c)| c.key == key && i != ACCENT_ALL);
+        let is_lock = |key: &str| LOCKABLE.iter().any(|i| CONTROLS[*i].key == key);
+        let mut locks: Vec<_> = self.bassline.locks.iter().flat_map(|lock| lock.knobs.keys()).collect();
+        locks.sort();
+        locks.dedup();
+        let top = self.unknown.keys().map(|key| ("", key));
+        let knobs = self.knobs.keys().filter(|key| !is_knob(key)).map(|key| ("knobs.", key));
+        let bassline = self.bassline.unknown.keys().map(|key| ("bassline.", key));
+        let locks = locks.into_iter().filter(|key| !is_lock(key)).map(|key| ("bassline.locks.", key));
+        let drums = self.drums.unknown.keys().map(|key| ("drums.", key));
+        let all = top.chain(knobs).chain(bassline).chain(locks).chain(drums);
+        let mut ignored: Vec<_> = all.map(|(table, key)| format!("{table}{key}")).collect();
+        // Only the bassline has them
+        if !self.drums.locks.is_empty() {
+            ignored.push("drums.locks".into());
+        }
+        ignored
+    }
+}
+
+/// One line for the screen about the keys of a session that were ignored, `None` if there are none.
+pub fn ignored_notice(file: &str, keys: &[String]) -> Option<String> {
+    let first = keys.first()?;
+    Some(match keys.len() - 1 {
+        0 => format!("{file}: {first} is not known and was ignored."),
+        more => format!("{file}: {first} and {more} more are not known and were ignored."),
+    })
 }
 
 impl App {
@@ -199,6 +240,7 @@ impl App {
                 triplets: triplets(Machine::Bass),
                 patterns: song.bass.iter().map(|p| Spanned::new(0..0, format_bass(p))).collect(),
                 locks,
+                unknown: Unknown::new(),
             },
             drums: Tracks {
                 pattern: pattern(Machine::Drums),
@@ -207,7 +249,9 @@ impl App {
                 triplets: triplets(Machine::Drums),
                 patterns: song.drums.iter().map(rows).collect(),
                 locks: vec![],
+                unknown: Unknown::new(),
             },
+            unknown: Unknown::new(),
         };
         toml::to_string(&file).expect("a session is plain data")
     }
@@ -222,9 +266,12 @@ impl App {
         }
     }
 
-    /// A text with mistakes changes nothing. Anything missing keeps its start value.
-    pub fn restore(&mut self, session: &str) -> Result<(), String> {
+    /// A text with mistakes changes nothing. Anything missing keeps its start value. Returns the
+    /// keys that are not known, with the table they are in. They are left out, so a session from a
+    /// newer version still loads.
+    pub fn restore(&mut self, session: &str) -> Result<Vec<String>, String> {
         let file: File = toml::from_str(session).map_err(|e| e.to_string())?;
+        let ignored = file.ignored();
         // Within a list the parser only knows the line where the list starts
         let line = |text: &Spanned<String>| session[..text.span().start].matches('\n').count() + 1;
         let bass = file.bassline.patterns.iter().enumerate().map(|(i, text)| {
@@ -291,7 +338,7 @@ impl App {
             deck.slot = deck.pattern;
         }
         self.changed();
-        Ok(())
+        Ok(ignored)
     }
 
     /// Adds a case. Call this before the session is restored, which may ask for it.
@@ -459,6 +506,66 @@ mod tests {
             assert!(error.contains(line) && error.contains(reason), "{error}");
             assert_eq!(app.song, Song::default());
         }
+    }
+
+    #[test]
+    fn keys_that_are_not_known_are_named_and_the_rest_loads() {
+        let text = "curves = 2\ncutoff = 3\nmade = 2026-12-31T10:00:00Z\n\n\
+                    [knobs]\ncutof = 30\nreso = 12\naccent_all = 1\n\n\
+                    [bassline]\npattern = 2\nswing = 4\n\n\
+                    [[bassline.locks]]\npattern = 1\nstep = 1\ncutoff = 5\nvolume = 3\n\n\
+                    [[bassline.scenes]]\nname = \"a\"\n\n\
+                    [drums]\nfills = [1, 2]\n\n\
+                    [[drums.locks]]\npattern = 1\nstep = 1\ncutoff = 5\n\n\
+                    [future]\nlist = [{ a = 1 }]\n";
+        let mut app = App::new(Song::default(), 1);
+        let ignored = app.restore(text).unwrap();
+        let expected = [
+            "cutoff",
+            "future",
+            "made",
+            "knobs.accent_all",
+            "knobs.cutof",
+            "bassline.scenes",
+            "bassline.swing",
+            "bassline.locks.volume",
+            "drums.fills",
+            "drums.locks",
+        ];
+        assert_eq!(ignored, expected);
+        assert_eq!((app.song.knobs[crate::controls::RESO], app.decks[0].pattern), (12, 1));
+        assert_eq!(app.song.locks[0][0].iter().collect::<Vec<_>>(), [(CUTOFF, 5)]);
+        assert_eq!(app.song.knobs[CUTOFF], start_values()[CUTOFF]);
+    }
+
+    #[test]
+    fn a_saved_session_has_no_keys_that_are_not_known() {
+        let mut app = App::new(Song::default(), 1);
+        app.song.timing[0][6] = Timing { steps: 7, triplets: true };
+        app.song.timing[1][7] = Timing { steps: 12, triplets: true };
+        for control in LOCKABLE {
+            app.song.locks[6][2].set(control, 1);
+        }
+        app.song.machine_muted = [true, true];
+        app.song.voice_muted = [true; VOICES.len()];
+        app.song.knobs[ACCENT_ALL] = 1;
+        let mut other = App::new(Song::default(), 1);
+        assert_eq!(other.restore(&app.session()).unwrap(), Vec::<String>::new());
+        assert_eq!(other.song, app.song);
+    }
+
+    #[test]
+    fn the_notice_names_the_first_key_and_counts_the_rest() {
+        let keys = ["knobs.cutof", "future", "made"].map(String::from);
+        assert_eq!(ignored_notice("session.toml", &[]), None);
+        assert_eq!(
+            ignored_notice("session.toml", &keys[..1]).unwrap(),
+            "session.toml: knobs.cutof is not known and was ignored."
+        );
+        assert_eq!(
+            ignored_notice("session.toml", &keys).unwrap(),
+            "session.toml: knobs.cutof and 2 more are not known and were ignored."
+        );
     }
 
     #[test]
