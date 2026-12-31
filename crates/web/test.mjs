@@ -377,6 +377,20 @@ test('a session of the full panel is only replaced after a yes', async () => {
   assert.equal(await run(`localStorage.getItem('${STORE}')`), track, 'yes replaces it')
 })
 
+test('the last step of the tour starts outside of write mode', async () => {
+  await open('guide.html')
+  for (let i = 0; i < 9; i++) await key('PageDown')
+  assert.equal((await state()).context, 'Piano')
+  await key('PageDown')
+  assert.match(await run(`document.querySelector('#tour h2').textContent`), /Undo/)
+  const before = await state()
+  assert.notEqual(before.context, 'Piano')
+  await keys('z', 'T')
+  const after = await state()
+  assert.equal(after.bass, before.bass, 'z and T write no notes')
+  assert.equal(after.context, 'Themes')
+})
+
 /* ---- Run */
 const wanted = process.argv.slice(2)
 let failed = 0

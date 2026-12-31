@@ -29,7 +29,8 @@ const TOUR = [
   { title: 'Lock a knob to a step', text: 'Stay in write mode and press `↑` or `↓`. The knob position now belongs to that step. While the pattern runs, this records the whole move. `Esc` leaves write mode.',
     before: s => s.context == 'Piano' ? [] : [...s.machine != 'Bassline' ? ['0'] : [], 'i'], at: ['step'], done: changed('locks') },
   { title: 'Undo, themes and help', text: '`z` takes anything back. `T` opens the themes. `?` shows the keys for where you are. That is all you need.',
-    done: (s, a, seen) => seen.has('Themes') || seen.has('Help') },
+    // In write mode z and T would be notes
+    before: () => [], done: (s, a, seen) => seen.has('Themes') || seen.has('Help') },
 ]
 let step = 0, start = null, seen = new Set(), finished = false
 
