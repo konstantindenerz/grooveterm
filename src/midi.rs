@@ -510,4 +510,55 @@ mod loopback {
         assert!(told.contains(&Remote::Started) && told.contains(&Remote::Stopped));
         assert!(told.contains(&Remote::Tempo(140)));
     }
+
+    #[test]
+    #[ignore = "needs a sound card"]
+    fn stays_on_the_pulse_when_the_clock_pauses_before_a_start() {
+        let id = std::process::id();
+        let (from, to) = (format!("clone-test-master-{id}"), format!("clone-test-heard-{id}"));
+        let mut master = MidiOutput::new("test").unwrap().create_virtual(&from).unwrap();
+        let (tell, heard) = mpsc::channel();
+        let hear = move |_: u64, bytes: &[u8], _: &mut ()| {
+            let _ = tell.send((Instant::now(), bytes.to_vec()));
+        };
+        let _port = MidiInput::new("test").unwrap().create_virtual(&to, hear, ()).unwrap();
+        thread::sleep(Duration::from_millis(300));
+        let settings =
+            Settings { input: Some(from), output: Some(to), clock: Some(Clock::In), ..Settings::default() };
+        let (_midi, links) = open(&settings).unwrap();
+        let _audio = Audio::start(silent_song(), links).unwrap();
+        thread::sleep(Duration::from_millis(300));
+
+        /// Starts and sends pulses at 120 BPM. Returns when each one left.
+        fn run(master: &mut MidiOutputConnection, pulses: usize) -> Vec<Instant> {
+            master.send(&[START]).unwrap();
+            let start = Instant::now();
+            let mut pulse = |i| {
+                let at = start + Duration::from_secs_f64(i as f64 / 48.0);
+                thread::sleep(at.saturating_duration_since(Instant::now()));
+                master.send(&[CLOCK]).unwrap();
+                Instant::now()
+            };
+            (0..pulses).map(&mut pulse).collect()
+        }
+        run(&mut master, 96);
+        master.send(&[STOP]).unwrap();
+        // Nearly five pulses without a clock
+        thread::sleep(Duration::from_millis(100));
+        let pulses = run(&mut master, 168);
+        thread::sleep(Duration::from_millis(100));
+
+        // The kick is on every beat. The first two beats are for catching up, the last has no pulse
+        let is_kick = |bytes: &[u8]| bytes[..2] == [0x99, DRUM_NOTES[1]];
+        let kicks: Vec<_> = heard
+            .try_iter()
+            .filter(|(at, bytes)| is_kick(bytes) && (pulses[60]..pulses[160]).contains(at))
+            .collect();
+        assert_eq!(kicks.len(), 4);
+        for (kick, _) in kicks {
+            let apart = |pulse: &Instant| (kick.max(*pulse) - kick.min(*pulse)).as_secs_f64() * 1e3;
+            let off = pulses.iter().step_by(24).map(apart).fold(f64::MAX, f64::min);
+            assert!(off < 8.0, "a kick is {off:.1} ms away from the pulse of its beat");
+        }
+    }
 }
