@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    # Texts and pictures change nothing that is built here. A tag is built whatever it touches
+    paths-ignore: ['**.md', 'docs/**', 'design/**']
   pull_request:
 
 permissions:
@@ -20,10 +22,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
-      - run: rustup update stable && rustup default stable && rustup component add rustfmt clippy
+      - run: rustup update stable && rustup default stable && rustup component add rustfmt clippy && rustup target add wasm32-unknown-unknown
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --all-targets -- -D warnings
+      # The page is not among the default members
+      - run: cargo clippy --locked -p web --target wasm32-unknown-unknown -- -D warnings
       - run: cargo test --locked
+      - run: cargo test --locked -p web
 
   program:
     strategy:
