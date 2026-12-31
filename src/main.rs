@@ -141,6 +141,11 @@ fn parse_args() -> Result<Args, String> {
     Ok(args)
 }
 
+/// A write that failed leaves the device in doubt, so the message has to name the copy.
+fn after_backup(error: &str, backup: &Path) -> String {
+    format!("{error}. The old pattern is in {}.", backup.display())
+}
+
 fn pattern_number(text: &str) -> Result<usize, String> {
     let number = text.parse().ok().filter(|n| (1..=rack::PATTERNS).contains(n));
     number.map(|n| n - 1).ok_or(format!("{text:?} is no pattern, they go from 1 to {}", rack::PATTERNS))
@@ -173,7 +178,7 @@ fn exchange(
             fs::create_dir_all(backups)?;
             fs::write(&backup, memory.message(*slot))?;
             memory.set_pattern(&app.song.bass[*n], app.song.timing[0][*n]);
-            device.write(*slot, &memory)?;
+            device.write(*slot, &memory).map_err(|e| after_backup(&e, &backup))?;
             Ok(format!("{slot} now holds pattern {}. The old one is in {}.", n + 1, backup.display()))
         }
         Exchange::ReadFile(path, n) => {
@@ -383,6 +388,12 @@ fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_write_to_the_device_names_the_backup() {
+        let said = after_backup("the TD-3 refused the pattern", Path::new("songs/td3-1A1-5.syx"));
+        assert_eq!(said, "the TD-3 refused the pattern. The old pattern is in songs/td3-1A1-5.syx.");
+    }
 
     #[test]
     fn stems_get_their_names_from_the_mix() {
