@@ -280,7 +280,12 @@ fn start() -> io::Result<()> {
     }
     let session = args.session.or_else(|| Some(config?.join("session.toml")));
     // Starting over would replace a broken file with the first change, so better stop here
-    let known = session.as_deref().map(|path| files::load_session(&mut app, path)).transpose()?.flatten();
+    let loaded = session.as_deref().map(|path| files::load_session(&mut app, path)).transpose()?;
+    let (known, ignored) = loaded.unwrap_or_default();
+    if let Some(notice) = ignored {
+        eprintln!("{notice}");
+        notices.push_back(notice);
+    }
     if let Some(path) = args.render {
         let text = render(&app, &path, args.bars.unwrap_or(4), args.bits.unwrap_or(16), args.stems)?;
         println!("{text}");

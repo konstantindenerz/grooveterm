@@ -196,7 +196,7 @@ mod tests {
 
     fn open(path: &Path) -> (App, Keeper) {
         let mut app = App::new(Song::default(), 1);
-        let known = files::load_session(&mut app, path).unwrap();
+        let (known, _) = files::load_session(&mut app, path).unwrap();
         let keeper = Keeper::new(&app, Some(path.into()), known);
         (app, keeper)
     }

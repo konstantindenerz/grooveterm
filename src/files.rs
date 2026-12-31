@@ -21,14 +21,16 @@ pub fn read(path: &Path) -> Result<Vec<u8>> {
     fs::read(path).map_err(|e| at(path, e))
 }
 
-/// Returns what the file holds. A missing one is not an error, it is written with the first change.
-pub fn load_session(app: &mut App, path: &Path) -> Result<Option<String>> {
+/// Returns what the file holds, and a line about the keys in it that are not known. A missing file
+/// is not an error, it is written with the first change.
+pub fn load_session(app: &mut App, path: &Path) -> Result<(Option<String>, Option<String>)> {
     match fs::read_to_string(path) {
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok((None, None)),
         Err(e) => Err(at(path, e)),
         Ok(text) => {
-            app.restore(&text).map_err(|e| at(path, e))?;
-            Ok(Some(text))
+            let ignored = app.restore(&text).map_err(|e| at(path, e))?;
+            let name = path.file_name().unwrap_or_default().display().to_string();
+            Ok((Some(text), rack::ignored_notice(&name, &ignored)))
         }
     }
 }
