@@ -42,6 +42,8 @@ test.describe('states', () => {
     'help': ['?'],
     'help-steps': ['7', '?'],
     'help-drums': ['0', '7', '?'],
+    'all-keys': ['?', '?'],
+    'all-keys-2': ['?', '?', 'ArrowDown'],
     'themes': ['T'],
     'themes-second': ['T', 'ArrowDown', 'ArrowRight'],
     'jump': ['f'],
@@ -55,7 +57,7 @@ test.describe('states', () => {
       await shot(page, `state-${name}`)
     })
   }
-  for (const [name, press] of Object.entries({ 'help': ['?'], 'steps': ['7'], 'themes': ['T'] })) {
+  for (const [name, press] of Object.entries({ 'help': ['?'], 'all-keys': ['?', '?'], 'steps': ['7'], 'themes': ['T'] })) {
     test(`compact, ${name}`, async ({ page }) => {
       await page.setViewportSize({ width: 560, height: 420 })
       await open(page)
@@ -63,4 +65,22 @@ test.describe('states', () => {
       await shot(page, `compact-${name}`)
     })
   }
+})
+
+test.describe('ways in and out', () => {
+  test('a phone held upright', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page)
+    await shot(page, 'phone-upright')
+  })
+  test('a phone held sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 })
+    await open(page)
+    await shot(page, 'phone-sideways')
+  })
+  test('Escape twice leaves the panel', async ({ page }) => {
+    await open(page)
+    await keys(page, 'Escape', 'Escape')
+    await shot(page, 'left-the-panel')
+  })
 })

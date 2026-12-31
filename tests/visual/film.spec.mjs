@@ -82,6 +82,6 @@ test('the film of the README', async ({ page }) => {
       return n
     }, [frame, time, FPS, script])
     while (script[0]?.time <= (frame - 1) / FPS) script.shift()
-    await expect(page.locator('#screen')).toHaveScreenshot(`film-${name}.png`)
+    await expect.soft(page.locator("#screen")).toHaveScreenshot(`film-${name}.png`)
   }
 })
