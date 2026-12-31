@@ -67,6 +67,8 @@ const ROUNDING: f64 = 1e-7;
 const BAR: f64 = 4.0;
 /// How much of its step a note lasts that is not held
 const NOTE_LENGTH: f64 = 0.55;
+/// Share of the way to muted or back that one sample covers at 48 kHz
+const FADE: f64 = 0.004;
 
 /// What keeps the gate of the bassline open.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -108,6 +110,8 @@ pub struct Engine {
     /// Bassline step that already sounds
     played: Option<usize>,
     gain: [f64; 2],
+    /// `FADE` at the rate of this engine, so a mute takes as long at any
+    fade: f64,
     /// MIDI clock pulses sent since the start, 24 to the beat
     pulses: u32,
     outside: Follower,
@@ -139,6 +143,7 @@ impl Engine {
             skip: None,
             played: None,
             gain: song.machine_muted.map(|muted| !muted as u8 as f64),
+            fade: -((-FADE).ln_1p() * 48000.0 / rate).exp_m1(),
             pulses: 0,
             outside: Follower::new(rate),
             armed: None,
@@ -314,7 +319,7 @@ impl Engine {
         let mut y = 0.0;
         for (m, sound) in [self.bass.tick(), self.drums.tick()].into_iter().enumerate() {
             let target = if self.song.machine_muted[m] { 0.0 } else { 1.0 };
-            self.gain[m] += (target - self.gain[m]) * 0.004;
+            self.gain[m] += (target - self.gain[m]) * self.fade;
             y += sound * self.gain[m];
         }
         soft_knee(y * HEADROOM) as f32
@@ -604,6 +609,20 @@ mod tests {
             let mut e = Engine::new(rate, song);
             e.handle(Msg::Run([0, 0]));
             assert!((0..rate as usize).all(|_| e.tick().is_finite()), "{rate} Hz");
+        }
+    }
+
+    #[test]
+    fn a_mute_fades_as_fast_at_any_sample_rate() {
+        for rate in [44100.0, 48000.0, 96000.0] {
+            let mut song = Song::default();
+            let mut e = Engine::new(rate, song);
+            song.machine_muted[0] = true;
+            e.handle(Msg::Song(song));
+            // 10 ms
+            (0..rate as usize / 100).for_each(|_| _ = e.tick());
+            assert!((e.gain[0] - 0.996f64.powi(480)).abs() < 1e-9, "{rate} Hz: {}", e.gain[0]);
+            assert_eq!(e.gain[1], 1.0);
         }
     }
 
