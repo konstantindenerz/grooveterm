@@ -53,6 +53,11 @@ const MEMORY: f64 = 40.0;
 const SETTLED: f64 = 12.0;
 /// A pulse this far off, in pulses, does not belong to the tempo so far
 const OUTLIER: f64 = 0.35;
+/// A pulse that came this much later after the one before than the tempo says may belong to a
+/// slower tempo
+const SLOWER: f64 = 0.125;
+/// Pulses for which a pulse counted as lost stays in doubt
+const DOUBT: u32 = 8;
 
 /// Smooths the arrival times of an outside clock by fitting a straight line through the latest
 /// pulses, one pulse at a time. Times are in samples.
@@ -74,6 +79,9 @@ pub struct Follower {
     pull: f64,
     /// The next pulse is the first one after a start
     fresh: bool,
+    /// Pulses counted as lost that may turn out to be a slower tempo, and for how many more pulses
+    doubted: u32,
+    doubt: u32,
 }
 
 impl Follower {
@@ -91,6 +99,8 @@ impl Follower {
             offset: None,
             pull: 0.0,
             fresh: false,
+            doubted: 0,
+            doubt: 0,
         }
     }
 
@@ -101,6 +111,7 @@ impl Follower {
             self.last = None;
             self.period = 0.0;
             self.settled = 0.0;
+            self.doubt = 0;
             self.offset = None;
             self.pull = 0.0;
         }
@@ -133,6 +144,8 @@ impl Follower {
         let at = self.now - ago;
         self.pulses = self.pulses.wrapping_add(1);
         let fresh = std::mem::take(&mut self.fresh);
+        let in_doubt = self.doubt > 0;
+        self.doubt = self.doubt.saturating_sub(1);
         let Some(last) = self.last.replace(at) else {
             return;
         };
@@ -156,13 +169,29 @@ impl Follower {
             }
             let lost = (error / self.period).round();
             let same_tempo = (at - last - self.period).abs() <= OUTLIER * self.period;
-            if !same_tempo || lost < 1.0 || (error - lost * self.period).abs() > OUTLIER * self.period {
+            // A clock that slows down by a fifth to a third looks like one that loses a pulse every
+            // few pulses
+            let slower = at - last - self.period > SLOWER * self.period;
+            if !same_tempo
+                || lost < 1.0
+                || (error - lost * self.period).abs() > OUTLIER * self.period
+                || slower && in_doubt
+            {
+                // What was counted as lost on the way to the new tempo was not
+                if in_doubt {
+                    self.pulses = self.pulses.wrapping_sub(self.doubted);
+                }
+                self.doubt = 0;
                 self.restart(at, at - last);
                 return;
             }
             self.pulses += lost as u32;
             self.expected += lost * self.period;
             error = at - self.expected;
+            if slower {
+                self.doubt = DOUBT;
+            }
+            self.doubted = if self.doubt == 0 { 0 } else { self.doubted * in_doubt as u32 + lost as u32 };
         }
         self.outliers = 0;
         // Weights of a least squares fit that grows until it spans the memory
@@ -471,5 +500,74 @@ mod tests {
         assert_eq!(told.first(), Some(&None));
         assert!(told[1..].iter().all(|bpm| bpm.is_some_and(|bpm| (120..=150).contains(&bpm))), "{told:?}");
         assert_eq!(told.last(), Some(&Some(150)));
+    }
+
+    /// The clock jumps from one tempo to another after 200 pulses, with pulses up to half of
+    /// `wobble` off. Returns how many pulses later the new tempo is told for good, and how far the
+    /// steps are from their pulses at most from four beats after the jump on, in samples.
+    fn jump(from: f64, to: f64, wobble: f64) -> (Option<usize>, f64) {
+        let mut at = 0.0;
+        let pulses: Vec<_> = (0..400)
+            .map(|i| {
+                at += 60.0 * RATE / (24.0 * if i < 200 { from } else { to });
+                at + uneven(i) * wobble
+            })
+            .collect();
+        let mut e = engine(120, 0);
+        e.handle(Msg::Arm { from_start: true });
+        let mut arriving = pulses.iter().enumerate().peekable();
+        let (mut steps, mut told) = (vec![], None);
+        for i in 0..at as usize {
+            if i % BLOCK == 0 {
+                while let Some((n, at)) = arriving.next_if(|(_, at)| **at <= i as f64) {
+                    e.pulse(i as f64 - at);
+                    let right = e.outside_bpm().is_some_and(|bpm| (bpm - to).abs() < 0.7);
+                    told = if right { told.or(Some(n.saturating_sub(200))) } else { None };
+                }
+            }
+            let before = e.step[0];
+            e.tick();
+            if e.step[0].is_some() && e.step[0] != before {
+                steps.push(i as f64);
+            }
+        }
+        let late =
+            steps.iter().zip(pulses.iter().step_by(6)).skip(50).map(|(step, pulse)| (step - pulse).abs());
+        (told, late.fold(0.0, f64::max))
+    }
+
+    #[test]
+    fn follows_a_sudden_slowdown() {
+        let jumps =
+            [(120.0, 96.0), (120.0, 90.0), (150.0, 120.0), (120.0, 100.0), (120.0, 85.0), (140.0, 110.0)];
+        for (from, to) in jumps {
+            for wobble in [0.0, 96.0] {
+                let (told, late) = jump(from, to, wobble);
+                let case = format!("{from} to {to} BPM, {wobble} off");
+                assert!(told.is_some_and(|pulses| pulses <= 48), "{case}: told after {told:?} pulses");
+                assert!(late < 96.0, "{case}: a step is {late} samples from its pulse");
+            }
+        }
+    }
+
+    #[test]
+    fn lost_pulses_close_together_do_not_shift_the_pattern() {
+        // Two in a row, two with a few between them, and every third while the pulses are 2 ms off
+        let two = [[200, 201], [200, 203], [200, 204], [200, 206], [200, 209]];
+        let cases = two.iter().flat_map(|lost| [(&lost[..], 0.0), (&lost[..], 96.0)]);
+        for (lost, wobble) in cases.chain([(&[200, 203, 206, 209][..], 192.0)]) {
+            let mut pulses: Vec<_> = (0..400).map(|i| i as f64 * 1000.0 + uneven(i) * wobble).collect();
+            lost.iter().rev().for_each(|i| _ = pulses.remove(*i));
+            let mut e = engine(120, 0);
+            e.handle(Msg::Arm { from_start: true });
+            let steps = follow(&mut e, &pulses, 390_000);
+            assert!(steps.len() > 60);
+            for (i, (_, at)) in steps.iter().enumerate().skip(16) {
+                assert!(
+                    (*at as f64 - i as f64 * 6000.0).abs() < 96.0,
+                    "{lost:?}, {wobble} off: step {i} at {at}"
+                );
+            }
+        }
     }
 }
