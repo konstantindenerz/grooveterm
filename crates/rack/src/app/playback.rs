@@ -231,7 +231,7 @@ impl App {
                 self.changed();
             }
             Remote::SoundLost => {
-                self.message = "The sound device is gone. Start again to hear something.".into()
+                self.message = "The sound device is gone. Quit and start again to hear something.".into()
             }
             Remote::ClockLost => self.message = "MIDI clock is gone, keeping the tempo.".into(),
         }
