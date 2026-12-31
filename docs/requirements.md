@@ -42,3 +42,5 @@ program. The state is that of the start of the rework into a workspace.
 | R35 | A demo video for the README, no GIF | done, recorded by `docs/demo/record.mjs` | |
 | R36 | A public repository, a first release and a way to install it | done as an alpha | [24](adr/0024-licence-and-releases.md) |
 | R37 | No 303 and 606 as names of the own machines, names of their own instead | done, Bass 3 and Drum 6 | [31](adr/0031-names-of-their-own.md) |
+| R38 | Fix what a second review found, without changing the picture, because films of the panel exist | done, only the help window changed | [34](adr/0034-second-review.md) |
+| R39 | Pictures of the pages compared automatically, so a change of the picture is noticed | done, `tests/visual` with Playwright | [34](adr/0034-second-review.md) |

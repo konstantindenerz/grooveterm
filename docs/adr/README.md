@@ -38,3 +38,4 @@ that day. Alternatives without a result were weighed on paper or added while wri
 31. [Names of their own for the machines](0031-names-of-their-own.md)
 32. [A fuzz pedal as the last position of MUFFLER](0032-a-pedal-after-the-filter.md)
 33. [The panel shows what it changes, and names say what they do](0033-what-the-panel-says-and-changes.md)
+34. [What the second review changed, and what it left](0034-second-review.md)

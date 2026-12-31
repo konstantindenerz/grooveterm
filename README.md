@@ -63,10 +63,13 @@ If the knobs show up as empty boxes, start it with `--half-blocks`.
 | `?` | all the other keys |
 
 Your session is saved while you play. To export it as a WAV file, run `grooveterm --render out.wav --bars 8`.
+Add `--bits 24` for 24 bits and `--stems` to get the bassline and the drums as files of their own.
+
+To play through another sound device, pick it with `--audio-device`. `--midi-list` shows the names.
 
 ## MIDI
 
-    grooveterm --midi-list        # show the ports
+    grooveterm --midi-list        # show the ports and the sound devices
     grooveterm --midi-out td-3    # send notes and clock
 
 You can also copy patterns to and from a Behringer TD-3, see `--help`. I haven't tried MIDI with real

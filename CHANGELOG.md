@@ -2,6 +2,58 @@
 
 ## Unreleased
 
+Fixes from a second review. The panel looks the same; only the help window changed.
+
+Playing:
+
+- The running light and the notes you play by hand follow what you hear, not what the program is
+  computing. This matters with Bluetooth headphones, where notes used to land a step late
+- `↑↓` on a bassline step walk through all three octaves instead of stopping at C
+- In the drum steps `x` switches off the step under the cursor. `c` still clears the row and now says so
+- `v` and `b` set accent and slide on a bassline step, as they do in write mode. Look and emblem are
+  only in the themes (`T`) now, `D` still toggles dark mode
+- A second `?` lists the keys of every section
+- Undo and redo say what came back
+- The note about a waiting pattern goes away once that pattern plays
+
+MIDI:
+
+- After Stop and Start from a master that pauses its clock, the pattern no longer runs up to three
+  sixteenths ahead
+- A clock that suddenly slows down by a fifth to a third is followed, and a tempo jump no longer
+  shows "MIDI clock is gone"
+- All Notes Off and All Sound Off release held bassline keys
+- The clock pulse of a step is sent before its notes
+- `--help` lists the drum notes
+
+Sound and export:
+
+- `--audio-device` picks the sound device and `--buffer` its block length. `--midi-list` lists the
+  devices too
+- Sound devices that only take whole-number samples play. I couldn't test this on Linux
+- `--render` rounds instead of cutting off, says what it wrote, and takes `--bits 24` and `--stems`.
+  `--bars` has to be 1 to 999
+- Muting a machine fades over the same time at any sample rate
+
+Browser:
+
+- A key is heard after about 45 ms instead of 130, and a stopped panel no longer computes sound or
+  redraws
+- "Open the full panel" at the end of the tutorial takes your track along
+- Escape twice moves the keyboard from the panel to the links above it
+- AltGr characters such as `[ ]` work on Windows
+- The wheel and the trackpad turn a knob by distance, not by the number of events
+- A phone held upright gets a hint to turn it sideways
+- The last step of the tour no longer starts in write mode, and PgDn on the last chapter of the
+  tutorial no longer resets it
+
+Safety:
+
+- After a crash the mouse is released and the unsaved session is kept in a file next to the session
+- Keys in the session file that are not known are named when it is opened
+- A failed `--td3-write` names the backup of the old pattern
+- With `NO_COLOR` the loaded pattern and the cursor look different
+
 ## 0.1.0-alpha.3
 
 Mostly the panel. The bassline sounds the same as in alpha.2, and old sessions load.
