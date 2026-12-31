@@ -12,6 +12,10 @@ pub trait Sound {
     fn send(&mut self, msg: Msg) -> bool;
     /// `None` while stopped.
     fn position(&self) -> Option<Position>;
+    /// How long ago each machine reached the step of `position`. Zero if that is not known.
+    fn step_age(&self) -> [Duration; 2] {
+        [Duration::ZERO; 2]
+    }
     /// Appends what was played since the last call.
     fn read(&mut self, into: &mut Vec<f32>);
     /// What another device changed since the last call.
@@ -32,7 +36,7 @@ pub enum Remote {
     SoundLost,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct Position {
     pub step: [usize; 2],
     pub half_beat: usize,
@@ -126,12 +130,17 @@ impl App {
         if up_to_date && !p.running && p.cued != Some(patterns) && sound.send(Msg::Cue(patterns)) {
             p.cued = Some(patterns);
         }
-        let Some(at) = sound.position().filter(|_| p.running) else { return };
+        let Some(at) = sound.position().filter(|_| p.running) else {
+            // Nothing is heard yet, or no longer
+            p.step = [None; 2];
+            return;
+        };
+        let age = sound.step_age();
         p.half_beat = at.half_beat;
         for (m, step) in at.step.into_iter().enumerate() {
             if p.step[m] != Some(step) {
                 p.step[m] = Some(step);
-                p.step_since[m] = now;
+                p.step_since[m] = now.saturating_sub(age[m]);
             }
         }
         for (m, deck) in self.decks.iter_mut().enumerate() {
@@ -377,6 +386,56 @@ mod tests {
         let mut card = card.borrow_mut();
         card.engine.tick();
         card.engine.step[0].is_some()
+    }
+
+    /// Stays on one step that it reached a while before anybody looked.
+    struct Late(Duration);
+
+    impl Sound for Late {
+        fn send(&mut self, _: Msg) -> bool {
+            true
+        }
+
+        fn position(&self) -> Option<Position> {
+            Some(Position {
+                step: [4; 2],
+                half_beat: 0,
+                pattern: [0; 2],
+                queued: [None; 2],
+                chain_pos: [0; 2],
+            })
+        }
+
+        fn step_age(&self) -> [Duration; 2] {
+            [self.0; 2]
+        }
+
+        fn read(&mut self, _: &mut Vec<f32>) {}
+    }
+
+    #[test]
+    fn a_step_counts_from_when_it_began_and_not_from_when_it_was_seen() {
+        let ms = Duration::from_millis;
+        // At 128 beats per minute the middle of a step is after 58.6 ms
+        for (age, nearest) in [(ms(0), (4, false)), (ms(40), (5, true))] {
+            let mut app = App::new(Song::default(), 1);
+            app.song.knobs[TEMPO] = 128;
+            app.connect(Box::new(Late(age)));
+            app.run_stop();
+            app.sync(ms(100));
+            app.sync(ms(120));
+            let timing = app.song.timing[1][0];
+            assert_eq!(app.playback.nearest_step(Machine::Drums, timing, 128), Some(nearest));
+        }
+    }
+
+    #[test]
+    fn the_running_light_is_off_until_something_is_heard() {
+        let (mut app, _card) = wired();
+        app.playback.step = [Some(3); 2];
+        app.run_stop();
+        app.sync(Duration::ZERO);
+        assert_eq!(app.playback.step, [None; 2]);
     }
 
     #[test]

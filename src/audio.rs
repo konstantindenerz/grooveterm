@@ -5,22 +5,61 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{BufferSize, ErrorKind, FromSample, I24, Sample, SampleFormat, SizedSample, StreamConfig};
 use rack::{Engine, Msg, Position, Remote, Song, Sound};
 use rtrb::{Consumer, Producer, RingBuffer};
+use std::cell::RefCell;
 use std::error::Error;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
-const NONE: usize = usize::MAX;
+/// Where the sequencer is from a moment on, `None` while stopped.
+type Entry = (Instant, Option<Position>);
 
-/// Where the sequencer is, for the display.
-#[derive(Default)]
-struct Shared {
-    step: [AtomicUsize; 2],
-    half_beat: AtomicUsize,
-    pattern: [AtomicUsize; 2],
-    queued: [AtomicUsize; 2],
-    chain_pos: [AtomicUsize; 2],
-    lost: AtomicBool,
+/// Positions that fit into the log. A full one only means that nobody looks.
+const LOG: usize = 256;
+
+/// Follows the sequencer by ear. The callback is ahead of the speakers by the latency of the sound
+/// device, so it notes each position with the time it will be heard, and this end takes them out as
+/// their time comes.
+struct Heard {
+    log: Consumer<Entry>,
+    position: Option<Position>,
+    /// When each machine reached its step
+    since: [Instant; 2],
+}
+
+impl Heard {
+    fn new(log: Consumer<Entry>) -> Self {
+        Heard { log, position: None, since: [Instant::now(); 2] }
+    }
+
+    fn at(&mut self, now: Instant) -> Option<Position> {
+        while self.log.peek().is_ok_and(|(at, _)| *at <= now) {
+            let Ok((at, position)) = self.log.pop() else { break };
+            for m in 0..2 {
+                let step = |p: &Option<Position>| p.as_ref().map(|p| p.step[m]);
+                if step(&position) != step(&self.position) {
+                    self.since[m] = at;
+                }
+            }
+            self.position = position;
+        }
+        self.position.clone()
+    }
+
+    fn step_age(&self, now: Instant) -> [Duration; 2] {
+        self.since.map(|at| now.saturating_duration_since(at))
+    }
+}
+
+fn position(engine: &Engine) -> Option<Position> {
+    let (bass, drums) = engine.step[0].zip(engine.step[1])?;
+    Some(Position {
+        step: [bass, drums],
+        half_beat: (engine.beat * 2.0) as usize,
+        pattern: engine.pattern,
+        queued: engine.queued,
+        chain_pos: engine.chain_pos,
+    })
 }
 
 #[derive(Default)]
@@ -69,7 +108,8 @@ pub struct Audio {
     messages: Producer<Msg>,
     samples: Consumer<f32>,
     remotes: Consumer<Remote>,
-    shared: Arc<Shared>,
+    heard: RefCell<Heard>,
+    lost: Arc<AtomicBool>,
     _stream: cpal::Stream,
 }
 
@@ -111,7 +151,8 @@ impl Audio {
         let (messages, inbox) = RingBuffer::new(64);
         let (tell, remotes) = RingBuffer::new(64);
         let (scope, samples) = RingBuffer::new(8192);
-        let shared = Arc::new(Shared { step: [NONE.into(), NONE.into()], ..Shared::default() });
+        let (log, heard) = RingBuffer::new(LOG);
+        let lost = Arc::new(AtomicBool::new(false));
         let player = Player {
             engine: Engine::new(rate, song),
             rate,
@@ -120,47 +161,52 @@ impl Audio {
             midi,
             tell,
             scope,
-            report: shared.clone(),
+            log,
+            logged: None,
             timeline: Timeline::default(),
             outside_bpm: None,
         };
+        let open = |build: Build| build(&device, config, player, lost.clone());
         // A sound card without a sound server may take nothing but whole numbers
         let stream = match format {
-            SampleFormat::F32 => stream::<f32>(&device, config, player),
-            SampleFormat::F64 => stream::<f64>(&device, config, player),
-            SampleFormat::I8 => stream::<i8>(&device, config, player),
-            SampleFormat::I16 => stream::<i16>(&device, config, player),
-            SampleFormat::I24 => stream::<I24>(&device, config, player),
-            SampleFormat::I32 => stream::<i32>(&device, config, player),
-            SampleFormat::I64 => stream::<i64>(&device, config, player),
-            SampleFormat::U8 => stream::<u8>(&device, config, player),
-            SampleFormat::U16 => stream::<u16>(&device, config, player),
-            SampleFormat::U32 => stream::<u32>(&device, config, player),
-            SampleFormat::U64 => stream::<u64>(&device, config, player),
+            SampleFormat::F32 => open(stream::<f32>),
+            SampleFormat::F64 => open(stream::<f64>),
+            SampleFormat::I8 => open(stream::<i8>),
+            SampleFormat::I16 => open(stream::<i16>),
+            SampleFormat::I24 => open(stream::<I24>),
+            SampleFormat::I32 => open(stream::<i32>),
+            SampleFormat::I64 => open(stream::<i64>),
+            SampleFormat::U8 => open(stream::<u8>),
+            SampleFormat::U16 => open(stream::<u16>),
+            SampleFormat::U32 => open(stream::<u32>),
+            SampleFormat::U64 => open(stream::<u64>),
             other => return Err(format!("the sound device wants samples as {other}").into()),
         }?;
         stream.play()?;
-        Ok((Audio { messages, samples, remotes, shared, _stream: stream }, refused))
+        let heard = RefCell::new(Heard::new(heard));
+        Ok((Audio { messages, samples, remotes, heard, lost, _stream: stream }, refused))
     }
 }
+
+type Build = fn(&cpal::Device, StreamConfig, Player, Arc<AtomicBool>) -> Result<cpal::Stream, cpal::Error>;
 
 /// Builds the stream for the kind of samples the device takes.
 fn stream<T>(
     device: &cpal::Device,
     config: StreamConfig,
     mut player: Player,
+    lost: Arc<AtomicBool>,
 ) -> Result<cpal::Stream, cpal::Error>
 where
     T: SizedSample + FromSample<f32>,
 {
-    let failure = player.report.clone();
     let fill = move |out: &mut [T], info: &cpal::OutputCallbackInfo| {
         let at = info.timestamp();
         player.fill(out, Instant::now(), at.playback.duration_since(at.callback));
     };
     let failed = move |e: cpal::Error| {
         if ends_the_sound(e.kind()) {
-            failure.lost.store(true, Relaxed);
+            lost.store(true, Relaxed);
         }
     };
     device.build_output_stream(config, fill, failed, None)
@@ -180,7 +226,9 @@ struct Player {
     midi: Links,
     tell: Producer<Remote>,
     scope: Producer<f32>,
-    report: Arc<Shared>,
+    log: Producer<Entry>,
+    /// The latest position in the log
+    logged: Option<Position>,
     timeline: Timeline,
     outside_bpm: Option<f64>,
 }
@@ -200,6 +248,11 @@ impl Player {
             self.listen(sample, heard, block);
             let y = self.engine.tick();
             frame.fill(T::from_sample(y));
+            let position = position(&self.engine);
+            // A full log is tried again with the next sample
+            if position != self.logged && self.log.push((heard, position.clone())).is_ok() {
+                self.logged = position;
+            }
             // A full buffer only means the display is behind
             let _ = self.scope.push(y);
             if let Some(queue) = &mut self.midi.output {
@@ -211,14 +264,6 @@ impl Player {
         if let Some(remote) = tempo_change(&mut self.outside_bpm, self.engine.outside_bpm()) {
             let _ = self.tell.push(remote);
         }
-        let (report, engine) = (&self.report, &self.engine);
-        for m in 0..2 {
-            report.step[m].store(engine.step[m].unwrap_or(NONE), Relaxed);
-            report.pattern[m].store(engine.pattern[m], Relaxed);
-            report.queued[m].store(engine.queued[m].unwrap_or(NONE), Relaxed);
-            report.chain_pos[m].store(engine.chain_pos[m], Relaxed);
-        }
-        report.half_beat.store((engine.beat * 2.0) as usize, Relaxed);
     }
 
     /// Takes the MIDI messages that belong to this sample. All of them wait for one block after
@@ -299,19 +344,15 @@ impl Sound for Audio {
     }
 
     fn position(&self) -> Option<Position> {
-        let s = &self.shared;
-        let step = [s.step[0].load(Relaxed), s.step[1].load(Relaxed)];
-        (!step.contains(&NONE)).then(|| Position {
-            step,
-            half_beat: s.half_beat.load(Relaxed),
-            pattern: std::array::from_fn(|m| s.pattern[m].load(Relaxed)),
-            queued: std::array::from_fn(|m| Some(s.queued[m].load(Relaxed)).filter(|q| *q != NONE)),
-            chain_pos: std::array::from_fn(|m| s.chain_pos[m].load(Relaxed)),
-        })
+        self.heard.borrow_mut().at(Instant::now())
+    }
+
+    fn step_age(&self) -> [Duration; 2] {
+        self.heard.borrow().step_age(Instant::now())
     }
 
     fn remote(&mut self) -> Option<Remote> {
-        let lost = self.shared.lost.swap(false, Relaxed);
+        let lost = self.lost.swap(false, Relaxed);
         if lost { Some(Remote::SoundLost) } else { self.remotes.pop().ok() }
     }
 
@@ -325,6 +366,9 @@ impl Sound for Audio {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rack::controls::Machine;
+    use rack::{App, Command};
+    use std::rc::Rc;
 
     const RATE: f64 = 48000.0;
     const BLOCK: usize = 512;
@@ -355,6 +399,7 @@ mod tests {
         let (_messages, inbox) = RingBuffer::new(1);
         let (tell, _remotes) = RingBuffer::new(64);
         let (scope, _samples) = RingBuffer::new(1);
+        let (log, _heard) = RingBuffer::new(1);
         let (mut arrive, input) = RingBuffer::new(256);
         let mut player = Player {
             engine: Engine::new(RATE, Song::default()),
@@ -364,7 +409,8 @@ mod tests {
             midi: Links { input: Some(input), output: None },
             tell,
             scope,
-            report: Arc::default(),
+            log,
+            logged: None,
             timeline: Timeline::default(),
             outside_bpm: None,
         };
@@ -384,6 +430,168 @@ mod tests {
 
     fn first_sound(sound: &[f32]) -> Option<usize> {
         sound.iter().position(|y| y.abs() > 1e-6)
+    }
+
+    /// A sound card on a clock of its own. A block is played when its time has come and heard
+    /// `latency` later.
+    struct Card {
+        player: Player,
+        heard: Heard,
+        messages: Producer<Msg>,
+        begin: Instant,
+        played: usize,
+        latency: Duration,
+        now: Duration,
+    }
+
+    impl Card {
+        fn run_until(&mut self, now: Duration) {
+            let after = |samples: usize| Duration::from_secs_f64(samples as f64 / RATE);
+            while after(self.played) <= now {
+                self.player.fill(&mut [0f32; BLOCK], self.begin + after(self.played), self.latency);
+                self.played += BLOCK;
+            }
+            self.now = now;
+        }
+    }
+
+    struct Wire(Rc<RefCell<Card>>);
+
+    impl Sound for Wire {
+        fn send(&mut self, msg: Msg) -> bool {
+            self.0.borrow_mut().messages.push(msg).is_ok()
+        }
+
+        fn position(&self) -> Option<Position> {
+            let mut card = self.0.borrow_mut();
+            let now = card.begin + card.now;
+            card.heard.at(now)
+        }
+
+        fn step_age(&self) -> [Duration; 2] {
+            let card = self.0.borrow();
+            card.heard.step_age(card.begin + card.now)
+        }
+
+        fn read(&mut self, _: &mut Vec<f32>) {}
+    }
+
+    /// The interface with a sound card behind it, at 128 beats per minute without shuffle.
+    fn wired(latency: Duration) -> (App, Rc<RefCell<Card>>) {
+        let mut app = App::new(Song::default(), 1);
+        app.restore("[knobs]\ntempo = 128\nshuffle = 0\n").unwrap();
+        app.song.drums = Default::default();
+        let (messages, inbox) = RingBuffer::new(64);
+        let (tell, _remotes) = RingBuffer::new(64);
+        let (scope, _samples) = RingBuffer::new(1);
+        let (log, heard) = RingBuffer::new(LOG);
+        let player = Player {
+            engine: Engine::new(RATE, app.song),
+            rate: RATE,
+            channels: 1,
+            inbox,
+            midi: Links::default(),
+            tell,
+            scope,
+            log,
+            logged: None,
+            timeline: Timeline::default(),
+            outside_bpm: None,
+        };
+        let heard = Heard::new(heard);
+        let (begin, now) = (Instant::now(), Duration::ZERO);
+        let card = Card { player, heard, messages, begin, played: 0, latency, now };
+        let card = Rc::new(RefCell::new(card));
+        app.connect(Box::new(Wire(card.clone())));
+        (app, card)
+    }
+
+    /// Samples of a sixteenth at 128 beats per minute
+    const STEP: usize = 5625;
+
+    #[test]
+    fn what_is_played_by_hand_lands_on_the_step_that_is_heard() {
+        let ms = Duration::from_millis;
+        for latency in [0, 5, 150, 400].map(ms) {
+            let (mut app, card) = wired(latency);
+            let go = |app: &mut App, to: Duration| {
+                card.borrow_mut().run_until(to);
+                app.sync(to);
+            };
+            go(&mut app, ms(100));
+            app.run(Command::RunStop);
+            // The engine starts with the next block
+            let start = card.borrow().played;
+            let heard = |step: usize| Duration::from_secs_f64((start + step * STEP) as f64 / RATE) + latency;
+
+            // Nothing is heard before the latency has passed
+            go(&mut app, heard(0) - ms(1));
+            assert_eq!(app.playback.step, [None; 2], "{latency:?}");
+            go(&mut app, heard(0) + ms(1));
+            assert_eq!(app.playback.step, [Some(0); 2], "{latency:?}");
+
+            // Past the middle of a step it is the next one, also around the end of the pattern
+            for (step, after, lands) in [(3, 1, 3), (5, 50, 5), (6, 70, 7), (15, 20, 15), (31, 70, 0)] {
+                go(&mut app, heard(step) + ms(after));
+                assert_eq!(app.playback.step, [Some(step % 16); 2], "{latency:?}");
+                app.song.drums = Default::default();
+                app.run(Command::Tap(1));
+                assert_eq!(app.song.drums[0][1], 1 << lands, "step {step} after {after} ms, {latency:?}");
+            }
+
+            app.run(Command::Front(Machine::Bass));
+            app.run(Command::StartWriting);
+            for (step, after, lands) in [(36, 1, 4), (40, 100, 9)] {
+                go(&mut app, heard(step) + ms(after));
+                app.run(Command::PlayNote(3));
+                assert!(app.song.bass[0][lands].is_note(), "step {step} after {after} ms, {latency:?}");
+                assert_eq!(app.song.bass[0][lands].semitone(), 3);
+            }
+        }
+    }
+
+    #[test]
+    fn the_log_gives_out_each_position_when_its_time_has_come() {
+        let (mut log, heard) = RingBuffer::new(8);
+        let mut heard = Heard::new(heard);
+        let begin = Instant::now();
+        let ms = |n: u64| begin + Duration::from_millis(n);
+        let at = |bass: usize, drums: usize| {
+            Some(Position {
+                step: [bass, drums],
+                half_beat: 0,
+                pattern: [0; 2],
+                queued: [None; 2],
+                chain_pos: [0; 2],
+            })
+        };
+        for entry in [(ms(10), at(0, 0)), (ms(20), at(1, 0)), (ms(30), at(1, 1)), (ms(40), None)] {
+            log.push(entry).unwrap();
+        }
+        assert_eq!(heard.at(ms(9)), None);
+        assert_eq!(heard.at(ms(10)), at(0, 0));
+        // Several at once, as after a slow frame
+        assert_eq!(heard.at(ms(35)), at(1, 1));
+        assert_eq!(heard.step_age(ms(35)), [Duration::from_millis(15), Duration::from_millis(5)]);
+        assert_eq!(heard.at(ms(39)), at(1, 1));
+        assert_eq!(heard.at(ms(50)), None);
+        assert_eq!(heard.at(ms(60)), None);
+    }
+
+    #[test]
+    fn a_full_log_catches_up_once_somebody_looks() {
+        let (mut app, card) = wired(Duration::ZERO);
+        app.sync(Duration::ZERO);
+        app.run(Command::RunStop);
+        // Half a minute without a frame, as with the terminal in the background
+        card.borrow_mut().run_until(Duration::from_secs(30));
+        assert!(card.borrow().player.log.is_full());
+        app.sync(Duration::from_secs(30));
+        let far = card.borrow().player.engine.step;
+        card.borrow_mut().run_until(Duration::from_millis(30_200));
+        app.sync(Duration::from_millis(30_200));
+        assert_eq!(app.playback.step, card.borrow().player.engine.step);
+        assert_ne!(app.playback.step, far);
     }
 
     #[test]
