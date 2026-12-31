@@ -5,10 +5,11 @@ import bpy,math
 from mathutils import Vector
 import rig,stage
 LOOKS={ # camera: distance, angle, height; what it looks at; lens
- 'poster':dict(cam=(39,-23,21),at=(0,.6,1.0),lens=62)}
+ 'poster':dict(cam=(39,-23,21),at=(0,.6,1.0),lens=62,skin='silver'),
+ 'evil':dict(cam=(39,-23,21),at=(0,.6,1.0),lens=62,skin='modded')}   # with the film dark, for its cover
 def shoot(s,R,look,fn,spp,pct):
     L=LOOKS[look]; s.render.resolution_x,s.render.resolution_y=3840,2160; s.render.resolution_percentage=pct; s.cycles.samples=spp; s.cycles.adaptive_threshold=.01; s.render.use_motion_blur=False
-    stage.skin(R,'silver')
+    stage.skin(R,L['skin'])
     R['floor'].inputs['Base Color'].default_value=(*rig.rgb('#0b0b0d'),1); R['world'].inputs[0].default_value=(*rig.rgb('#0a0a0d'),1); R['world'].inputs[1].default_value=.25
     for k,v in dict(top=520,key=420,front=170,rim=170,sun=0).items(): R['lights'][k].data.energy=v
     R['tub'].default_value=1.9; R['lamp'].default_value=14
