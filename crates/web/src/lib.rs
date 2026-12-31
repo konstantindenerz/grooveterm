@@ -14,6 +14,10 @@ use std::time::Duration;
 const BLOCK: usize = 256;
 /// Samples kept if nobody looks, as in a tab in the background
 const KEPT: usize = 1 << 16;
+/// Below this nothing is heard: 100 dB under full level
+const SILENCE: f32 = 1e-5;
+/// Seconds of silence after which the page may stop asking for samples
+const REST: f64 = 0.25;
 const BOLD: u32 = 1 << 24;
 
 struct Player {
@@ -23,6 +27,10 @@ struct Player {
     unheard: VecDeque<f32>,
     rendered: u64,
     heard: u64,
+    /// Samples of silence since the last sound, step or message
+    silent: usize,
+    /// As many of them make a rest
+    rest: usize,
 }
 
 impl Player {
@@ -40,6 +48,8 @@ impl Player {
                 queued: e.queued,
                 chain_pos: e.chain_pos,
             });
+            let still = position.is_none() && block.iter().all(|s| s.abs() < SILENCE);
+            self.silent = if still { self.silent + block.len() } else { 0 };
             self.log.push_back((self.rendered, position));
         }
         let extra = self.unheard.len().saturating_sub(KEPT);
@@ -53,7 +63,10 @@ struct Speakers(Rc<RefCell<Player>>);
 
 impl Sound for Speakers {
     fn send(&mut self, msg: Msg) -> bool {
-        self.0.borrow_mut().engine.handle(msg);
+        let mut p = self.0.borrow_mut();
+        p.engine.handle(msg);
+        // Whatever it was, it may be heard
+        p.silent = 0;
         true
     }
 
@@ -96,7 +109,16 @@ fn with<T>(f: impl FnOnce(&mut Page) -> T) -> T {
 extern "C" fn start(rate: f32, seed: u32) {
     let mut app = App::new(Song::default(), seed);
     let engine = Engine::new(rate as f64, app.song);
-    let player = Player { engine, log: VecDeque::new(), unheard: VecDeque::new(), rendered: 0, heard: 0 };
+    let rest = (rate as f64 * REST) as usize;
+    let player = Player {
+        engine,
+        log: VecDeque::new(),
+        unheard: VecDeque::new(),
+        rendered: 0,
+        heard: 0,
+        silent: 0,
+        rest,
+    };
     let player = Rc::new(RefCell::new(player));
     app.connect(Box::new(Speakers(player.clone())));
     let page = Page { app, player, buffer: Buffer::default(), cells: vec![], samples: vec![], text: vec![] };
@@ -143,6 +165,16 @@ extern "C" fn render(count: usize) -> *const f32 {
         p.samples.resize(count, 0.0);
         p.player.borrow_mut().render(&mut p.samples);
         p.samples.as_ptr()
+    })
+}
+
+/// True once the machines are stopped and their sound has died away. Until the next key, click or
+/// loaded session no samples are needed.
+#[unsafe(no_mangle)]
+extern "C" fn quiet() -> bool {
+    with(|p| {
+        let player = p.player.borrow();
+        player.silent >= player.rest
     })
 }
 
@@ -274,5 +306,47 @@ mod tests {
         sync(1000.0, 48000.0);
         // A second at 128 beats a minute
         assert_eq!(state("step"), "8");
+    }
+
+    #[test]
+    fn it_is_quiet_once_stopped_and_died_away() {
+        begin();
+        render(24000);
+        assert!(quiet());
+        key(' ' as u32);
+        assert!(!quiet(), "the start");
+        render(48000);
+        assert!(!quiet(), "running");
+        key(' ' as u32);
+        render(4800);
+        assert!(!quiet(), "the last note still sounds");
+        render(96000);
+        assert!(quiet());
+    }
+
+    #[test]
+    fn a_note_by_hand_ends_the_quiet() {
+        begin();
+        render(24000);
+        key('i' as u32);
+        assert!(quiet(), "write mode alone makes no sound");
+        key('a' as u32);
+        assert!(!quiet());
+        render(4800);
+        assert!(!quiet(), "the note sounds");
+        render(96000);
+        assert!(quiet());
+    }
+
+    #[test]
+    fn a_loaded_session_ends_the_quiet() {
+        begin();
+        render(24000);
+        let session = with(|p| p.app.session()).into_bytes();
+        text(session.len());
+        with(|p| p.text.copy_from_slice(&session));
+        assert!(restore());
+        draw(80, 24, 30.0, 0.0);
+        assert!(!quiet());
     }
 }

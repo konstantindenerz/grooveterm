@@ -127,6 +127,87 @@ const ms = seconds => Math.round(seconds * 1000)
 const tests = []
 const test = (name, check) => tests.push([name, check])
 
+test('sound comes soon after a key and stops when nothing sounds', async () => {
+  await open('index.html')
+  await key(' ')
+  await sleep(1500)
+  await run('__t.blocks.length = __t.keys.length = 0')
+  // Keys that change nothing that is heard
+  for (let i = 0; i < 40; i++) { await key(i % 2 ? 'ArrowLeft' : 'ArrowRight'); await sleep(40 + Math.random() * 60) }
+  const { blocks, pressed, rate } = await run('({ blocks: __t.blocks, pressed: __t.keys, rate: __t.audio.sampleRate })')
+  const lead = blocks.map(([when, sent]) => when - sent), seconds = blocks.at(-1)[1] - blocks[0][1]
+  const gaps = blocks.filter(([when, , length], i) => i && Math.abs(when - blocks[i - 1][0] - length / rate) > 1e-4).length
+  // A key changes the first sample that is not sent yet
+  const wait = pressed.filter(([, n]) => blocks[n]).map(([time, n]) => blocks[n][0] - time)
+  console.log(`    running: ${blocks[0][2]} samples a block, ${(blocks.length / seconds).toFixed(1)} blocks a second, ${gaps} gaps`)
+  console.log(`    a block starts ${ms(Math.min(...lead))} to ${ms(Math.max(...lead))} ms after it is sent, median ${ms(median(lead))}`)
+  console.log(`    a key is heard ${ms(Math.min(...wait))} to ${ms(Math.max(...wait))} ms later, median ${ms(median(wait))}`)
+  assert.equal(gaps, 0, 'blocks follow each other without a gap')
+  assert.ok(median(wait) < .065, `a key is heard after ${ms(median(wait))} ms`)
+
+  // After the stop the last notes die away, a cymbal takes seconds
+  await key(' ')
+  await until(`__t.wasm.quiet?.() ?? true`, 15000)
+  await sleep(200)
+  const busy = async () => (await send('Performance.getMetrics')).metrics.find(m => m.name == 'TaskDuration').value
+  const [from, drawn, worked] = [...await run('[__t.blocks.length, __t.draws]'), await busy()]
+  await sleep(3000)
+  const [to, drawnLater, workedLater] = [...await run('[__t.blocks.length, __t.draws]'), await busy()]
+  console.log(`    stopped: ${((to - from) / 3).toFixed(1)} blocks a second, ${((drawnLater - drawn) / 3).toFixed(1)} frames a second, the page works ${ms((workedLater - worked) / 3)} ms of each second`)
+  assert.equal(to - from, 0, 'no blocks while stopped')
+})
+
+test('a slow page gets more room for the sound, up to what it had before', async () => {
+  await open('index.html')
+  await key(' ')
+  await sleep(600)
+  // The page is busy for longer than the sound that is queued
+  for (let i = 0; i < 8; i++) { await run('for (const end = performance.now() + 90; performance.now() < end;);'); await sleep(200) }
+  await run('__t.blocks.length = 0')
+  await sleep(1500)
+  const { blocks, rate } = await run('({ blocks: __t.blocks, rate: __t.audio.sampleRate })')
+  const lead = blocks.map(([when, sent]) => when - sent)
+  const gaps = blocks.filter(([when, , length], i) => i && Math.abs(when - blocks[i - 1][0] - length / rate) > 1e-4).length
+  console.log(`    after eight stalls a block starts ${ms(Math.min(...lead))} to ${ms(Math.max(...lead))} ms after it is sent, ${gaps} gaps since`)
+  assert.ok(median(lead) > .09, `more room: ${ms(median(lead))} ms`)
+  assert.ok(Math.max(...lead) < .125, `but no more than before: ${ms(Math.max(...lead))} ms`)
+  assert.equal(gaps, 0)
+})
+
+test('the first note after silence is heard at once and in full', async () => {
+  await open('index.html')
+  await keys(' ', ' ')
+  await sleep(2000)
+  await run('__t.blocks.length = __t.keys.length = 0')
+  // A note on the piano of write mode, while stopped
+  await keys('i', 'a')
+  await sleep(300)
+  const { blocks, pressed } = await run('({ blocks: __t.blocks, pressed: __t.keys })')
+  const [when, sent, , peak] = blocks[pressed[1][1]]
+  console.log(`    the note is heard ${ms(when - pressed[1][0])} ms after its key`)
+  assert.ok(when > sent, 'the block is not in the past')
+  assert.ok(when - pressed[1][0] < .065, `heard after ${ms(when - pressed[1][0])} ms`)
+  assert.ok(peak > .01, 'the first block holds the start of the note')
+})
+
+test('the lamps follow what is heard, also after silence', async () => {
+  await open('index.html')
+  await keys(' ', ' ')
+  await sleep(1500)
+  await run('__t.blocks.length = __t.keys.length = 0')
+  await key(' ')
+  await sleep(700)
+  const tempo = +(await state()).tempo, long = 60 / tempo / 4
+  for (let i = 0; i < 12; i++) {
+    await sleep(90)
+    // Asked right after a frame, so the picture and the clock belong together
+    const [step, at] = await run(`new Promise(done => { const n = __t.draws, look = () => __t.draws > n ? done([+__t.state().step, (__t.audio.currentTime - __t.blocks[__t.keys[0][1]][0]) / ${long}]) : requestAnimationFrame(look); look() })`)
+    // Near the edge of a step either side is right
+    const fits = [-.25, 0, .25].some(off => Math.floor(at + off) % 16 == step)
+    assert.ok(fits, `step ${step} is lit ${at.toFixed(2)} steps after the start`)
+  }
+})
+
 test('a key reaches the program with the time of now, not of the last frame', async () => {
   await open('index.html')
   await run('window.requestAnimationFrame = () => 0')
