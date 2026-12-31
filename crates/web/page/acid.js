@@ -188,6 +188,8 @@ ${last ? `<p id="end" hidden><a href="https://github.com/konstantindenerz/groove
   setTimeout(aim, 60)
   canvas.focus({ preventScroll: true })
 }
+/* To another chapter. The one that is open stays as it is, with what was done in it */
+const turn = to => { if (clamp(to, 0, order.length - 1) != at) show(to) }
 /* The track goes along to the full panel, which starts with what the browser keeps under this name.
    A session that somebody made there is only replaced after a yes */
 const STORE = 'rack-session'
@@ -204,7 +206,7 @@ document.addEventListener('click', e => {
   if (!b) return
   if (b.id == 'go') return begin()
   if (b.id == 'listen') return listen()
-  if (d.go) return show(+d.go)
+  if (d.go) return turn(+d.go)
   if (d.half) { half = +d.half; return aim() }
   if (d.part) { heard[d.part] = !heard[d.part]; sent = ''; showParts() }
   else if (b.id == 'reset') reset()
@@ -216,8 +218,8 @@ document.addEventListener('click', e => {
     task = Math.max(task, order[at] == 'kick' ? 1 : 0)
     front()
   }
-  else if (b.id == 'back') show(at - 1)
-  else if (b.id == 'next') show(at + 1)
+  else if (b.id == 'back') turn(at - 1)
+  else if (b.id == 'next') turn(at + 1)
   else if (b.id == 'play') panel.press(' ')
 })
 document.addEventListener('keydown', e => {
@@ -225,7 +227,7 @@ document.addEventListener('keydown', e => {
   if (e.key.startsWith('Arrow')) arrow = performance.now()
   const go = { PageDown: 1, PageUp: -1 }[e.key]
   if (at < 0 && e.key == ' ' && !e.target.closest?.('button,a')) { e.preventDefault(); listen() }
-  if (at >= 0 && go) { e.preventDefault(); show(at + go) }
+  if (at >= 0 && go) { e.preventDefault(); turn(at + go) }
 })
 
 /* ---- The panel floats below the picture. The camera flies to what the task is about, the rest is a blur */

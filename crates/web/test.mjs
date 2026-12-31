@@ -391,6 +391,22 @@ test('the last step of the tour starts outside of write mode', async () => {
   assert.equal(after.context, 'Themes')
 })
 
+test('the tutorial keeps a chapter that is already open', async () => {
+  await lastChapter()
+  const kept = () => run(`document.querySelector('#card h2').dataset.kept`)
+  await run(`document.querySelector('#card h2').dataset.kept = 'yes'`)
+  await key('PageDown')
+  assert.equal(await kept(), 'yes', 'PgDn on the last chapter')
+  await run(`document.querySelector('#chapters li:last-child button').click()`)
+  assert.equal(await kept(), 'yes', 'a click on its own number')
+  await key('PageUp')
+  assert.equal(await kept(), undefined, 'PgUp still turns back')
+  await run(`document.querySelector('#chapters button').click()`)
+  await run(`document.querySelector('#card h2').dataset.kept = 'yes'`)
+  await key('PageUp')
+  assert.equal(await kept(), 'yes', 'PgUp on the first chapter')
+})
+
 /* ---- Run */
 const wanted = process.argv.slice(2)
 let failed = 0
