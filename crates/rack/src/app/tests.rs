@@ -960,7 +960,9 @@ fn a_click_on_the_last_line_of_the_help_opens_all_keys() {
     press(&mut app, "?");
     draw(&mut app, 80, 24);
     click(&mut app, Pointer::Down, Command::OpenHelp);
-    assert!(text(&draw(&mut app, 80, 24)).contains("ALL KEYS"));
+    assert!(text(&draw(&mut app, 80, 24)).contains("ALL KEYS 1/"));
+    click(&mut app, Pointer::Down, Command::OpenHelp);
+    assert!(text(&draw(&mut app, 80, 24)).contains("ALL KEYS 2/"));
     // No key in this list can be pressed, they belong to other places
     assert!(!app.hits.iter().any(|(_, c)| matches!(c, Command::Press(_))));
     click(&mut app, Pointer::Down, Command::Close);

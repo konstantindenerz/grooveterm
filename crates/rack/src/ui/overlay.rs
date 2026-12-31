@@ -66,6 +66,12 @@ fn key_columns(rows: usize) -> Vec<Vec<Line>> {
     columns
 }
 
+/// Where the last line of a popup starts with `text`, for the mouse.
+fn footer_spot(popup: Rect, text: &str) -> Rect {
+    let width = text.chars().count() as u16;
+    Rect { x: popup.x + 3, y: popup.bottom().saturating_sub(2), width, height: 1 }
+}
+
 /// What is on a step, in words.
 fn describe(step: &Step) -> String {
     match step.gate {
@@ -284,9 +290,7 @@ impl Panel<'_> {
         let more = "? all keys";
         let footer = format!("{more}. Any other key closes this. A click on a key presses it.");
         let inner = self.popup(place, title, &footer);
-        let last =
-            Rect { x: place.x + 3, y: place.bottom().saturating_sub(2), width: more.len() as u16, height: 1 };
-        self.hits.add(last, Command::OpenHelp);
+        self.hits.add(footer_spot(place, more), Command::OpenHelp);
         let [left, right] = columns(inner, [(37, 1), (34, 1)]);
 
         let used = self.key_list(left, first, if writing { 11 } else { 8 });
@@ -319,12 +323,16 @@ impl Panel<'_> {
         let shown = fit.min(columns.len()) as u16;
         let tallest = columns.iter().map(Vec::len).max().unwrap_or(0) as u16;
         let (title, footer) = if pages > 1 {
-            let footer = "? or ↓ next page, ↑ page before. Any other key closes this.";
+            let footer = "? or ↓ next page, ↑ back. Any other key closes this.";
             (format!("ALL KEYS {}/{pages}", page + 1), footer)
         } else {
             ("ALL KEYS".into(), "Any key but ? and the arrows closes this.")
         };
-        let inner = self.popup(center(area, shown * stride - LIST_GAP + 6, tallest + 5), &title, footer);
+        let place = center(area, shown * stride - LIST_GAP + 6, tallest + 5);
+        let inner = self.popup(place, &title, footer);
+        if pages > 1 {
+            self.hits.add(footer_spot(place, "? or ↓ next page"), Command::OpenHelp);
+        }
         let on_page = columns.iter().skip(page * fit).take(fit);
         for (column, x) in on_page.zip((inner.x..).step_by(stride as usize)) {
             for (line, y) in column.iter().zip(inner.y..) {
