@@ -16,6 +16,7 @@ use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use std::collections::VecDeque;
 use std::error::Error;
 use std::io::Write;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -295,6 +296,7 @@ fn start() -> io::Result<()> {
         notices.push_back("No sign of true colour. If this looks wrong, try another terminal.".into());
     }
 
+    let place = session.clone();
     let mut keeper = Keeper::new(&app, session, known);
     if keeper.warning().is_some() || !notices.is_empty() {
         app.message.clear();
@@ -305,12 +307,23 @@ fn start() -> io::Result<()> {
     }
 
     let mut terminal = ratatui::init();
+    release_mouse_on_panic();
     execute!(io::stdout(), EnableMouseCapture)?;
-    let result = run(&mut terminal, &mut app, &mut keeper, notices, &stop, args.half_blocks);
-    // First, because the terminal may be gone
-    let rescued = keeper.leave(&app);
-    let _ = execute!(io::stdout(), DisableMouseCapture);
-    let _ = ratatui::try_restore();
+    let run = || run(&mut terminal, &mut app, &mut keeper, notices, &stop, args.half_blocks);
+    let (result, rescued) = match panic::catch_unwind(AssertUnwindSafe(run)) {
+        Ok(result) => {
+            // First, because the terminal may be gone
+            let rescued = keeper.leave(&app);
+            let _ = execute!(io::stdout(), DisableMouseCapture);
+            let _ = ratatui::try_restore();
+            (result, rescued)
+        }
+        // The hooks have put the terminal back and said what happened
+        Err(_) => (
+            Err(io::Error::other("grooveterm ran into a mistake of its own.")),
+            rescue(&app, place.as_deref()),
+        ),
+    };
     // The sound has to end before MIDI does, or the last notes would hang
     drop(app);
     if let Some(text) = rescued {
@@ -318,6 +331,33 @@ fn start() -> io::Result<()> {
     }
     // Without a terminal nothing can be drawn, that is no mistake after a signal
     if stop.load(Relaxed) { Ok(()) } else { result }
+}
+
+/// The hook of ratatui leaves the screen, but knows nothing about the mouse. Without this every
+/// movement of the mouse would type into the shell after a crash.
+fn release_mouse_on_panic() {
+    let hook = panic::take_hook();
+    panic::set_hook(Box::new(move |info| {
+        let _ = execute!(io::stdout(), DisableMouseCapture);
+        hook(info);
+    }));
+}
+
+/// After a crash the session file stays as it is, since what is in memory may be what broke. That
+/// goes into a file next to it, unless both are the same. Returns what to tell the user.
+fn rescue(app: &App, path: Option<&Path>) -> Option<String> {
+    let text = app.session();
+    if path.is_some_and(|p| fs::read(p).is_ok_and(|saved| saved == text.as_bytes())) {
+        return None;
+    }
+    Some(match files::rescue_session(path, &text) {
+        Some(copy) => format!(
+            "Your session as it was then is in {copy}. To go on with it:\n\n    \
+             grooveterm --session '{copy}'\n",
+            copy = copy.display()
+        ),
+        None => format!("The session could not be saved anywhere. Here it is:\n\n{text}"),
+    })
 }
 
 /// Terminals have no reliable way to tell. Most of those that can say so in `COLORTERM`.
@@ -396,6 +436,24 @@ mod tests {
     fn a_failed_write_to_the_device_names_the_backup() {
         let said = after_backup("the TD-3 refused the pattern", Path::new("songs/td3-1A1-5.syx"));
         assert_eq!(said, "the TD-3 refused the pattern. The old pattern is in songs/td3-1A1-5.syx.");
+    }
+
+    #[test]
+    fn a_crash_keeps_what_the_file_does_not_hold() {
+        let dir = files::tests::folder("crash");
+        let path = dir.join("s.toml");
+        let mut app = App::new(Song::default(), 1);
+        fs::write(&path, app.session()).unwrap();
+        assert_eq!(rescue(&app, Some(&path)), None);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+
+        let saved = app.session();
+        app.song.knobs[rack::controls::CUTOFF] += 1;
+        let said = rescue(&app, Some(&path)).unwrap();
+        let copy = fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).find(|p| *p != path).unwrap();
+        assert!(said.contains(&format!("grooveterm --session '{}'", copy.display())), "{said}");
+        assert_eq!(fs::read_to_string(copy).unwrap(), app.session());
+        assert_eq!(fs::read_to_string(path).unwrap(), saved);
     }
 
     #[test]
