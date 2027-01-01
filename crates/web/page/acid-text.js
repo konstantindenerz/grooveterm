@@ -112,7 +112,7 @@ const COPY = {
   {
    "id": "drive",
    "title": "Make it dirty",
-   "lead": "You can distort the sound before the filter with DRIVE, or after it with MUFFLER. Setting 3 on MUFFLER works like a fuzz pedal.",
+   "lead": "You can distort the sound before the filter with DRIVE, or after it with MUFFLER. MUFFLER is a switch: 0 is off, 1 and 2 are mild, and 3 works like a fuzz pedal.",
    "look": "This is the waveform again. It gets pretty ragged once the pedal is on.",
    "more": [
     {
@@ -124,6 +124,10 @@ const COPY = {
      "a": "No, DRIVE and MUFFLER come from the Devil Fish mod, and we added the pedal. On a TD-3-MO, DRIVE is called OVERDRIVE."
     },
     {
+     "q": "Why is it called MUFFLER?",
+     "a": "Because 1 and 2 clip the sound gently and dull it a little. The pedal on 3 does the opposite."
+    },
+    {
      "q": "I can't hear anything",
      "a": "Check DRIVE. At zero, nothing gets into the filter."
     }
@@ -131,7 +135,7 @@ const COPY = {
    "tasks": [
     "Press `2`, go to DRIVE and turn it up past 75. It gets thicker, but not really dirty.",
     "Turn it back down to about 50.",
-    "Now set MUFFLER to 3."
+    "Press `6`, go to MUFFLER and set it to 3."
    ]
   },
   {
@@ -245,6 +249,14 @@ const COPY = {
   {
    "term": "Slide",
    "text": "A note that glides into the next one."
+  },
+  {
+   "term": "Distortion",
+   "text": "Pushing a sound so hard that the tops of its wave get cut off. That makes it rougher. On the bassline, the controls are DRIVE and MUFFLER."
+  },
+  {
+   "term": "Fuzz",
+   "text": "Very heavy distortion, best known from guitar pedals."
   },
   {
    "term": "Step",

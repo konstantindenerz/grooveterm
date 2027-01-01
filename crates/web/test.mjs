@@ -407,6 +407,61 @@ test('the tutorial keeps a chapter that is already open', async () => {
   assert.equal(await kept(), 'yes', 'PgUp on the first chapter')
 })
 
+/* A chapter of the tutorial by its place in the line, with the panel ready */
+const chapterAt = async n => {
+  await open('acid.html')
+  await click('#go')
+  await until(`document.getElementById('next')`)
+  await run(`document.querySelector('#chapters li:nth-child(${n}) button').click()`)
+  await sleep(300)
+}
+test('a task of the tutorial names the key of the section its control is in', async () => {
+  await open('acid.html')
+  const tasks = await run(`(() => {
+    const controls = __t.controls(), plain = s => s.replace(/[.*+?^$()|[\\]{}\\\\]/g, '\\\\$&')
+    return COPY.chapters.flatMap(c => c.tasks).map(t => [t, /Press \`([1-6])\`/.exec(t)?.[1],
+      controls.filter(k => new RegExp('(?<![A-Z])' + plain(k[4]) + '(?![A-Z])').test(t)).map(k => k[3][0])])
+      .filter(([, digit, sections]) => digit && sections.length) })()`)
+  assert.ok(tasks.length > 3, `tasks with a key and a control: ${tasks.length}`)
+  assert.ok(tasks.some(([t]) => t.includes('MUFFLER')), 'the switch of the pedal is among them')
+  for (const [text, digit, sections] of tasks) assert.ok(sections.includes(digit), `${text} It is in ${sections}`)
+})
+test('the chapter about distortion can be done with the keys it names', async () => {
+  await chapterAt(6)
+  assert.equal(await run(`document.querySelector('#card h2').textContent`), 'Make it dirty')
+  const ticked = () => run(`[...document.querySelectorAll('.tasks li')].map(li => li.className)`)
+  const number = name => run(`+__t.controls().find(c => c[2] == 'Bassline' && c[4] == ${JSON.stringify(name)})[1]`)
+  // "go to": the arrows walk through the section until the control is the selected one
+  const goTo = async name => {
+    const n = String(await number(name))
+    for (let i = 0; i < 8 && (await state()).control != n; i++) await key('ArrowRight')
+    assert.equal((await state()).control, n, `${name} is in this section`)
+  }
+  const turn = async (arrow, far, name) => {
+    for (let i = 0; i < 120 && !far(+(await state())[name]); i++) await key(arrow)
+  }
+  await key('2')
+  await goTo('DRIVE')
+  await turn('ArrowUp', v => v > 75, 'drive')
+  await until(`document.querySelector('.tasks li').className == 'ok'`)
+  await turn('ArrowDown', v => v <= 50, 'drive')
+  await until(`document.querySelector('.tasks li:nth-child(2)').className == 'ok'`)
+  assert.equal((await state()).muffler, '0', 'the pedal is still off')
+  await key('6')
+  assert.equal((await state()).section, '6')
+  await goTo('MUFFLER')
+  await turn('ArrowUp', v => v == 3, 'muffler')
+  await until(`document.getElementById('next').classList.contains('go')`)
+  assert.deepEqual(await ticked(), ['ok', 'ok', 'ok'])
+  // What the card says about the switch is what the switch has
+  const options = await run(`__t.controls().find(c => c[4] == 'MUFFLER')[6]`)
+  assert.equal(options, '0 1 2 3')
+  const lead = await run(`document.querySelector('#card h2 + p').textContent`)
+  for (const o of options.split(' ')) assert.ok(lead.includes(o), `the card names setting ${o}`)
+  const glossary = await run(`[...document.querySelectorAll('.foot dt')].map(e => e.textContent)`)
+  for (const term of ['Distortion', 'Fuzz']) assert.ok(glossary.includes(term), `${term} is in the glossary`)
+})
+
 test('the wheel turns a knob by the way it went, not by the count of its events', async () => {
   await open('index.html')
   const cutoff = async () => +(await state()).cutoff

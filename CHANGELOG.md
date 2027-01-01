@@ -9,6 +9,8 @@ Browser:
 - On a phone, the chapters of the tutorial are a list with their titles instead of eleven numbers
   too small to tap
 - The links above the panel no longer run off the edge of a phone, or of a tablet in the guide
+- The tutorial says what the four settings of MUFFLER do, why it has that name and which key leads
+  to it. Distortion and fuzz are in the glossary
 
 ## 0.1.0-alpha.4
 
