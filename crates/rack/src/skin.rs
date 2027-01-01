@@ -84,6 +84,11 @@ impl Skin {
         Theme::new(&self.palettes[self.choice.case], self.choice.look)
     }
 
+    /// Whether the case itself is dark, whatever the look makes of it.
+    pub fn dark_case(&self) -> bool {
+        self.palettes[self.choice.case].dark
+    }
+
     pub fn cases(&self) -> Vec<&str> {
         self.palettes.iter().map(|p| p.name.as_str()).collect()
     }

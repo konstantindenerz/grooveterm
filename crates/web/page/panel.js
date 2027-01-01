@@ -133,6 +133,17 @@ const press = c => { wake(); sync(); wasm.key(c); feed() }
 const touch = (kind, x, y) => { sync(); wasm.pointer(kind, x, y); feed() }
 const restore = sound.load
 sound.load = session => { stirred = true; return restore(session) }
+/* The icon of the tab and of the home screen wears a light case. A dark one keeps the amber icon.
+   The files come from icons.mjs */
+let worn = ''
+const wear = () => {
+  const name = sound.tell(3)[0]?.[0] ?? ''
+  if (name == worn) return
+  worn = name
+  const put = (rel, file) => document.querySelector(`link[rel="${rel}"]`)?.setAttribute('href', file)
+  put('icon', name ? `icon-${name}.svg` : 'icon.svg')
+  put('apple-touch-icon', name ? `icon-180-${name}.png` : 'icon-180.png')
+}
 const bind = () => {
   // Tab belongs to the program. Escape twice, with nothing open that it would close, lets the keyboard
   // out to the line above. Tab then walks through the page until another key is pressed on the panel
@@ -222,6 +233,8 @@ const begin = async () => {
       // The picture only changes with the sound or with a key, a click or a session. Without them it
       // is drawn a few times a second, to be sure
       if (stirred || moving || !sound.idle() || now - drawn > 250) {
+        // The case only changes with a key, a click or a session
+        if (stirred) wear()
         stirred = false
         drawn = now
         moving = frame()

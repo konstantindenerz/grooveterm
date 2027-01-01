@@ -261,14 +261,17 @@ extern "C" fn save() -> usize {
     })
 }
 
-/// Puts what the guide asks for into [`text`] and returns its length: 0 for the catalog of controls and
-/// keys, 1 for the areas on the panel, 2 for the state of the program.
+/// Puts what the page asks for into [`text`] and returns its length: 0 for the catalog of controls and
+/// keys, 1 for the areas on the panel, 2 for the state of the program, 3 for the case the icon of the
+/// page wears. That is the name of a light case and nothing for a dark one, which keeps the amber icon.
 #[unsafe(no_mangle)]
 extern "C" fn tell(what: u32) -> usize {
     with(|p| {
         let text = match what {
             0 => rack::catalog(),
             1 => p.app.spots(),
+            3 if p.app.skin.dark_case() => String::new(),
+            3 => p.app.skin.case_name().to_string(),
             _ => p.app.state(),
         };
         p.text = text.into_bytes();
@@ -294,6 +297,31 @@ mod tests {
         let all = with(|p| p.app.state());
         let line = all.lines().find_map(|l| l.strip_prefix(name)?.strip_prefix('\t'));
         line.expect("a line with this name").to_string()
+    }
+
+    fn told(what: u32) -> String {
+        let length = tell(what);
+        with(|p| String::from_utf8(p.text[..length].to_vec()).unwrap())
+    }
+
+    #[test]
+    fn the_icon_wears_a_light_case_and_no_dark_one() {
+        begin();
+        assert_eq!(told(3), "", "the case at the start is dark");
+        key('D' as u32);
+        assert_eq!(told(3), "silver");
+        // The look turns a light case into a black panel, which is still that case
+        key('T' as u32);
+        key('j' as u32);
+        assert_eq!(told(3), "yellow");
+        for _ in 0..4 {
+            key('l' as u32);
+            assert_eq!(told(3), "yellow");
+        }
+        key(13);
+        assert_eq!(told(3), "silver", "Escape takes the choice back");
+        key('D' as u32);
+        assert_eq!(told(3), "");
     }
 
     #[test]

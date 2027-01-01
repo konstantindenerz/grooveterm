@@ -6,10 +6,12 @@
 // CHROME sets the path of the browser, WEB the folder with the built pages.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { inflateSync } from 'node:zlib'
+import { icons } from './icons.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url)), WEB = resolve(process.env.WEB ?? join(HERE, '../../target/web'))
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -576,6 +578,86 @@ test('a phone gets the chapters of the tutorial as a list', async () => {
 })
 
 /* ---- Run */
+/* ---- The icon: amber, or in the colours of a light case */
+const links = () => run(`['icon', 'apple-touch-icon'].map(rel => document.querySelector('link[rel="' + rel + '"]').getAttribute('href')).join(' ')`)
+const files = name => name ? `icon-${name}.svg icon-180-${name}.png` : 'icon.svg icon-180.png'
+const wears = async (name, why) => {
+  for (const end = Date.now() + 2000; Date.now() < end && await links() != files(name); await sleep(25));
+  assert.equal(await links(), files(name), why)
+}
+/* Both pictures as the page gets them. The width is that of the one for the home screen */
+const drawn = () => run(`Promise.all([...document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')].map(async l => {
+  const i = new Image()
+  i.src = l.href
+  await i.decode()
+  return i.naturalWidth })).then(w => w[1])`)
+test('the icon of the tab and of the home screen wears a light case', async () => {
+  await open('index.html')
+  await wears('', 'the case at the start is dark')
+  await key('D')
+  await wears('silver', 'D leads to a light case')
+  await keys('T', 'ArrowDown')
+  await wears('yellow', 'a case shows while it is chosen')
+  await key('ArrowRight')
+  await sleep(150)
+  await wears('yellow', 'the look leaves it alone')
+  await key('Escape')
+  await wears('silver', 'Escape takes the choice back')
+
+  // Every case the program has: the page gets both pictures of it
+  await key('T')
+  const seen = new Set()
+  for (let i = 0; i < 4; i++) {
+    const before = await links()
+    await key('ArrowDown')
+    for (const end = Date.now() + 2000; Date.now() < end && await links() == before; await sleep(25));
+    seen.add(await links())
+    assert.equal(await drawn(), 180, await links())
+  }
+  assert.deepEqual([...seen].sort(), ['', ...icons().map(i => i.name)].map(files).sort())
+
+  // The round ended where it began, on the first case
+  await keys('ArrowDown', 'ArrowDown', 'Enter')
+  await wears('c64')
+  const session = await run('__t.session()')
+  await open('index.html', { stored: { [STORE]: session } })
+  await wears('c64', 'a session brings its case along')
+  await key('D')
+  await wears('', 'a dark case has the amber one')
+})
+test('the icon wears the case in the guide and in the tutorial too', async () => {
+  await open('guide.html')
+  await wears('')
+  await key('D')
+  await wears('silver', 'guide')
+  await open('acid.html')
+  await wears('')
+  await click('#go')
+  await until(`document.getElementById('next')`)
+  await key('D')
+  await wears('silver', 'tutorial')
+})
+/* The lines of a picture as icons.mjs writes them, whatever the packing made of them */
+const lines = png => {
+  const packed = []
+  for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) {
+    if (png.toString('latin1', at + 4, at + 8) == 'IDAT') packed.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)))
+  }
+  return inflateSync(Buffer.concat(packed))
+}
+test('the icons of the light cases are made from the colours of their themes', async () => {
+  const made = icons()
+  assert.ok(made.length > 1, `light cases: ${made.length}`)
+  for (const { name, colours, svg, png } of made) {
+    assert.equal(new Set(colours).size, 4, `${name} has four colours: ${colours}`)
+    assert.equal(readFileSync(join(WEB, `icon-${name}.svg`), 'utf8'), svg, `icon-${name}.svg, run crates/web/icons.mjs`)
+    assert.ok(lines(readFileSync(join(WEB, `icon-180-${name}.png`))).equals(lines(png)), `icon-180-${name}.png, run crates/web/icons.mjs`)
+  }
+  // And none is left over from a case that is gone or dark now
+  const there = readdirSync(WEB).filter(f => /^icon-.+\.(svg|png)$/.test(f) && f != 'icon-180.png').sort()
+  assert.deepEqual(there, made.flatMap(i => files(i.name).split(' ')).sort())
+})
+
 const wanted = process.argv.slice(2)
 let failed = 0
 try {
