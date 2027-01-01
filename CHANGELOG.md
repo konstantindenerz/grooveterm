@@ -2,12 +2,14 @@
 
 ## Unreleased
 
-Fixes from a second review. The panel looks the same; only the help window changed.
+## 0.1.0-alpha.4
+
+Mostly fixes. The panel looks the same as in alpha.3, and the help has a second page.
 
 Playing:
 
-- The running light and the notes you play by hand follow what you hear, not what the program is
-  computing. This matters with Bluetooth headphones, where notes used to land a step late
+- The running light and the notes you play by hand are in time with what you hear. Over Bluetooth
+  headphones, notes used to land a step late
 - `↑↓` on a bassline step walk through all three octaves instead of stopping at C
 - In the drum steps `x` switches off the step under the cursor. `c` still clears the row and now says so
 - `v` and `b` set accent and slide on a bassline step, as they do in write mode. Look and emblem are
@@ -42,7 +44,7 @@ Browser:
 - "Open the full panel" at the end of the tutorial takes your track along
 - Escape twice moves the keyboard from the panel to the links above it
 - AltGr characters such as `[ ]` work on Windows
-- The wheel and the trackpad turn a knob by distance, not by the number of events
+- The wheel and the trackpad turn a knob by how far you scroll
 - A phone held upright gets a hint to turn it sideways
 - The last step of the tour no longer starts in write mode, and PgDn on the last chapter of the
   tutorial no longer resets it

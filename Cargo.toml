@@ -8,7 +8,7 @@ edition = "2024"
 
 [package]
 name = "grooveterm"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 license.workspace = true
 edition.workspace = true
 description = "Acid bassline and drum machine for the terminal"
