@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Browser:
+
+- On a phone, the links of all three pages are in a menu. The tutorial showed none of them there
+  and the guide only one
+- On a phone, the chapters of the tutorial are a list with their titles instead of eleven numbers
+  too small to tap
+- The links above the panel no longer run off the edge of a phone, or of a tablet in the guide
+
 ## 0.1.0-alpha.4
 
 Mostly fixes. The panel looks the same as in alpha.3, and the help has a second page.

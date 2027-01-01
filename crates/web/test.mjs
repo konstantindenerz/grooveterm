@@ -426,6 +426,100 @@ test('the wheel turns a knob by the way it went, not by the count of its events'
   await turned([[-30], [-30], [30], [30]], 0, 'there and back')
 })
 
+/* ---- A phone: the line has room for little, the rest is in a sheet below it */
+const shown = selector => run(`(e => !!e && !!e.offsetParent)(document.querySelector(${JSON.stringify(selector)}))`)
+const menuOpen = () => run(`document.getElementById('menu').matches(':popover-open')`)
+const rows = () => run(`[...document.querySelectorAll('#menu a, #menu button')].map(e => [e.innerText.replace(/\\s+/g, ' ').trim(), e.getAttribute('href'), e.getBoundingClientRect().height])`)
+const PAGES = [['index.html', '.bar .menu'], ['guide.html', '.bar .menu'], ['acid.html', '#l-menu'], ['acid.html', '#l-menu', true]]
+for (const [file, opener, started] of PAGES) test(`a phone has the links of ${file}${started ? ' with a chapter open' : ''} in a menu`, async () => {
+  await open(file)
+  if (started) await click('#go')
+  assert.equal(await shown(opener), false, 'a desk has the links in the line')
+  for (const [width, height] of [[390, 844], [360, 640]]) {
+    await open(file, { width, height, mobile: true })
+    if (started) { await click('#go'); await until(`document.getElementById('where').offsetParent`) }
+    const bar = await run(`(b => ({ over: b.scrollWidth - b.clientWidth, small: [...b.querySelectorAll('a, button')].filter(e => e.offsetParent)
+      .map(e => [e.textContent, ...Object.values(e.getBoundingClientRect().toJSON()).slice(2, 4)]).filter(([, w, h]) => w < 40 || h < 40) }))(document.querySelector('.bar'))`)
+    assert.equal(bar.over, 0, `the line fits ${width}`)
+    assert.deepEqual(bar.small, [], 'a finger hits all of it')
+    assert.equal(await shown('.bar > a'), false)
+
+    const links = await run(`[...document.querySelectorAll('.bar > a')].map(a => a.getAttribute('href'))`)
+    const context = (await state()).context
+    await click(opener)
+    await until(`document.getElementById('menu').matches(':popover-open')`)
+    const list = await rows()
+    assert.deepEqual(list.map(r => r[1]).filter(Boolean).sort(), links.toSorted(), 'every link of the line')
+    assert.deepEqual(list.filter(r => !r[0] || r[2] < 44), [], 'each with a name and room for a finger')
+    assert.match(list.at(started ? -12 : -1)[0], /^v\d/, 'the release comes last')
+    assert.equal(await run(`(r => r.top)(document.getElementById('menu').getBoundingClientRect())`),
+      await run(`(r => r.bottom)(document.querySelector('.bar').getBoundingClientRect())`), 'right below the line')
+
+    // Open, the keys are its own
+    await keys('?', 'ArrowRight')
+    assert.equal((await state()).context, context, 'no key reaches the program')
+    await key('Escape')
+    await until(`!document.getElementById('menu').matches(':popover-open')`)
+    assert.equal((await state()).context, context)
+    // Before the tutorial starts there is no panel to go back to
+    if (file == 'acid.html' && !started) { await until(`document.activeElement == document.body`); continue }
+    await until(`document.activeElement?.id == 'screen'`)
+    await key('?')
+    assert.equal((await state()).context, 'Help', 'closed, they are for the program again')
+  }
+})
+test('a phone gets the keys and themes of the full panel from the menu', async () => {
+  await open('index.html', { width: 390, height: 844, mobile: true })
+  await click('.bar .menu')
+  await until(`document.getElementById('menu').matches(':popover-open')`)
+  assert.deepEqual((await rows()).map(r => r[0]).slice(0, 2), ['themes', 'keys'])
+  await click('#menu button')
+  await until(`!document.getElementById('menu').matches(':popover-open')`)
+  assert.equal((await state()).context, 'Themes')
+  assert.equal(await focus(), 'screen')
+})
+test('a phone gets the chapters of the tutorial as a list', async () => {
+  await open('acid.html', { width: 390, height: 844, mobile: true })
+  assert.equal(await shown('#where'), false, 'not before it starts')
+  await click('#go')
+  await until(`document.getElementById('where').offsetParent`)
+  assert.equal(await shown('#chapters'), false)
+  const where = () => run(`document.getElementById('where').textContent`)
+  const title = () => run(`document.querySelector('#card h2').textContent`)
+  assert.equal(await where(), '1/11')
+
+  await click('#where')
+  await until(`document.getElementById('menu').matches(':popover-open')`)
+  const list = await rows(), titles = await run(`COPY.chapters.map(c => c.title)`)
+  assert.deepEqual(list.slice(0, 11).map(r => r[0]), titles.map((t, i) => i + 1 + ' ' + t), 'the chapters come first')
+  assert.equal(await run(`document.querySelector('#menu [aria-current]').textContent`), '1' + titles[0], 'the open one is marked')
+  await click('#menu li:nth-child(4) button')
+  await until(`!document.getElementById('menu').matches(':popover-open')`)
+  assert.equal(await title(), titles[3])
+  assert.equal(await where(), '4/11')
+  assert.equal(await focus(), 'screen')
+
+  // From the menu the links come first. A tap beside it closes it and presses nothing
+  await click('#l-menu')
+  await until(`document.getElementById('menu').matches(':popover-open')`)
+  assert.ok((await rows())[0][1], 'a link')
+  assert.equal(await run(`document.querySelector('#menu [aria-current]').textContent`), '4' + titles[3])
+  await click('#next')
+  await until(`!document.getElementById('menu').matches(':popover-open')`)
+  await sleep(200)
+  assert.equal(await title(), titles[3], 'Next was below the dimmed page')
+  await click('#next')
+  await until(`document.getElementById('where').textContent == '5/11'`)
+
+  // Turned sideways the links and numbers are in the line again
+  await click('#where')
+  await until(`document.getElementById('menu').matches(':popover-open')`)
+  await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 3, mobile: true })
+  await until(`!document.getElementById('menu').matches(':popover-open')`)
+  assert.equal(await shown('#chapters'), true)
+  assert.equal(await shown('#where'), false)
+})
+
 /* ---- Run */
 const wanted = process.argv.slice(2)
 let failed = 0

@@ -12,10 +12,29 @@ a{color:inherit}
 .bar button,.bar a{font:inherit;display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 8px;border:0;background:none;color:#b9b6ae;text-decoration:none;cursor:pointer;flex:none}
 .bar svg{width:15px;height:15px;fill:currentColor}
 .bar b{color:#fff}
-.bar button:hover,.bar a:hover{background:#d2203a;color:#fff}
+/* A finger does not hover: what it tapped would stay red */
+@media (hover:hover){.bar button:hover,.bar a:hover{background:#d2203a;color:#fff}}
 .stage{position:relative;overflow:hidden;display:grid;place-items:center;background:#000}
 #screen{display:block;outline:0;touch-action:none;user-select:none;-webkit-user-select:none}
 /* The line above cuts off what is outside of it, so the frame of the focus is drawn inside */
 .bar a:focus-visible,.bar button:focus-visible,#screen.away:focus-visible{outline:2px solid #fff;outline-offset:-2px}
 #problem{padding:16px;max-width:60ch}
-@media (pointer:coarse){.bar button,.bar a{min-height:40px}}
+/* On a phone the links of the line are in a sheet below it, see menu.js */
+.bar .menu{display:none}.bar .menu.on{background:#2a1a1e;color:#fff}
+/* It covers the page below the line and dims it, so a tap beside the list presses nothing there */
+#menu{position:fixed;inset:var(--top,0) 0 0 0;width:auto;height:auto;margin:0;padding:0;border:0;overflow:hidden;background:#000000b3;color:#eeece6;font:400 14px/1.2 "JetBrains Mono",Menlo,monospace}
+#menu>div{max-height:100%;padding:6px max(6px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));border-bottom:1px solid #4a2a30;background:#090507;overflow-y:auto;overscroll-behavior:contain}
+#menu a,#menu button{font:inherit;display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 10px;border:0;background:none;color:#eeece6;text-align:left;text-decoration:none;cursor:pointer}
+@media (hover:hover){#menu a:hover,#menu button:hover{background:#2a1a1e}}
+#menu a:focus-visible,#menu button:focus-visible{outline-offset:-2px}
+#menu svg{flex:none;width:15px;height:15px;fill:currentColor}
+#menu b{color:#fff}
+#menu ol{list-style:none;margin:0;padding:0}
+#menu ol:not(:first-child){margin-top:6px;padding-top:6px;border-top:1px solid #4a2a30}
+#menu ol:not(:last-child){margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #4a2a30}
+#menu ol button{color:#8d7f7e}#menu ol .been{color:#eeece6}
+#menu ol span:first-child{flex:none;width:2ch;text-align:right;font-weight:700}
+#menu [aria-current],#menu [aria-current]:hover{background:#d2203a;color:#fff}
+@media (max-width:620px){.bar>a{display:none}.bar .menu{display:inline-flex}}
+/* A finger has no keys, so their names are left out */
+@media (pointer:coarse){.bar button,.bar a{min-height:40px;min-width:40px;justify-content:center}.bar b,#menu b{display:none}}

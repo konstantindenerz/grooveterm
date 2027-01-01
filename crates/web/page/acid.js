@@ -180,6 +180,8 @@ ${last ? `<p id="end" hidden><a href="https://github.com/konstantindenerz/groove
   $('read').scrollTop = 0
   $('look').textContent = t.look
   $('chapters').innerHTML = COPY.chapters.map((x, i) => `<li><button data-go="${i}" class="${been.has(i) ? 'been' : ''}" aria-label="${i + 1}: ${html(x.title)}" title="${html(x.title)}" ${i == at ? 'aria-current="step"' : ''}>${i + 1}</button></li>`).join('')
+  $('where').textContent = `${at + 1}/${order.length}`
+  $('where').setAttribute('aria-label', `${at + 1}/${order.length}: ${t.title}`)
   stage.clear(c.view == 'wave' ? .5 : 0)
   stage.camera({ tones: { turn: -.55, tilt: .3, far: 9.5, y: .95 }, wave: { turn: -.5, tilt: .42, far: 7.8, y: -.1 }, steps: { turn: -.3, tilt: .62, far: 7, y: .2 }, drums: { turn: -.3, tilt: .8, far: 7.2, y: 0 } }[c.view])
   showParts()
@@ -517,13 +519,14 @@ const begin = () => once(async () => {
   if (playing) play(false)
   playing = false
   document.body.classList.remove('intro', 'playing')
-  $('play').hidden = $('chapters').hidden = false
+  $('play').hidden = $('chapters').hidden = $('where').hidden = false
   show(0)
   play(true)
 })
 $('version').textContent = VERSION
 $('l-guide').textContent = page.link_guide
 $('l-panel').textContent = page.link_panel
+$('l-menu').textContent = page.menu
 $('card').innerHTML = `<h1>${html(page.title)}</h1><p>${html(page.intro)}</p><p><button id="go" class="go">${html(page.start)}</button> <button id="listen">${html(page.listen)}</button></p>
 <div id="parts" hidden>${parts}</div>
 <p class="dim">${html(page.hint)}</p>`

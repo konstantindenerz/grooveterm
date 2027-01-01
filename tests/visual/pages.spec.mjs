@@ -47,3 +47,47 @@ test.describe('tutorial', () => {
     })
   }
 })
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  // The room behind the panel is not the same on every run. The open list covers it, and a mask would cover the list
+  const calm = page => ({ mask: [page.locator('#stage'), page.locator('#lines')], maskColor: '#000' })
+  // The release in the menu changes like the one in the line
+  const still = page => ({ mask: [page.locator('#menu [href$="/releases"]')], maskColor: '#000' })
+  const sheet = async (page, opener) => {
+    await page.tap(opener)
+    await expect(page.locator('#menu')).toBeVisible()
+  }
+  test('menu of the full panel', async ({ page }) => {
+    await open(page)
+    await sheet(page, '.bar .menu')
+    await expect(page).toHaveScreenshot('phone-menu.png', still(page))
+  })
+  test('menu of the guide', async ({ page }) => {
+    await open(page, { path: 'guide.html' })
+    await sheet(page, '.bar .menu')
+    await expect(page).toHaveScreenshot('phone-guide-menu.png', still(page))
+  })
+  test('tutorial intro', async ({ page }) => {
+    await open(page, { path: 'acid.html' })
+    await expect(page).toHaveScreenshot('phone-tutorial-intro.png', calm(page))
+  })
+  test('tutorial chapter', async ({ page }) => {
+    await open(page, { path: 'acid.html' })
+    await page.tap('#go')
+    await expect(page.locator('#where')).toBeVisible()
+    if (await page.locator('#run').textContent() == 'stop') await page.tap('#play')
+    await expect(page.locator('#run')).toHaveText('run')
+    await page.waitForTimeout(1500)
+    await expect(page).toHaveScreenshot('phone-tutorial-1.png', calm(page))
+  })
+  test('chapters of the tutorial', async ({ page }) => {
+    await open(page, { path: 'acid.html' })
+    await page.tap('#go')
+    await expect(page.locator('#where')).toBeVisible()
+    if (await page.locator('#run').textContent() == 'stop') await page.tap('#play')
+    await expect(page.locator('#run')).toHaveText('run')
+    await sheet(page, '#where')
+    await expect(page).toHaveScreenshot('phone-tutorial-chapters.png', still(page))
+  })
+})
